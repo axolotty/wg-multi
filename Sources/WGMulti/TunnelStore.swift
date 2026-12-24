@@ -1,5 +1,6 @@
 import AppKit
 import Foundation
+import UniformTypeIdentifiers
 import WGCore
 
 @MainActor
@@ -140,6 +141,63 @@ final class TunnelStore: ObservableObject {
             if result.status != 0 && !result.err.contains("(-128)") {
                 let msg = result.err.trimmingCharacters(in: .whitespacesAndNewlines)
                 actionError = msg.isEmpty ? "Installation échouée." : msg
+            }
+            await refresh()
+            busy = false
+        }
+    }
+
+    // MARK: Import, folder, login item
+
+    /// Choose a .conf, validate it with user rights, then import it through an admin prompt.
+    func importConfig() {
+        guard !busy, setup == .ok else { return }
+        NSApp.activate(ignoringOtherApps: true)
+        let panel = NSOpenPanel()
+        panel.allowsMultipleSelection = false
+        panel.canChooseDirectories = false
+        panel.message = "Choisis une configuration WireGuard (.conf)"
+        if let type = UTType(filenameExtension: "conf") { panel.allowedContentTypes = [type] }
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+
+        guard url.pathExtension.lowercased() == "conf" else {
+            present(title: "Import impossible", lines: ["Le fichier doit se terminer par .conf."], buttons: ["OK"])
+            return
+        }
+        let name = Importer.tunnelName(fromFileName: url.lastPathComponent)
+        guard isValidTunnelName(name) else {
+            present(title: "Import impossible", lines: [ImportError.invalidName.message], buttons: ["OK"])
+            return
+        }
+        let data: Data
+        do {
+            let size = (try url.resourceValues(forKeys: [.fileSizeKey])).fileSize ?? 0
+            guard size <= Importer.maxBytes else { throw ImportError.tooLarge }
+            data = try Data(contentsOf: url)
+        } catch let e as ImportError {
+            present(title: "Import impossible", lines: [e.message], buttons: ["OK"])
+            return
+        } catch {
+            present(title: "Import impossible", lines: ["Lecture du fichier impossible."], buttons: ["OK"])
+            return
+        }
+        let script: String
+        do {
+            try Importer.checkNotExisting(name: name, existing: tunnels.map(\.name))
+            script = try Importer.importCommand(name: name, content: data)
+        } catch let e as ImportError {
+            present(title: "Import impossible", lines: [e.message], buttons: ["OK"])
+            return
+        } catch { return }
+        busy = true
+        actionError = nil
+        Task {
+            let result = await Task.detached {
+                ProcessRunner().run("/usr/bin/osascript", ["-e", script], stdin: nil)
+            }.value
+            if result.status != 0 && !result.err.contains("(-128)") {
+                let msg = result.err.trimmingCharacters(in: .whitespacesAndNewlines)
+                actionError = msg.isEmpty ? "Import échoué." : msg
             }
             await refresh()
             busy = false

@@ -27,6 +27,9 @@ struct MenuView: View {
                 Text("Outils absents : utilise l'app téléchargée (WG-multi.app)").disabled(true)
             }
             Divider()
+            Button("Importer une configuration…") { store.importConfig() }
+                .disabled(store.busy || store.setup != .ok)
+            Divider()
             Button("Quitter") { NSApplication.shared.terminate(nil) }
         }
         .onAppear { Task { await store.refresh(userInitiated: true) } }
