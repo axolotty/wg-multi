@@ -99,6 +99,28 @@ Avec `Table = off` (en minuscules, comme l'exige `wg-quick`), `wg-quick` n'insta
 - Les téléchargements viennent uniquement de `github.com/axolotty/wg-multi`. La seule donnée envoyée est la requête elle-même, avec l'en-tête `User-Agent: WG-multi`.
 - L'app doit pouvoir écrire dans son dossier (d'où `/Applications`).
 
+## Désinstallation
+
+1. Désactive tous les tunnels depuis le menu (aucun `●`), décoche « Lancer au démarrage » si besoin, puis « Quitter ».
+2. Supprime l'assistant, ses outils et la règle sudoers (mot de passe administrateur) :
+
+   ```
+   sudo rm -rf /usr/local/libexec/wg-multi
+   sudo rm -f /etc/sudoers.d/wg-multi
+   ```
+
+3. Supprime l'app :
+
+   ```
+   sudo rm -rf /Applications/WG-multi.app
+   ```
+
+4. Facultatif, **attention** : `/etc/wireguard` contient tes configurations, clés privées comprises, et sert aussi à `wg-quick` utilisé sans l'app. Ne le supprime que si tu n'en as plus besoin ou que tu en as une copie :
+
+   ```
+   sudo rm -rf /etc/wireguard
+   ```
+
 ## Sécurité
 
 - Les outils sont copiés dans `/usr/local/libexec/wg-multi/` en root:wheel, parce que `wg-quick` s'exécute en root : il ne doit pas utiliser des fichiers modifiables par l'utilisateur (comme un Homebrew installé sous ton compte).
