@@ -49,6 +49,8 @@ own() { # own PATH...: root:wheel, skipped in test mode
 check_source() { # check_source PATH
   if [ -L "$1" ]; then die 3 "fichier non fiable (lien symbolique) : $1"; fi
   [ -f "$1" ] || die 1 "app incomplète, retélécharge-la (manquant : $1)"
+  # A second name could point at any file the user can link but not read.
+  [ "$(/usr/bin/stat -f '%l' "$1")" = 1 ] || die 3 "fichier non fiable (lien physique) : $1"
 }
 
 check_user() {
@@ -67,10 +69,16 @@ cleanup() {
   if [ -n "$SUDO_TMP" ]; then /bin/rm -f "$SUDO_TMP"; fi
 }
 
-# Copy one file into the new tree and check that a regular file arrived
-# (-P: a source swapped for a link after the check is copied as a link).
+# Copy one file into the new tree. The source is read with the user's own
+# privileges, so swapping it for a link or a hard link to a file the user
+# cannot read gains nothing. In test mode the caller is already that user.
+INSTALL_USER=""
 copy_in() { # copy_in SRC DEST
-  /bin/cp -P "$1" "$2" || die 1 "copie impossible : $1"
+  if [ "$TEST" = 1 ]; then
+    /bin/cat -- "$1" > "$2" || die 1 "copie impossible : $1"
+  else
+    /usr/bin/sudo -n -u "$INSTALL_USER" -- /bin/cat -- "$1" > "$2" || die 1 "copie impossible : $1"
+  fi
   if [ -L "$2" ] || [ ! -f "$2" ]; then die 3 "fichier non fiable : $1"; fi
   /bin/chmod 755 "$2"
 }
@@ -83,6 +91,7 @@ main() {
   local t new
 
   check_user "$user"
+  INSTALL_USER="$user"
   if [ "$TEST" = 0 ] && [ "$EUID" -ne 0 ]; then die 1 "l'installation doit être lancée en root"; fi
   [[ $helper =~ $PATH_RE ]] || die 1 "chemin d'installation non pris en charge : $helper"
 

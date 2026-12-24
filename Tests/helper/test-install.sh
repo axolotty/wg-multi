@@ -138,6 +138,18 @@ expect "tool directory: install untouched" untouched
 rmdir "$TOOLS/wireguard-go"
 mv "$ROOT/wireguard-go" "$TOOLS/wireguard-go"
 
+ln "$TOOLS/wg" "$ROOT/wg-hardlink"
+run "$ME" "$HELPER" "$TOOLS"
+expect_code 3 "hard-linked tool -> 3"
+expect "hard-linked tool: install untouched" untouched
+rm "$ROOT/wg-hardlink"
+
+ln "$HELPER" "$ROOT/helper-hardlink"
+run "$ME" "$HELPER" "$TOOLS"
+expect_code 3 "hard-linked helper -> 3"
+expect "hard-linked helper: install untouched" untouched
+rm "$ROOT/helper-hardlink"
+
 ln -s "$HELPER" "$ROOT/helper-link"
 run "$ME" "$ROOT/helper-link" "$TOOLS"
 expect_code 3 "symlinked helper -> 3"
