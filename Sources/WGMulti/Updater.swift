@@ -15,8 +15,10 @@ final class Updater: ObservableObject {
     @Published private(set) var available: Available?
     @Published private(set) var working = false
 
-    /// Shows a short French message in the menu (set by the app).
-    var report: @MainActor (String) -> Void = { _ in }
+    /// Set by the app. A user action starts / failed / has an informational outcome.
+    var onBegin: @MainActor () -> Void = {}
+    var onFailure: @MainActor (String) -> Void = { _ in }
+    var onInfo: @MainActor (String) -> Void = { _ in }
 
     private static let latestURL = URL(string: "https://api.github.com/repos/axolotty/wg-multi/releases/latest")!
     private static let lastCheckKey = "lastUpdateCheck"
@@ -57,8 +59,9 @@ final class Updater: ObservableObject {
 
     func check(userInitiated: Bool) async {
         guard !working else { return }
+        if userInitiated { onBegin() }
         guard let current = Self.currentVersion else {
-            if userInitiated { report("Version de l'app inconnue : mise à jour indisponible.") }
+            if userInitiated { onFailure("Version de l'app inconnue : mise à jour indisponible.") }
             return
         }
         working = true
@@ -73,24 +76,24 @@ final class Updater: ObservableObject {
             data = d
             status = (response as? HTTPURLResponse)?.statusCode ?? 0
         } catch {
-            if userInitiated { report("Vérification des mises à jour impossible (réseau).") }
+            if userInitiated { onFailure("Vérification des mises à jour impossible (réseau).") }
             return
         }
         UserDefaults.standard.set(Date(), forKey: Self.lastCheckKey)
         if status == 404 {  // no release published yet
             available = nil
-            if userInitiated { report("WG-multi est à jour (\(current)).") }
+            if userInitiated { onInfo("WG-multi est à jour (\(current)).") }
             return
         }
         guard status == 200, let release = try? ReleaseInfo.parse(json: data) else {
-            if userInitiated { report("Vérification des mises à jour impossible.") }
+            if userInitiated { onFailure("Vérification des mises à jour impossible.") }
             return
         }
         if UpdatePolicy.isOffered(latest: release.version, current: current) {
             available = Available(version: release.version, zipURL: release.zipURL, sigURL: release.sigURL)
         } else {
             available = nil
-            if userInitiated { report("WG-multi est à jour (\(current)).") }
+            if userInitiated { onInfo("WG-multi est à jour (\(current)).") }
         }
     }
 
@@ -101,6 +104,7 @@ final class Updater: ObservableObject {
     func install() {
         guard !working, let update = available, let current = Self.currentVersion else { return }
         working = true
+        onBegin()
         let appURL = Bundle.main.bundleURL
         Task {
             let outcome: Result<URL, UpdateInstall.UpdateFailure> = await Task.detached {
@@ -115,11 +119,11 @@ final class Updater: ObservableObject {
                 if !Self.relaunch(installed) {
                     working = false
                     available = nil
-                    report("Mise à jour installée : quitte et relance WG-multi.")
+                    onFailure("Mise à jour installée : quitte et relance WG-multi.")
                 }
             case .failure(let f):
                 working = false
-                report(f.message)
+                onFailure(f.message)
             }
         }
     }

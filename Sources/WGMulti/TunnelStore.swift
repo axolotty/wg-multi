@@ -16,8 +16,11 @@ final class TunnelStore: ObservableObject {
     private let client = HelperClient(runner: ProcessRunner())
     private var polling: Task<Void, Never>?
     private var generation = 0
-    /// Error from a user action; kept until the next user action.
+    /// Error from a user action; kept until the next user action starts
+    /// (opening the menu or polling never clears it).
     private var actionError: String?
+    /// Error from the last load (e.g. an unreadable config).
+    private var loadError: String?
     /// Configs of the tunnels active at the last load.
     private var activeConfigs: [String: WGConfig] = [:]
 
@@ -33,9 +36,7 @@ final class TunnelStore: ObservableObject {
         }
     }
 
-    /// `userInitiated` (menu open) also clears a kept action error.
-    func refresh(userInitiated: Bool = false) async {
-        if userInitiated { actionError = nil }
+    func refresh() async {
         generation += 1
         let mine = generation
         let client = client
@@ -51,13 +52,28 @@ final class TunnelStore: ObservableObject {
         tunnels = s.rows
         activeConfigs = s.activeConfigs
         setup = (needsInstall && !Self.resourcesExist(resources)) ? .toolsMissing : s.setup
+        loadError = s.error
         lastError = actionError ?? s.error
     }
 
-    /// Shows a message from outside the store (the updater) like an action error.
-    func showActionError(_ message: String) {
+    // MARK: Action outcomes
+
+    /// A user action starts: the previous action's error goes away.
+    func beginAction() {
+        actionError = nil
+        lastError = loadError
+    }
+
+    /// A user action failed: kept in the menu and shown at once in an alert.
+    func fail(_ message: String, title: String = "Action impossible") {
         actionError = message
         lastError = message
+        present(title: title, lines: [message], buttons: ["OK"])
+    }
+
+    /// An informational outcome: an alert only, nothing in the error line.
+    func inform(_ message: String, title: String) {
+        present(title: title, lines: [message], buttons: ["OK"])
     }
 
     static let installDir = "/usr/local/libexec/wg-multi"
@@ -92,7 +108,7 @@ final class TunnelStore: ObservableObject {
     func toggle(_ name: String) {
         guard !busy, let row = tunnels.first(where: { $0.name == name }) else { return }
         busy = true
-        actionError = nil
+        beginAction()
         let client = client
         let wasActive = row.active
         let active = activeConfigs
@@ -109,9 +125,9 @@ final class TunnelStore: ObservableObject {
                     return MenuModel.errorText(for: error) ?? "Action impossible."
                 }
             }.value
-            actionError = failure
             await refresh()
             busy = false
+            if let failure { fail(failure, title: "Action impossible « \(name) »") }
         }
     }
 
@@ -130,8 +146,7 @@ final class TunnelStore: ObservableObject {
         switch result {
         case .success(let r): report = r
         case .failure(let error):
-            actionError = MenuModel.errorText(for: error) ?? "Action impossible."
-            lastError = actionError
+            fail(MenuModel.errorText(for: error) ?? "Action impossible.", title: "Activation impossible « \(name) »")
             return false
         }
         if !report.blocking.isEmpty {
@@ -163,7 +178,7 @@ final class TunnelStore: ObservableObject {
             return
         }
         busy = true
-        actionError = nil
+        beginAction()
         let script = Installer.installCommand(
             user: NSUserName(), helperSource: r.helper, toolsSource: r.tools,
             installScript: r.installScript)
@@ -171,14 +186,14 @@ final class TunnelStore: ObservableObject {
             let result = await Task.detached {
                 ProcessRunner().run("/usr/bin/osascript", ["-e", script], stdin: nil)
             }.value
-            // -128: the user cancelled the password prompt, not an error.
-            if result.status != 0 && !result.err.contains("(-128)") {
-                let msg = result.err.trimmingCharacters(in: .whitespacesAndNewlines)
-                actionError = msg.isEmpty ? "Installation échouée." : msg
-            }
             await refresh()
             checkInstalledFiles()
             busy = false
+            // -128: the user cancelled the password prompt, not an error.
+            if result.status != 0 && !result.err.contains("(-128)") {
+                let msg = result.err.trimmingCharacters(in: .whitespacesAndNewlines)
+                fail(msg.isEmpty ? "Installation échouée." : msg, title: "Installation impossible")
+            }
         }
     }
 
@@ -187,6 +202,7 @@ final class TunnelStore: ObservableObject {
     /// Choose a .conf, validate it with user rights, then import it through an admin prompt.
     func importConfig() {
         guard !busy, setup == .ok else { return }
+        beginAction()
         NSApp.activate(ignoringOtherApps: true)
         let panel = NSOpenPanel()
         panel.allowsMultipleSelection = false
@@ -225,17 +241,16 @@ final class TunnelStore: ObservableObject {
             return
         } catch { return }
         busy = true
-        actionError = nil
         Task {
             let result = await Task.detached {
                 ProcessRunner().run("/usr/bin/osascript", ["-e", script], stdin: nil)
             }.value
-            if result.status != 0 && !result.err.contains("(-128)") {
-                let msg = result.err.trimmingCharacters(in: .whitespacesAndNewlines)
-                actionError = msg.isEmpty ? "Import échoué." : msg
-            }
             await refresh()
             busy = false
+            if result.status != 0 && !result.err.contains("(-128)") {
+                let msg = result.err.trimmingCharacters(in: .whitespacesAndNewlines)
+                fail(msg.isEmpty ? "Import échoué." : msg, title: "Import impossible")
+            }
         }
     }
 
@@ -252,13 +267,12 @@ final class TunnelStore: ObservableObject {
     var launchAtLogin: Bool { SMAppService.mainApp.status == .enabled }
 
     func toggleLaunchAtLogin() {
+        beginAction()
         do {
             if launchAtLogin { try SMAppService.mainApp.unregister() } else { try SMAppService.mainApp.register() }
-            actionError = nil
         } catch {
-            actionError = "Lancement au démarrage impossible : \(error.localizedDescription)"
+            fail("Lancement au démarrage impossible : \(error.localizedDescription)")
         }
-        lastError = actionError
         objectWillChange.send()
     }
 }
