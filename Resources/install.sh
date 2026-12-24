@@ -28,7 +28,7 @@ if [ "${WGM_TEST:-}" = 1 ] && [ "$EUID" -ne 0 ]; then
 fi
 
 TOOLS="bash wg wg-quick wireguard-go"
-USER_RE='^[a-z_][a-z0-9_-]{0,31}$'
+USER_RE='^[a-z_][a-z0-9_.-]{0,31}$'
 # Characters a path may use inside the sudoers rule without quoting.
 PATH_RE='^/[A-Za-z0-9/._-]+$'
 

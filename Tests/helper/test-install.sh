@@ -198,6 +198,13 @@ run "$ME" "$HELPER" "$TOOLS"
 expect_code 1 "prefix with space -> 1"
 expect "prefix with space: nothing installed" nothing_installed
 
+# macOS short names may contain a dot.
+fresh
+run jean.dupont "$HELPER" "$TOOLS"
+expect_code 0 "user [jean.dupont] accepted"
+expect "user with dot: sudoers passes visudo" /usr/sbin/visudo -c -q -f "$ETC/sudoers.d/wg-multi"
+expect "user with dot: sudoers names the user" [ "$(cut -d' ' -f1 "$ETC/sudoers.d/wg-multi")" = jean.dupont ]
+
 # --- overrides ignored outside test mode ------------------------------------
 fresh
 OUT="$(env -u WGM_TEST WGM_PREFIX="$PREFIX" WGM_ETC="$ETC" /bin/bash -p "$INSTALL" "$ME" "$HELPER" "$TOOLS" 2>&1)"; CODE=$?
