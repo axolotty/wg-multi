@@ -221,4 +221,6 @@ private func save(oldName: String, newName: String, original: Data, content: Dat
     #expect(ConfEditor.adminErrorMessage("12:30: execution error: something else (5)") == "something else")
     #expect(ConfEditor.adminErrorMessage("  plain\n") == "plain")
     #expect(ConfEditor.adminErrorMessage("") == "")
+    // do shell script joins stderr lines with carriage returns.
+    #expect(ConfEditor.adminErrorMessage("0:9: execution error: l1\rl2\r\nl3 (1)") == "l1\nl2\nl3")
 }

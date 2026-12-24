@@ -71,7 +71,8 @@ public enum ConfEditor {
 
     /// The helper's message from an osascript error ("N:M: execution error: wg-multi : … (1)").
     public static func adminErrorMessage(_ err: String) -> String {
-        var msg = err.trimmingCharacters(in: .whitespacesAndNewlines)
+        var msg = err.replacingOccurrences(of: "\r\n", with: "\n").replacingOccurrences(of: "\r", with: "\n")
+            .trimmingCharacters(in: .whitespacesAndNewlines)
         if let r = msg.range(of: "execution error: ") { msg = String(msg[r.upperBound...]) }
         if let r = msg.range(of: #" \(-?[0-9]+\)$"#, options: .regularExpression) { msg.removeSubrange(r) }
         if msg.hasPrefix("wg-multi : ") { msg = String(msg.dropFirst(11)) }
