@@ -54,17 +54,19 @@ Le menu liste les tunnels de `/etc/wireguard` : `● nom  adresse  ↓reçu ↑e
 
 Autres entrées du menu :
 
-- « Importer une configuration… »
+- « Importer des configurations… »
 - « Ouvrir le dossier des configs »
 - « Lancer au démarrage »
 - « Rechercher les mises à jour » (devient « Mise à jour X.Y.Z disponible… » quand une version plus récente existe)
 - « Quitter »
 
-### Importer une configuration
+### Importer des configurations
 
-- Fichiers `.conf` uniquement, 65 536 octets au maximum, texte UTF-8.
-- Le nom du tunnel est le nom du fichier sans `.conf` : lettres, chiffres et `_=+.-`, 15 caractères au maximum, sans point au début.
-- Un nom déjà utilisé est refusé : renomme le fichier avant de l'importer.
+- Plusieurs fichiers `.conf` et/ou archives `.zip` à la fois (l'export de l'app WireGuard officielle est un ZIP de fichiers `NOM.conf`). 64 fichiers au maximum par import, un seul mot de passe administrateur pour le lot.
+- Chaque fichier : 65 536 octets au maximum, texte UTF-8.
+- Dans un ZIP, seuls les fichiers `.conf` ordinaires sont pris, à toute profondeur ; liens symboliques, fichiers cachés et dossier `__MACOSX` sont ignorés. L'archive est décompressée avec tes droits dans un dossier temporaire privé, supprimé ensuite.
+- Le nom du tunnel est le nom du fichier sans `.conf` : lettres, chiffres et `_=+.-`, 15 caractères au maximum, sans point au début. Sinon il est corrigé (accents retirés, autres caractères remplacés par `-`, raccourci à 15 caractères) ; un nom déjà utilisé reçoit `-2`, `-3`… Les noms corrigés et les fichiers ignorés sont listés avant l'import, qui peut être annulé.
+- Un fichier en échec n'empêche pas l'import des autres ; le résultat indique les tunnels importés et les échecs.
 - Seules ces clés sont acceptées (casse et espaces autour de `=` ignorés) :
   - `[Interface]` : `PrivateKey`, `Address`, `DNS`, `MTU`, `ListenPort`, `Table`
   - `[Peer]` : `PublicKey`, `PresharedKey`, `AllowedIPs`, `Endpoint`, `PersistentKeepalive`
