@@ -98,12 +98,12 @@ Dans « Gérer les tunnels », chaque tunnel a son sous-menu. Chaque action dema
 Touch ID peut remplacer le mot de passe administrateur pour les actions sur les configurations.
 
 - **Activer** : « Activer Touch ID… » dans le menu. L'assistant doit être installé et à jour (sinon, utilise d'abord « Installer l'assistant… » ou « Mettre à jour l'assistant… »), et le Mac doit avoir Touch ID avec au moins une empreinte enregistrée. L'app crée une clé dans la Secure Enclave du Mac, utilisable seulement après une lecture d'empreinte, puis enregistre sa clé publique dans l'assistant ; cet enregistrement demande une fois le mot de passe administrateur. Le menu affiche ensuite « Touch ID : activé ».
-- **Ce qui est protégé** : importer des configurations (fichiers, ZIP ou app WireGuard officielle), exporter, ouvrir dans l'éditeur, enregistrer une modification et supprimer un tunnel demandent ton empreinte au lieu du mot de passe. Une seule empreinte suffit par action, même pour un import de plusieurs tunnels ou un renommage avec nouveau contenu. Activer et désactiver un tunnel n'ont jamais demandé de mot de passe et n'en demandent toujours pas.
-- **Repli sur le mot de passe** : si tu annules la demande d'empreinte, l'action est abandonnée sans rien modifier. Si Touch ID est indisponible (verrouillé après trop d'essais, capteur absent ou Mac fermé) ou si l'assistant refuse la signature, l'app l'explique et propose « Utiliser le mot de passe » ou « Annuler ». Si la demande d'empreinte propose « Utiliser le mot de passe », ce bouton mène directement au mot de passe administrateur.
-- **Empreintes modifiées** : ajouter ou supprimer une empreinte rend la clé inutilisable (protection voulue : une empreinte ajoutée plus tard ne donne pas accès aux actions). L'app le signale, désactive Touch ID et passe au mot de passe si tu le choisis ; réactive Touch ID avec « Activer Touch ID… ».
+- **Ce qui est protégé** : importer des configurations (fichiers, ZIP ou app WireGuard officielle), exporter, ouvrir dans l'éditeur, enregistrer une modification et supprimer un tunnel demandent ton empreinte au lieu du mot de passe. Une seule empreinte suffit par action, même pour un import de plusieurs tunnels ou un renommage avec nouveau contenu ; chaque action demande sa propre empreinte, même juste après un déverrouillage du Mac par Touch ID. Activer et désactiver un tunnel n'ont jamais demandé de mot de passe et n'en demandent toujours pas.
+- **Repli sur le mot de passe** : si tu annules la demande d'empreinte, l'action est abandonnée sans rien modifier. Si Touch ID est indisponible (verrouillé après trop d'essais, capteur absent ou Mac fermé) ou si une autre erreur empêche la signature, l'app l'explique, sans désactiver Touch ID, et propose « Utiliser le mot de passe » ou « Annuler ». Si la demande d'empreinte propose « Utiliser le mot de passe », ce bouton mène directement au mot de passe administrateur.
+- **Empreintes modifiées** : ajouter ou supprimer une empreinte rend la clé inutilisable (protection voulue : une empreinte ajoutée plus tard ne donne pas accès aux actions). L'app le détecte en comparant l'état des empreintes enregistré à l'activation avec l'état actuel ; elle le signale, désactive Touch ID et passe au mot de passe si tu le choisis ; réactive Touch ID avec « Activer Touch ID… ». De même si l'assistant n'a plus de clé enregistrée ou refuse deux fois la signature de l'app.
 - **Désactiver** : « Désactiver Touch ID » efface la clé publique de l'assistant (mot de passe administrateur), puis la clé de l'app.
 - **Installer ou mettre à jour l'assistant** demande toujours le mot de passe administrateur. L'activation de Touch ID survit aux mises à jour de l'assistant : la clé publique est gardée dans `/etc/wireguard`, pas dans le dossier de l'assistant.
-- La clé de l'app est gardée chiffrée dans `~/Library/Application Support/WG-Multi/touchid.key` (lisible par toi seul) ; elle ne sert que sur la Secure Enclave de ce Mac.
+- La clé de l'app est gardée chiffrée dans `~/Library/Application Support/WG-Multi/touchid.key` (lisible par toi seul) ; elle ne sert que sur la Secure Enclave de ce Mac. L'état des empreintes enregistré à l'activation (non secret) est dans `touchid.state`, à côté.
 
 ## Règles de conflit
 
@@ -144,7 +144,7 @@ Avec `Table = off` (en minuscules, comme l'exige `wg-quick`), `wg-quick` n'insta
 
    ```
    sudo rm -rf /etc/wireguard/.touchid.pem /etc/wireguard/.touchid-state
-   rm -f ~/Library/Application\ Support/WG-Multi/touchid.key
+   rm -f ~/Library/Application\ Support/WG-Multi/touchid.key ~/Library/Application\ Support/WG-Multi/touchid.state
    ```
 
 4. Supprime l'app :
