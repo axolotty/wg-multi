@@ -1,8 +1,6 @@
-import XCTest
+import Testing
 @testable import WGCore
 
-final class SmokeTests: XCTestCase {
-    func testNamespaceExists() {
-        XCTAssertNotNil(WGCore.self)
-    }
+@Test func namespaceExists() {
+    #expect(WGCore.self != nil)
 }
