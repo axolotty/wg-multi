@@ -24,7 +24,7 @@ struct MenuView: View {
                     .disabled(store.busy)
             case .toolsMissing:
                 Divider()
-                Text("Outils absents : lance l'app empaquetée").disabled(true)
+                Text("Outils absents : utilise l'app téléchargée (WG-multi.app)").disabled(true)
             }
             Divider()
             Button("Quitter") { NSApplication.shared.terminate(nil) }
