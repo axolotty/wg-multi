@@ -825,7 +825,12 @@ final class TunnelStore: ObservableObject {
         case .cancelled:
             if !outcomes.isEmpty { reportBatch(signed, outcomes: outcomes, note: note) }
         case .failed(let msg):
-            fail(msg.isEmpty ? "Import échoué." : msg, title: "Import impossible")
+            var text = msg.isEmpty ? "Import échoué." : msg
+            let already = outcomes.compactMap { o -> String? in
+                if case .imported(let n) = o { return n } else { return nil }
+            }
+            if !already.isEmpty { text += "\nDéjà importés avec Touch ID : " + already.joined(separator: ", ") }
+            fail(text, title: "Import impossible")
         case .ok(let out):
             reportBatch(signed + items, outcomes: outcomes + Importer.parseBatchOutput(out), note: note)
         }
