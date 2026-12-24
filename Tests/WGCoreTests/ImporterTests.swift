@@ -136,3 +136,110 @@ private let helper = "/usr/local/libexec/wg-multi/helper"
         #expect(isValidTunnelName(s), "\(raw) -> \(s)")
     }
 }
+
+// MARK: Batch import
+
+private func item(_ name: String, _ text: String = sample, original: String? = nil) -> ImportItem {
+    ImportItem(originalName: original ?? name + ".conf", name: name, content: Data(text.utf8))
+}
+
+private func expectedStep(_ name: String, _ text: String) -> String {
+    let b64 = Data(text.utf8).base64EncodedString()
+    return "if e=$(/usr/bin/printf %s '\(b64)' | /usr/bin/base64 -D | '\(helper)' import '\(name)' 2>&1 >/dev/null);"
+        + " then /usr/bin/printf 'OK %s\\\\n' '\(name)';"
+        + " else /usr/bin/printf 'FAIL %s %s\\\\n' '\(name)' \\\"$(/usr/bin/printf %s \\\"$e\\\" | /usr/bin/tr '\\\\r\\\\n' '  ')\\\"; fi"
+}
+
+@Test func batchCommandExactOutput() throws {
+    let other = sample + "MTU = 1380\n"
+    let s = try Importer.batchCommand(items: [item("home"), item("work", other)], helperPath: helper)
+    let want = "do shell script \"" + expectedStep("home", sample) + "; " + expectedStep("work", other)
+        + "; exit 0\" with administrator privileges"
+    #expect(s == want)
+}
+
+@Test func batchCommandCarriesEachContent() throws {
+    let other = sample + "MTU = 1380\n"
+    let s = try Importer.batchCommand(items: [item("a"), item("b", other)], helperPath: helper)
+    let b64s = s.components(separatedBy: "/usr/bin/printf %s '").dropFirst()
+        .map { String($0.prefix { $0 != "'" }) }
+    #expect(b64s.compactMap { Data(base64Encoded: $0) } == [Data(sample.utf8), Data(other.utf8)])
+}
+
+@Test func batchCommandValidatesEachItem() {
+    #expect(throws: ImportError.item("x y.conf", .invalidName)) {
+        try Importer.batchCommand(items: [item("ok"), item("x y")], helperPath: helper)
+    }
+    #expect(throws: ImportError.item("big.conf", .tooLarge)) {
+        let big = ImportItem(originalName: "big.conf", name: "big",
+                             content: Data(repeating: 0x23, count: Importer.maxBytes + 1))
+        try Importer.batchCommand(items: [big], helperPath: helper)
+    }
+    #expect(throws: ImportError.item("bin.conf", .notUTF8)) {
+        try Importer.batchCommand(
+            items: [ImportItem(originalName: "bin.conf", name: "bin", content: Data([0xff, 0xfe]))],
+            helperPath: helper)
+    }
+    #expect(throws: ImportError.item("bad.conf", .invalidConfig(.forbiddenKey("PostUp", line: 4)))) {
+        try Importer.batchCommand(items: [item("bad", sample + "PostUp = id\n")], helperPath: helper)
+    }
+}
+
+@Test func batchCommandRefusesDuplicateNames() {
+    #expect(throws: ImportError.duplicateName("Home")) {
+        try Importer.batchCommand(items: [item("home"), item("Home")], helperPath: helper)
+    }
+}
+
+@Test func batchCommandSizeLimits() throws {
+    #expect(throws: ImportError.emptyBatch) { try Importer.batchCommand(items: [], helperPath: helper) }
+    let full = (1...Importer.maxBatch).map { item("t\($0)") }
+    _ = try Importer.batchCommand(items: full, helperPath: helper)
+    #expect(throws: ImportError.tooManyItems) {
+        try Importer.batchCommand(items: full + [item("extra")], helperPath: helper)
+    }
+}
+
+@Test func batchErrorMessagesInFrench() {
+    #expect(ImportError.item("a b.conf", .invalidName).message.hasPrefix("a b.conf : Nom invalide"))
+    #expect(ImportError.duplicateName("home").message == "Deux fichiers du lot donnent le même nom « home ».")
+    #expect(ImportError.tooManyItems.message == "64 fichiers au maximum par import.")
+    #expect(ImportError.emptyBatch.message == "Aucune configuration à importer.")
+}
+
+@Test func batchOutputParsing() {
+    // do shell script turns line feeds into carriage returns.
+    let out = "OK home\rFAIL work wg-multi : le tunnel « work » existe déjà \rnoise\nOK b\nFAIL c\n"
+    #expect(Importer.parseBatchOutput(out) == [
+        .imported("home"),
+        .failed("work", reason: "le tunnel « work » existe déjà"),
+        .imported("b"),
+        .failed("c", reason: ""),
+    ])
+    #expect(Importer.parseBatchOutput("") == [])
+}
+
+@Test func batchShellRunsEveryItemWithFakeHelper() throws {
+    let dir = FileManager.default.temporaryDirectory.appendingPathComponent("wgm-batch-\(UUID().uuidString)")
+    try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+    defer { try? FileManager.default.removeItem(at: dir) }
+    let fake = dir.appendingPathComponent("helper")
+    // Fails for "bad" with a two-line message, else stores stdin as DIR/NAME.
+    let script = """
+        #!/bin/sh
+        [ "$2" = bad ] && { echo 'wg-multi : non'; echo 'suite' >&2; echo 'x' >&2; exit 1; }
+        cat > "\(dir.path)/$2"
+        """
+    try script.write(to: fake, atomically: true, encoding: .utf8)
+    try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: fake.path)
+    let other = sample + "MTU = 1380\n"
+    let apple = try Importer.batchCommand(items: [item("a"), item("bad"), item("c", other)], helperPath: fake.path)
+    // Undo the AppleScript string literal to get the shell command back.
+    let body = String(apple.dropFirst("do shell script \"".count).dropLast("\" with administrator privileges".count))
+    let shell = body.replacingOccurrences(of: "\\\"", with: "\"").replacingOccurrences(of: "\\\\", with: "\\")
+    let r = ProcessRunner().run("/bin/sh", ["-c", shell], stdin: nil)
+    #expect(r.status == 0)
+    #expect(Importer.parseBatchOutput(r.out) == [.imported("a"), .failed("bad", reason: "suite x"), .imported("c")])
+    #expect(try Data(contentsOf: dir.appendingPathComponent("a")) == Data(sample.utf8))
+    #expect(try Data(contentsOf: dir.appendingPathComponent("c")) == Data(other.utf8))
+}

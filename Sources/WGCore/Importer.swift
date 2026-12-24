@@ -1,9 +1,13 @@
 import Foundation
 
-public enum ImportError: Error, Equatable {
+public indirect enum ImportError: Error, Equatable {
     case invalidName, tooLarge, notUTF8
     case alreadyExists(String)
     case invalidConfig(ConfigError)
+    case emptyBatch, tooManyItems
+    case duplicateName(String)
+    /// An item of a batch, by its original file name.
+    case item(String, ImportError)
 
     public var message: String {
         switch self {
@@ -12,6 +16,10 @@ public enum ImportError: Error, Equatable {
         case .alreadyExists(let n): return "Un tunnel « \(n) » existe déjà : renomme le fichier avant de l'importer."
         case .tooLarge: return "Fichier trop volumineux (\(Importer.maxBytes) octets maximum)."
         case .notUTF8: return "Fichier illisible (texte UTF-8 attendu)."
+        case .emptyBatch: return "Aucune configuration à importer."
+        case .tooManyItems: return "\(Importer.maxBatch) fichiers au maximum par import."
+        case .duplicateName(let n): return "Deux fichiers du lot donnent le même nom « \(n) »."
+        case .item(let file, let e): return "\(file) : \(e.message)"
         case .invalidConfig(let e):
             switch e {
             case .forbiddenKey(let k, let line): return "Clé interdite : \(k) (ligne \(line))"
@@ -21,6 +29,26 @@ public enum ImportError: Error, Equatable {
             }
         }
     }
+}
+
+/// One file of a batch import: its original file name (for messages), the target
+/// tunnel name and the file content.
+public struct ImportItem: Equatable, Sendable {
+    public let originalName: String
+    public let name: String
+    public let content: Data
+
+    public init(originalName: String, name: String, content: Data) {
+        self.originalName = originalName
+        self.name = name
+        self.content = content
+    }
+}
+
+/// Result of one item, as printed by the batch command.
+public enum ImportOutcome: Equatable, Sendable {
+    case imported(String)
+    case failed(String, reason: String)
 }
 
 /// Builds the AppleScript that imports a validated config through an administrator prompt.
@@ -75,12 +103,65 @@ public enum Importer {
     public static func importCommand(
         name: String, content: Data, helperPath: String = "/usr/local/libexec/wg-multi/helper"
     ) throws -> String {
+        try validate(name: name, content: content)
+        let command = "/usr/bin/printf %s \(Installer.shellQuoted(content.base64EncodedString()))"
+            + " | /usr/bin/base64 -D | \(Installer.shellQuoted(helperPath)) import \(Installer.shellQuoted(name))"
+        return "do shell script \"\(Installer.appleScriptEscaped(command))\" with administrator privileges"
+    }
+
+    /// Name, size, UTF-8 and whitelist checks, as the helper will do them.
+    public static func validate(name: String, content: Data) throws {
         guard isValidTunnelName(name) else { throw ImportError.invalidName }
         guard content.count <= maxBytes else { throw ImportError.tooLarge }
         guard let text = String(data: content, encoding: .utf8) else { throw ImportError.notUTF8 }
         do { _ = try WGConfig.parse(text) } catch let e as ConfigError { throw ImportError.invalidConfig(e) }
-        let command = "/usr/bin/printf %s \(Installer.shellQuoted(content.base64EncodedString()))"
-            + " | /usr/bin/base64 -D | \(Installer.shellQuoted(helperPath)) import \(Installer.shellQuoted(name))"
+    }
+
+    public static let maxBatch = 64
+
+    /// One administrator prompt for the whole batch. Each item is imported in turn;
+    /// a failure does not stop the others. Each prints "OK NAME" or
+    /// "FAIL NAME REASON" (helper message on one line); read it with `parseBatchOutput`.
+    public static func batchCommand(
+        items: [ImportItem], helperPath: String = "/usr/local/libexec/wg-multi/helper"
+    ) throws -> String {
+        guard !items.isEmpty else { throw ImportError.emptyBatch }
+        guard items.count <= maxBatch else { throw ImportError.tooManyItems }
+        var seen = Set<String>()
+        for it in items {
+            do { try validate(name: it.name, content: it.content) } catch let e as ImportError {
+                throw ImportError.item(it.originalName, e)
+            }
+            // Config files live on a case-insensitive volume.
+            guard seen.insert(it.name.lowercased()).inserted else { throw ImportError.duplicateName(it.name) }
+        }
+        let helper = Installer.shellQuoted(helperPath)
+        let steps = items.map { it -> String in
+            let name = Installer.shellQuoted(it.name)
+            return "if e=$(/usr/bin/printf %s \(Installer.shellQuoted(it.content.base64EncodedString()))"
+                + " | /usr/bin/base64 -D | \(helper) import \(name) 2>&1 >/dev/null);"
+                + " then /usr/bin/printf 'OK %s\\n' \(name);"
+                + " else /usr/bin/printf 'FAIL %s %s\\n' \(name)"
+                + " \"$(/usr/bin/printf %s \"$e\" | /usr/bin/tr '\\r\\n' '  ')\"; fi"
+        }
+        let command = steps.joined(separator: "; ") + "; exit 0"
         return "do shell script \"\(Installer.appleScriptEscaped(command))\" with administrator privileges"
+    }
+
+    /// Reads the batch command's output; other lines are ignored.
+    public static func parseBatchOutput(_ out: String) -> [ImportOutcome] {
+        out.components(separatedBy: .newlines).compactMap { line in
+            if line.hasPrefix("OK ") {
+                let name = line.dropFirst(3).trimmingCharacters(in: .whitespaces)
+                return name.isEmpty ? nil : .imported(name)
+            }
+            guard line.hasPrefix("FAIL ") else { return nil }
+            let rest = line.dropFirst(5)
+            let name = String(rest.prefix { $0 != " " })
+            guard !name.isEmpty else { return nil }
+            var reason = rest.dropFirst(name.count).trimmingCharacters(in: .whitespaces)
+            if reason.hasPrefix("wg-multi : ") { reason = String(reason.dropFirst(11)) }
+            return .failed(name, reason: reason)
+        }
     }
 }
