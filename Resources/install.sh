@@ -5,7 +5,8 @@
 # Run as root through an administrator prompt. Copies the helper and the
 # bundled tools (bash, wg, wg-quick, wireguard-go) from the app into a
 # root-owned tree, prepares the configuration directory and installs the
-# sudoers rule that lets USER run the helper's read and up/down commands.
+# sudoers rule that lets USER run the helper's read and up/down commands and
+# its Touch ID challenge and signed commands.
 #
 # Exit codes: 0 ok, 1 failure, 2 usage or invalid user, 3 untrusted source.
 # Must stay compatible with the system bash 3.2.
@@ -156,8 +157,10 @@ main() {
     /bin/chmod 755 "$sudoers_d"
   fi
   SUDO_TMP="$(/usr/bin/mktemp "$sudoers_d/.wg-multi.XXXXXX")" || die 1 "fichier temporaire impossible à créer"
-  printf '%s ALL=(root) NOPASSWD: %s list, %s status, %s version, %s show *, %s up *, %s down *\n' \
-    "$user" "$helper" "$helper" "$helper" "$helper" "$helper" "$helper" > "$SUDO_TMP"
+  # challenge and signed are safe without a password: signed only runs an
+  # admin command whose request carries a valid Touch ID signature.
+  printf '%s ALL=(root) NOPASSWD: %s list, %s status, %s version, %s show *, %s up *, %s down *, %s challenge, %s signed *\n' \
+    "$user" "$helper" "$helper" "$helper" "$helper" "$helper" "$helper" "$helper" "$helper" > "$SUDO_TMP"
   own "$SUDO_TMP"
   /bin/chmod 440 "$SUDO_TMP"
   /usr/sbin/visudo -c -q -f "$SUDO_TMP" > /dev/null || die 1 "règle sudoers refusée par visudo"

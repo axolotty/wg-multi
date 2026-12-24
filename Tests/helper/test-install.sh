@@ -76,9 +76,11 @@ expect "bin dir mode 755" [ "$(mode_of "$LIB/bin")" = 755 ]
 expect "libexec mode 755" [ "$(mode_of "$PREFIX/libexec")" = 755 ]
 expect "wireguard dir mode 700" [ "$(mode_of "$ETC/wireguard")" = 700 ]
 expect "sudoers mode 440" [ "$(mode_of "$ETC/sudoers.d/wg-multi")" = 440 ]
-WANT="$ME ALL=(root) NOPASSWD: $H list, $H status, $H version, $H show *, $H up *, $H down *"
+WANT="$ME ALL=(root) NOPASSWD: $H list, $H status, $H version, $H show *, $H up *, $H down *, $H challenge, $H signed *"
 expect "sudoers line exact" [ "$(cat "$ETC/sudoers.d/wg-multi")" = "$WANT" ]
-for c in import export replace rename delete; do
+expect "sudoers allows challenge" grep -qF "$H challenge," "$ETC/sudoers.d/wg-multi"
+expect "sudoers allows signed commands" grep -qF "$H signed *" "$ETC/sudoers.d/wg-multi"
+for c in import export replace rename delete enroll unenroll; do
   expect "sudoers omits admin command $c" sh -c "[ -f \"\$3\" ] && ! grep -q \"\$1 \$2\" \"\$3\"" - "$H" "$c" "$ETC/sudoers.d/wg-multi"
 done
 expect "sudoers passes visudo -c -f" /usr/sbin/visudo -c -q -f "$ETC/sudoers.d/wg-multi"
