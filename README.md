@@ -83,7 +83,7 @@ Dans les deux cas, les règles ci-dessous s'appliquent (noms corrigés, liste bl
 
 ### Modifier, exporter, supprimer
 
-Dans « Gérer les tunnels », chaque tunnel a son sous-menu. Chaque action demande le mot de passe administrateur, car `/etc/wireguard` n'est lisible que par root. « Modifier… » et « Supprimer… » sont grisés tant que le tunnel est actif : désactive-le d'abord. « Exporter… » marche aussi pour un tunnel actif.
+Dans « Gérer les tunnels », chaque tunnel a son sous-menu. Chaque action demande le mot de passe administrateur, car `/etc/wireguard` n'est lisible que par root, ou ton empreinte si Touch ID est activé (voir « Touch ID »). « Modifier… » et « Supprimer… » sont grisés tant que le tunnel est actif : désactive-le d'abord. « Exporter… » marche aussi pour un tunnel actif.
 
 - **Modifier…** : ouvre une fenêtre avec le nom du tunnel et sa configuration en texte (police à chasse fixe, sans correction automatique ni guillemets typographiques, qui abîmeraient les clés). Le nom et la configuration sont vérifiés pendant la saisie (mêmes règles et même liste blanche qu'à l'import ; un nom déjà pris, casse ignorée, est refusé) et « Enregistrer » reste grisé tant qu'il y a une erreur. Renommage et nouveau contenu passent par un seul mot de passe, et le contenu suit le même chemin qu'à l'import (fichier privé, jamais en ligne de commande) ; le contenu n'est remplacé que si le renommage a réussi. En cas d'échec, la fenêtre reste ouverte avec le message. Le texte n'est ni journalisé ni écrit sur le disque, et il est effacé à la fermeture de la fenêtre.
 - **Exporter…** : enregistre la configuration complète, **clé privée comprise**, dans le fichier de ton choix (`NOM.conf` par défaut), lisible par toi seul (permissions 600). Garde ce fichier en lieu sûr.
@@ -92,6 +92,18 @@ Dans « Gérer les tunnels », chaque tunnel a son sous-menu. Chaque action dema
 ### Dossier des configurations
 
 `/etc/wireguard` est lisible uniquement par root : le Finder ne peut pas l'afficher. « Ouvrir le dossier des configs » explique cela et propose d'ouvrir `/etc` ; pour ajouter un tunnel, utilise l'import.
+
+## Touch ID
+
+Touch ID peut remplacer le mot de passe administrateur pour les actions sur les configurations.
+
+- **Activer** : « Activer Touch ID… » dans le menu. L'assistant doit être installé et à jour (sinon, utilise d'abord « Installer l'assistant… » ou « Mettre à jour l'assistant… »), et le Mac doit avoir Touch ID avec au moins une empreinte enregistrée. L'app crée une clé dans la Secure Enclave du Mac, utilisable seulement après une lecture d'empreinte, puis enregistre sa clé publique dans l'assistant ; cet enregistrement demande une fois le mot de passe administrateur. Le menu affiche ensuite « Touch ID : activé ».
+- **Ce qui est protégé** : importer des configurations (fichiers, ZIP ou app WireGuard officielle), exporter, ouvrir dans l'éditeur, enregistrer une modification et supprimer un tunnel demandent ton empreinte au lieu du mot de passe. Une seule empreinte suffit par action, même pour un import de plusieurs tunnels ou un renommage avec nouveau contenu. Activer et désactiver un tunnel n'ont jamais demandé de mot de passe et n'en demandent toujours pas.
+- **Repli sur le mot de passe** : si tu annules la demande d'empreinte, l'action est abandonnée sans rien modifier. Si Touch ID est indisponible (verrouillé après trop d'essais, capteur absent ou Mac fermé) ou si l'assistant refuse la signature, l'app l'explique et propose « Utiliser le mot de passe » ou « Annuler ». Si la demande d'empreinte propose « Utiliser le mot de passe », ce bouton mène directement au mot de passe administrateur.
+- **Empreintes modifiées** : ajouter ou supprimer une empreinte rend la clé inutilisable (protection voulue : une empreinte ajoutée plus tard ne donne pas accès aux actions). L'app le signale, désactive Touch ID et passe au mot de passe si tu le choisis ; réactive Touch ID avec « Activer Touch ID… ».
+- **Désactiver** : « Désactiver Touch ID » efface la clé publique de l'assistant (mot de passe administrateur), puis la clé de l'app.
+- **Installer ou mettre à jour l'assistant** demande toujours le mot de passe administrateur. L'activation de Touch ID survit aux mises à jour de l'assistant : la clé publique est gardée dans `/etc/wireguard`, pas dans le dossier de l'assistant.
+- La clé de l'app est gardée chiffrée dans `~/Library/Application Support/WG-Multi/touchid.key` (lisible par toi seul) ; elle ne sert que sur la Secure Enclave de ce Mac.
 
 ## Règles de conflit
 
@@ -128,13 +140,20 @@ Avec `Table = off` (en minuscules, comme l'exige `wg-quick`), `wg-quick` n'insta
    sudo rm -f /etc/sudoers.d/wg-multi
    ```
 
-3. Supprime l'app :
+3. Si Touch ID était activé, supprime aussi sa clé publique et la clé de l'app :
+
+   ```
+   sudo rm -rf /etc/wireguard/.touchid.pem /etc/wireguard/.touchid-state
+   rm -f ~/Library/Application\ Support/WG-Multi/touchid.key
+   ```
+
+4. Supprime l'app :
 
    ```
    sudo rm -rf /Applications/WG-Multi.app
    ```
 
-4. Facultatif, **attention** : `/etc/wireguard` contient tes configurations, clés privées comprises, et sert aussi à `wg-quick` utilisé sans l'app. Ne le supprime que si tu n'en as plus besoin ou que tu en as une copie :
+5. Facultatif, **attention** : `/etc/wireguard` contient tes configurations, clés privées comprises, et sert aussi à `wg-quick` utilisé sans l'app. Ne le supprime que si tu n'en as plus besoin ou que tu en as une copie :
 
    ```
    sudo rm -rf /etc/wireguard
