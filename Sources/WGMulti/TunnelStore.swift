@@ -257,7 +257,11 @@ final class TunnelStore: ObservableObject {
             guard let text else { return }
             let model = EditorModel(name: name, text: text, existing: tunnels.map(\.name))
             let controller = EditorWindowController(model: model)
-            model.onCancel = { [weak controller] in controller?.close() }
+            // Closing mid-save would hide the outcome (e.g. renamed, not replaced).
+            model.onCancel = { [weak controller, weak model] in
+                guard model?.saving != true else { return }
+                controller?.close()
+            }
             // The store lives as long as the app.
             model.onSave = { [weak controller] m in
                 guard let controller else { return }

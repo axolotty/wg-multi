@@ -67,6 +67,7 @@ struct EditorView: View {
                 Spacer()
                 Button("Annuler") { model.onCancel() }
                     .keyboardShortcut(.cancelAction)
+                    .disabled(model.saving)
                 Button("Enregistrer") { model.onSave(model) }
                     .keyboardShortcut(.defaultAction)
                     .disabled(model.problem != nil || model.saving)
