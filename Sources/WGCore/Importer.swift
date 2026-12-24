@@ -4,7 +4,7 @@ public indirect enum ImportError: Error, Equatable {
     case invalidName, tooLarge, notUTF8
     case alreadyExists(String)
     case invalidConfig(ConfigError)
-    case emptyBatch, tooManyItems
+    case emptyBatch, tooManyItems, batchTooLarge
     case duplicateName(String)
     /// An item of a batch, by its original file name.
     case item(String, ImportError)
@@ -17,6 +17,7 @@ public indirect enum ImportError: Error, Equatable {
         case .tooLarge: return "Fichier trop volumineux (\(Importer.maxBytes) octets maximum)."
         case .notUTF8: return "Fichier illisible (texte UTF-8 attendu)."
         case .emptyBatch: return "Aucune configuration à importer."
+        case .batchTooLarge: return "Lot trop volumineux, à importer séparément."
         case .tooManyItems: return "\(Importer.maxBatch) fichiers au maximum par import."
         case .duplicateName(let n): return "Deux fichiers du lot donnent le même nom « \(n) »."
         case .item(let file, let e): return "\(file) : \(e.message)"
@@ -135,17 +136,56 @@ public enum Importer {
             // Config files live on a case-insensitive volume.
             guard seen.insert(it.name.lowercased()).inserted else { throw ImportError.duplicateName(it.name) }
         }
+        let script = scriptPrefix + steps(items, helperPath: helperPath).joined(separator: stepSeparator)
+            + scriptSuffix
+        guard script.utf8.count <= maxScriptBytes else { throw ImportError.batchTooLarge }
+        return script
+    }
+
+    /// Budget for the whole AppleScript (UTF-8 bytes): osascript -e and then sh -c
+    /// get it as one argument, and ARG_MAX is 1 MiB.
+    public static let maxScriptBytes = 512 * 1024
+
+    /// Splits `items`, in order, into the ones that fit in `maxScriptBytes` and
+    /// the rest (from the first that does not fit). Throws if none fits.
+    public static func fitBatch(
+        _ items: [ImportItem], helperPath: String = "/usr/local/libexec/wg-multi/helper"
+    ) throws -> (kept: [ImportItem], overflow: [ImportItem]) {
+        let fixed = scriptPrefix.utf8.count + scriptSuffix.utf8.count
+        var total = fixed, count = 0
+        for step in steps(items, helperPath: helperPath) {
+            let add = step.utf8.count + (count == 0 ? 0 : stepSeparator.utf8.count)
+            if total + add > maxScriptBytes { break }
+            total += add
+            count += 1
+        }
+        guard count > 0 || items.isEmpty else { throw ImportError.batchTooLarge }
+        return (Array(items.prefix(count)), Array(items.dropFirst(count)))
+    }
+
+    /// Size in UTF-8 bytes of the script `batchCommand` would build (no validation).
+    public static func scriptSize(items: [ImportItem], helperPath: String = "/usr/local/libexec/wg-multi/helper") -> Int {
+        let parts = steps(items, helperPath: helperPath)
+        return scriptPrefix.utf8.count + scriptSuffix.utf8.count
+            + parts.reduce(0) { $0 + $1.utf8.count } + max(0, parts.count - 1) * stepSeparator.utf8.count
+    }
+
+    private static let scriptPrefix = "do shell script \""
+    private static let scriptSuffix = Installer.appleScriptEscaped("; exit 0") + "\" with administrator privileges"
+    private static let stepSeparator = Installer.appleScriptEscaped("; ")
+
+    /// Each item's shell step, already escaped for the AppleScript string.
+    private static func steps(_ items: [ImportItem], helperPath: String) -> [String] {
         let helper = Installer.shellQuoted(helperPath)
-        let steps = items.map { it -> String in
+        return items.map { it in
             let name = Installer.shellQuoted(it.name)
-            return "if e=$(/usr/bin/printf %s \(Installer.shellQuoted(it.content.base64EncodedString()))"
+            let step = "if e=$(/usr/bin/printf %s \(Installer.shellQuoted(it.content.base64EncodedString()))"
                 + " | /usr/bin/base64 -D | \(helper) import \(name) 2>&1 >/dev/null);"
                 + " then /usr/bin/printf 'OK %s\\n' \(name);"
                 + " else /usr/bin/printf 'FAIL %s %s\\n' \(name)"
                 + " \"$(/usr/bin/printf %s \"$e\" | /usr/bin/tr '\\r\\n' '  ')\"; fi"
+            return Installer.appleScriptEscaped(step)
         }
-        let command = steps.joined(separator: "; ") + "; exit 0"
-        return "do shell script \"\(Installer.appleScriptEscaped(command))\" with administrator privileges"
     }
 
     /// Reads the batch command's output; other lines are ignored.

@@ -243,3 +243,49 @@ private func expectedStep(_ name: String, _ text: String) -> String {
     #expect(try Data(contentsOf: dir.appendingPathComponent("a")) == Data(sample.utf8))
     #expect(try Data(contentsOf: dir.appendingPathComponent("c")) == Data(other.utf8))
 }
+
+// MARK: Script size budget
+
+/// A valid config of about `bytes` bytes (padded with comment lines).
+private func bigConfig(_ bytes: Int) -> String {
+    var s = sample
+    let line = "# " + String(repeating: "x", count: 97) + "\n"
+    while s.utf8.count + line.utf8.count <= bytes { s += line }
+    return s
+}
+
+@Test func fitBatchKeepsWhatFitsInOrder() throws {
+    let items = (1...20).map { item("t\($0)", bigConfig(60 * 1024)) }
+    let fit = try Importer.fitBatch(items, helperPath: helper)
+    #expect(!fit.kept.isEmpty && !fit.overflow.isEmpty)
+    #expect(fit.kept + fit.overflow == items)
+    let script = try Importer.batchCommand(items: fit.kept, helperPath: helper)
+    #expect(script.utf8.count <= Importer.maxScriptBytes)
+    // One more item would not fit.
+    let more = Importer.scriptSize(items: fit.kept + [fit.overflow[0]], helperPath: helper)
+    #expect(more > Importer.maxScriptBytes)
+}
+
+@Test func fitBatchKeepsNormalBatch() throws {
+    let items = [item("a"), item("b"), item("c")]
+    let fit = try Importer.fitBatch(items, helperPath: helper)
+    #expect(fit.kept == items)
+    #expect(fit.overflow.isEmpty)
+}
+
+@Test func scriptSizeIsExact() throws {
+    let items = [item("a"), item("b", bigConfig(5000)), item("c")]
+    #expect(Importer.scriptSize(items: items, helperPath: helper)
+        == (try Importer.batchCommand(items: items, helperPath: helper)).utf8.count)
+}
+
+@Test func batchOverBudgetRefused() {
+    let items = (1...20).map { item("t\($0)", bigConfig(60 * 1024)) }
+    #expect(throws: ImportError.batchTooLarge) { try Importer.batchCommand(items: items, helperPath: helper) }
+    #expect(ImportError.batchTooLarge.message == "Lot trop volumineux, à importer séparément.")
+}
+
+@Test func fitBatchRefusesWhenFirstItemCannotFit() {
+    let huge = "/" + String(repeating: "h", count: Importer.maxScriptBytes)
+    #expect(throws: ImportError.batchTooLarge) { try Importer.fitBatch([item("a")], helperPath: huge) }
+}
