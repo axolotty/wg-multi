@@ -112,12 +112,19 @@ verify_sha256() {
   fi
 }
 
+# git_clean ARGS...: git without the caller's global or system config (URL
+# rewrites, hooks, credential helpers, ...) and without prompts.
+git_clean() {
+  GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 GIT_TERMINAL_PROMPT=0 \
+    git -c core.hooksPath=/dev/null "$@"
+}
+
 # verify_commit DIR COMMIT: succeeds only if the checkout in DIR is at the
 # full commit id COMMIT.
 verify_commit() {
   local dir="$1" want="$2" got
   [[ "$want" =~ $HEX40 ]] || { warn "invalid expected commit: [$want]"; return 1; }
-  got="$(git -C "$dir" rev-parse --verify 'HEAD^{commit}' 2>/dev/null)" \
+  got="$(git_clean -C "$dir" rev-parse --verify 'HEAD^{commit}' 2>/dev/null)" \
     || { warn "no git checkout in $dir"; return 1; }
   if [ "$got" != "$want" ]; then
     warn "commit mismatch in $dir"
@@ -260,7 +267,7 @@ $(lock_get "$LOCK" git "$name")
 EOF
   for u in "$url" $mirror; do
     rm -rf "$dest"
-    if GIT_TERMINAL_PROMPT=0 git -c advice.detachedHead=false \
+    if git_clean -c advice.detachedHead=false \
       clone -q --depth 1 --branch "$tag" "$u" "$dest" >&2; then
       verify_commit "$dest" "$pin" >&2 || die "$name $tag from $u is not the pinned commit"
       printf '%s\n' "$u"

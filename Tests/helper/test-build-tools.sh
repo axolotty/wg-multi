@@ -201,6 +201,34 @@ for v in GONOSUMDB GONOSUMCHECK GOPRIVATE GOINSECURE GONOPROXY \
 done
 expect "go_env: hostile values gone" sh -c '! printf %s "$1" | grep -q evil' _ "$OUT"
 
+# --- clone_pinned ignores the caller's git config ---------------------------
+# A local repo with tag v1, cloned through a test lock file, while the
+# caller's global git config sets a hook and rewrites the URL to another repo.
+GSRC="$ROOT/gitsrc"; GEVIL="$ROOT/gitevil"
+for r in "$GSRC" "$GEVIL"; do
+  mkdir "$r"; git -C "$r" init -q
+  printf '%s\n' "$r" > "$r/f"; git -C "$r" add f
+  git -C "$r" -c user.name=t -c user.email=t@t commit -q -m t
+  git -C "$r" tag v1
+done
+GPIN="$(git -C "$GSRC" rev-parse HEAD)"
+printf 'git wireguard-tools v1 %s file://%s\n' "$GPIN" "$GSRC" > "$ROOT/git.lock"
+mkdir "$ROOT/hooks"
+printf '#!/bin/sh\ntouch "%s"\n' "$ROOT/hook-ran" > "$ROOT/hooks/post-checkout"
+chmod 755 "$ROOT/hooks/post-checkout"
+printf '[core]\n\thooksPath = %s\n[url "file://%s"]\n\tinsteadOf = file://%s\n' \
+  "$ROOT/hooks" "$GEVIL" "$GSRC" > "$ROOT/hostile.gitconfig"
+expect "hostile git config does run the hook and rewrite the URL" sh -c '
+  GIT_CONFIG_GLOBAL="$1" git clone -q "file://$2" "$3/probe" 2>/dev/null &&
+  [ -e "$3/hook-ran" ] && grep -q gitevil "$3/probe/f"' _ "$ROOT/hostile.gitconfig" "$GSRC" "$ROOT"
+rm -rf "$ROOT/probe" "$ROOT/hook-ran"
+OUT="$(GIT_CONFIG_GLOBAL="$ROOT/hostile.gitconfig" /bin/bash -c \
+  '. "$1"; LOCK="$2"; clone_pinned wireguard-tools "$3"' _ "$SCRIPT" "$ROOT/git.lock" "$ROOT/clone" 2>&1)"
+CODE=$?
+expect_code 0 "clone_pinned: pinned clone ok under a hostile global git config"
+expect "clone_pinned: URL not rewritten by the caller's config" grep -q gitsrc "$ROOT/clone/f"
+expect "clone_pinned: caller's hooks not run" [ ! -e "$ROOT/hook-ran" ]
+
 # --- GNU mirror fallback ----------------------------------------------------
 fn gnu_mirror_url https://ftp.gnu.org/gnu/bash/bash-5.3.tar.gz
 expect "gnu_mirror_url: tarball on ftpmirror.gnu.org" \
