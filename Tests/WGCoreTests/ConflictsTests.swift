@@ -1,0 +1,111 @@
+import Testing
+@testable import WGCore
+
+private func cfg(addr: [String] = [], dns: [String] = [], table: String? = nil,
+                 allowed: [String] = []) -> WGConfig {
+    var c = WGConfig()
+    c.addresses = addr
+    c.dns = dns
+    c.table = table
+    c.peers = [WGPeer(allowedIPs: allowed, endpoint: nil)]
+    return c
+}
+
+private func check(_ cand: WGConfig, active: [String: WGConfig] = [:],
+                   official: [String] = []) -> ConflictReport {
+    ConflictChecker.check(candidate: cand, candidateName: "nouveau", active: active,
+                          officialConnected: official)
+}
+
+@Test func noConflicts() {
+    let r = check(cfg(addr: ["10.0.0.2/32"], dns: ["1.1.1.1"], allowed: ["10.0.0.0/24"]))
+    #expect(r.blocking.isEmpty && r.warnings.isEmpty)
+}
+
+@Test func dnsBlocks() {
+    let r = check(cfg(dns: ["1.1.1.1"]), active: ["bureau": cfg(dns: ["9.9.9.9"])])
+    #expect(r.blocking == ["DNS déjà fourni par « bureau » : un seul tunnel avec DNS à la fois."])
+    #expect(check(cfg(dns: ["1.1.1.1"]), active: ["bureau": cfg()]).blocking.isEmpty)
+}
+
+@Test func dnsStillCountsWithTableOff() {
+    let r = check(cfg(dns: ["1.1.1.1"], table: "OFF"), active: ["b": cfg(dns: ["9.9.9.9"], table: "off")])
+    #expect(r.blocking.count == 1)
+}
+
+@Test func defaultRouteBlocksSameFamily() {
+    let v4 = check(cfg(allowed: ["0.0.0.0/0"]), active: ["bureau": cfg(allowed: ["0.0.0.0/0", "::/0"])])
+    #expect(v4.blocking == ["Route par défaut (IPv4) déjà utilisée par « bureau »."])
+    let v6 = check(cfg(allowed: ["::/0"]), active: ["bureau": cfg(allowed: ["10.0.0.0/8", "::/0"])])
+    #expect(v6.blocking == ["Route par défaut (IPv6) déjà utilisée par « bureau »."])
+    let both = check(cfg(allowed: ["0.0.0.0/0", "::/0"]), active: ["b": cfg(allowed: ["0.0.0.0/0", "::/0"])])
+    #expect(both.blocking.count == 2)
+}
+
+@Test func defaultRouteAcrossFamiliesIsWarning() {
+    let r = check(cfg(allowed: ["0.0.0.0/0"]), active: ["bureau": cfg(allowed: ["::/0"])])
+    #expect(r.blocking.isEmpty)
+    #expect(r.warnings.count == 1)
+    #expect(r.warnings[0].contains("bureau"))
+    let r2 = check(cfg(allowed: ["::/0"]), active: ["bureau": cfg(allowed: ["0.0.0.0/0"])])
+    #expect(r2.blocking.isEmpty && r2.warnings.count == 1)
+}
+
+@Test func tableOffIgnoresRoutes() {
+    // Candidate with Table = off: no default-route block, no overlap warning.
+    let off = cfg(table: "Off", allowed: ["0.0.0.0/0", "10.0.0.0/24"])
+    let act = ["bureau": cfg(allowed: ["0.0.0.0/0", "10.0.0.0/24"])]
+    #expect(check(off, active: act).blocking.isEmpty)
+    #expect(check(off, active: act).warnings.isEmpty)
+    // Same on the active side.
+    let on = cfg(allowed: ["0.0.0.0/0", "10.0.0.0/24"])
+    let actOff = ["bureau": cfg(table: "off", allowed: ["0.0.0.0/0", "10.0.0.0/24"])]
+    let r = check(on, active: actOff)
+    #expect(r.blocking.isEmpty && r.warnings.isEmpty)
+}
+
+@Test func overlapWarns() {
+    let r = check(cfg(allowed: ["10.0.0.0/24", "192.168.1.0/24"]),
+                  active: ["bureau": cfg(allowed: ["10.0.0.5/32", "172.16.0.0/12"])])
+    #expect(r.blocking.isEmpty)
+    #expect(r.warnings.count == 1)
+    #expect(r.warnings[0].contains("« bureau »"))
+    #expect(r.warnings[0].contains("10.0.0.0/24"))
+    #expect(r.warnings[0].contains("10.0.0.5/32"))
+}
+
+@Test func defaultRoutesExcludedFromOverlap() {
+    let r = check(cfg(allowed: ["0.0.0.0/0"]), active: ["bureau": cfg(allowed: ["10.0.0.0/24"])])
+    #expect(r.blocking.isEmpty && r.warnings.isEmpty)
+}
+
+@Test func sameHostAddressWarns() {
+    let r = check(cfg(addr: ["10.0.0.2/32"]), active: ["bureau": cfg(addr: ["10.0.0.2/24"])])
+    #expect(r.blocking.isEmpty)
+    #expect(r.warnings.count == 1)
+    #expect(r.warnings[0].contains("bureau") && r.warnings[0].contains("10.0.0.2"))
+    let none = check(cfg(addr: ["10.0.0.2/32"]), active: ["bureau": cfg(addr: ["10.0.0.3/32"])])
+    #expect(none.warnings.isEmpty)
+    let v6 = check(cfg(addr: ["fd00::2/128"]), active: ["b": cfg(addr: ["fd00:0::2"])])
+    #expect(v6.warnings.count == 1)
+}
+
+@Test func officialConnectedWarns() {
+    let r = check(cfg(), official: ["maison", "labo"])
+    #expect(r.blocking.isEmpty)
+    #expect(r.warnings.count == 1)
+    #expect(r.warnings[0].contains("« maison »") && r.warnings[0].contains("« labo »"))
+}
+
+@Test func invalidEntriesDoNotCrash() {
+    let r = check(cfg(addr: ["bogus"], allowed: ["nope", "::/0"]),
+                  active: ["b": cfg(addr: ["bogus"], allowed: ["0.0.0.0/0", "zzz"])])
+    #expect(r.blocking.isEmpty)
+    #expect(r.warnings.count == 1)  // v6 default vs v4 default
+}
+
+@Test func activeEntryWithCandidateNameIsSkipped() {
+    let r = ConflictChecker.check(candidate: cfg(dns: ["1.1.1.1"]), candidateName: "x",
+                                  active: ["x": cfg(dns: ["1.1.1.1"])], officialConnected: [])
+    #expect(r.blocking.isEmpty)
+}
