@@ -1,0 +1,34 @@
+import AppKit
+import SwiftUI
+import WGCore
+
+struct MenuView: View {
+    @ObservedObject var store: TunnelStore
+
+    var body: some View {
+        Group {
+            if let error = store.lastError {
+                Text(error).disabled(true)
+                Divider()
+            }
+            ForEach(store.tunnels) { row in
+                Button(row.label) { store.toggle(row.name) }
+                    .disabled(store.busy)
+            }
+            switch store.setup {
+            case .ok:
+                EmptyView()
+            case .helperMissing, .untrusted:
+                Divider()
+                Button("Installer l'assistant…") { store.install() }
+                    .disabled(store.busy)
+            case .toolsMissing:
+                Divider()
+                Text("Outils absents : lance l'app empaquetée").disabled(true)
+            }
+            Divider()
+            Button("Quitter") { NSApplication.shared.terminate(nil) }
+        }
+        .onAppear { Task { await store.refresh() } }
+    }
+}
