@@ -26,7 +26,10 @@ if [ "${WGM_TEST:-}" = 1 ] && [ "$EUID" -ne 0 ]; then
   RUN_DIR="${WGM_RUN_DIR:-$RUN_DIR}"
   TRUSTED_UID="${WGM_TRUSTED_UID:-$TRUSTED_UID}"
 fi
-export PATH="$BASE/bin:/usr/bin:/bin:/usr/sbin:/sbin"
+# The helper itself only uses system tools: bin/ is not trusted until
+# check_trust has passed, so it is never on the helper's own PATH.
+export PATH="/usr/bin:/bin:/usr/sbin:/sbin"
+TOOLS_PATH="$BASE/bin:$PATH"
 
 SELF="$0"
 NAME_RE='^[a-zA-Z0-9_=+.-]{1,15}$'
@@ -229,8 +232,10 @@ require_tool() { # require_tool NAME
   [ -x "$BASE/bin/$1" ] || untrusted "outil manquant : $BASE/bin/$1"
 }
 
-# Run a tool with an empty environment apart from PATH.
-run_clean() { /usr/bin/env -i PATH="$PATH" "$@"; }
+# Run a tool with an empty environment apart from PATH. bin/ comes first so
+# that wg-quick finds the copied bash, wg and wireguard-go. Only called after
+# check_trust.
+run_clean() { /usr/bin/env -i PATH="$TOOLS_PATH" "$@"; }
 
 # up/down: wg-quick runs PreDown/PostDown hooks on down too, so the whitelist
 # is checked for both. The full path avoids wg-quick's own search paths.

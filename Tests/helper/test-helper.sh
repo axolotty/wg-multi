@@ -227,6 +227,23 @@ run list; expect_code 3 "bin symlink to sticky world-writable dir -> 3"
 rm "$BASE/bin/badlink"
 run list; expect_code 0 "trust restored after cleanup"
 
+# --- PATH hijack: helper must never run its own tools from bin/ -------------
+MARK="$ROOT/hijack.marker"
+PLANTED="dirname stat readlink basename tr sort head mktemp ln chmod rm shasum"
+for tool in $PLANTED; do
+  printf '#!/bin/sh\ntouch "%s"\n' "$MARK" > "$BASE/bin/$tool"
+  chmod 755 "$BASE/bin/$tool"
+done
+chmod 775 "$BASE/bin"
+run list; expect_code 3 "planted tools in g+w bin/ -> 3"
+if [ -e "$MARK" ]; then fail "planted tools not run during trust check"; else ok "planted tools not run during trust check"; fi
+chmod 755 "$BASE/bin"
+run list; run show a; run status; run version; run up a
+run_stdin "$ROOT/good.in" import hijack
+if [ -e "$MARK" ]; then fail "helper never runs its own tools from bin/"; else ok "helper never runs its own tools from bin/"; fi
+for tool in $PLANTED; do rm -f "$BASE/bin/$tool"; done
+rm -f "$MARK" "$CONF/hijack.conf"
+
 # Overrides must be ignored without WGM_TEST=1: real paths do not exist here.
 OUT="$(env -u WGM_TEST -u SUDO_USER WGM_BASE="$BASE" WGM_CONF_DIR="$CONF" WGM_RUN_DIR="$RUN" \
   WGM_TRUSTED_UID="$(id -u)" "$BASE/helper" list 2>/dev/null)"; CODE=$?
