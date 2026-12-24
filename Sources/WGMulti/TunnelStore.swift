@@ -324,8 +324,8 @@ final class TunnelStore: ObservableObject {
 
         let alert = NSAlert()
         alert.messageText = "Tunnels de l'app WireGuard"
-        alert.informativeText = "Coche les tunnels à importer. macOS va demander l'autorisation "
-            + "d'accéder au trousseau pour chacun : « Toujours autoriser » évite les prochaines demandes."
+        alert.informativeText = "Coche les tunnels à importer. macOS va demander ton mot de passe de session "
+            + "pour chaque tunnel : « Toujours autoriser » évite les prochaines demandes."
         alert.accessoryView = scroll
         alert.addButton(withTitle: "Importer")
         alert.addButton(withTitle: "Annuler")
