@@ -273,15 +273,27 @@ final class TunnelStore: ObservableObject {
         guard !busy, !model.saving else { return }
         model.existing = tunnels.map(\.name)
         guard model.problem == nil else { return }
+        // The new content goes to root as a private file read with the user's
+        // rights, never on a command line; the folder is removed once done.
+        let staging: ConfStaging
         let script: String?
         do {
-            script = try ConfEditor.saveCommand(oldName: model.oldName, newName: model.name,
-                                                original: model.original, content: Data(model.text.utf8))
+            staging = try ConfStaging()
+            do {
+                script = try ConfEditor.saveCommand(
+                    oldName: model.oldName, newName: model.name, original: model.original,
+                    content: Data(model.text.utf8), reader: try ConfReader.asUser(NSUserName()),
+                    stage: staging.stage)
+            } catch {
+                staging.remove()
+                throw error
+            }
         } catch {
-            model.saveError = (error as? ImportError)?.message ?? "Enregistrement impossible."
+            model.saveError = Self.stagingMessage(error) ?? "Enregistrement impossible."
             return
         }
         guard let script else {
+            staging.remove()
             controller.close()
             return
         }
@@ -291,6 +303,7 @@ final class TunnelStore: ObservableObject {
         let (oldName, newName) = (model.oldName, model.name)
         Task {
             let result = await runAdmin(script)
+            staging.remove()
             await refresh()
             busy = false
             model.saving = false

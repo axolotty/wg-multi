@@ -22,8 +22,11 @@ public enum ConfEditor {
 
     /// One prompt for the whole save. A new name is a rename; changed content is a
     /// replace under the new name, only if the rename succeeded. Nil when nothing changed.
+    /// The content is validated first, then `stage` writes it to a private file whose
+    /// path root reads through `reader` (as the user): it never is on a command line.
     public static func saveCommand(
-        oldName: String, newName: String, original: Data, content: Data, helperPath: String = defaultHelper
+        oldName: String, newName: String, original: Data, content: Data, reader: ConfReader,
+        helperPath: String = defaultHelper, stage: (Data) throws -> String
     ) throws -> String? {
         guard isValidTunnelName(oldName) else { throw ImportError.invalidName }
         try Importer.validate(name: newName, content: content)
@@ -34,11 +37,11 @@ public enum ConfEditor {
         if newName != oldName {
             steps.append("\(helper) rename \(Installer.shellQuoted(oldName)) \(Installer.shellQuoted(newName))")
         }
-        if content != original {
-            steps.append("/usr/bin/printf %s \(Installer.shellQuoted(content.base64EncodedString()))"
-                + " | /usr/bin/base64 -D | \(helper) replace \(Installer.shellQuoted(newName))")
-        }
-        return steps.isEmpty ? nil : script(steps.joined(separator: " && "))
+        guard content != original else { return steps.isEmpty ? nil : script(steps[0]) }
+        let file = try stage(content)
+        steps.append("\(reader.command(file)) | \(helper) replace \(Installer.shellQuoted(newName))")
+        // pipefail: a failed read must not replace the config with an empty one.
+        return script("set -o pipefail || exit 1; " + steps.joined(separator: " && "))
     }
 
     public static func deleteCommand(name: String, helperPath: String = defaultHelper) throws -> String {

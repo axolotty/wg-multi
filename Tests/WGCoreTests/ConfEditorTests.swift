@@ -8,10 +8,21 @@ private let hostile = conf + "# it's \"$(rm -rf /)\" `id` \\ back\\\\slash\n#\te
 
 private func data(_ s: String) -> Data { Data(s.utf8) }
 
-/// The base64 words of a script, decoded.
-private func payloads(_ script: String) -> [Data] {
-    script.components(separatedBy: "/usr/bin/printf %s '").dropFirst()
-        .compactMap { Data(base64Encoded: String($0.prefix { $0 != "'" })) }
+private let read = "/usr/bin/sudo -n -u 'val' -- /bin/cat -- '/stage/1.conf'"
+
+/// Records what would be staged; returns /stage/N.conf.
+private final class Stage {
+    var staged: [Data] = []
+    func stage(_ d: Data) -> String {
+        staged.append(d)
+        return "/stage/\(staged.count).conf"
+    }
+}
+
+private func save(oldName: String, newName: String, original: Data, content: Data, helperPath: String,
+                  stage: Stage = Stage()) throws -> String? {
+    try ConfEditor.saveCommand(oldName: oldName, newName: newName, original: original, content: content,
+                               reader: try ConfReader.asUser("val"), helperPath: helperPath, stage: stage.stage)
 }
 
 // MARK: Export
@@ -46,46 +57,93 @@ private func payloads(_ script: String) -> [Data] {
 
 @Test func saveContentOnlyIsReplace() throws {
     let new = conf + "MTU = 1380\n"
-    let s = try #require(try ConfEditor.saveCommand(
+    let s = try #require(try save(
         oldName: "home", newName: "home", original: data(conf), content: data(new), helperPath: helper))
-    let b64 = data(new).base64EncodedString()
-    #expect(s == "do shell script \"/usr/bin/printf %s '\(b64)' | /usr/bin/base64 -D | '\(helper)' replace 'home'\""
+    #expect(s == "do shell script \"set -o pipefail || exit 1; \(read) | '\(helper)' replace 'home'\""
         + " with administrator privileges")
 }
 
 @Test func saveNameOnlyIsRename() throws {
-    let s = try #require(try ConfEditor.saveCommand(
+    let s = try #require(try save(
         oldName: "home", newName: "maison", original: data(conf), content: data(conf), helperPath: helper))
     #expect(s == "do shell script \"'\(helper)' rename 'home' 'maison'\" with administrator privileges")
 }
 
 @Test func saveBothIsRenameThenReplace() throws {
     let new = conf + "MTU = 1380\n"
-    let s = try #require(try ConfEditor.saveCommand(
+    let s = try #require(try save(
         oldName: "home", newName: "maison", original: data(conf), content: data(new), helperPath: helper))
-    let b64 = data(new).base64EncodedString()
-    #expect(s == "do shell script \"'\(helper)' rename 'home' 'maison' && "
-        + "/usr/bin/printf %s '\(b64)' | /usr/bin/base64 -D | '\(helper)' replace 'maison'\""
-        + " with administrator privileges")
+    #expect(s == "do shell script \"set -o pipefail || exit 1; '\(helper)' rename 'home' 'maison' && "
+        + "\(read) | '\(helper)' replace 'maison'\" with administrator privileges")
 }
 
 @Test func saveNothingChangedIsNil() throws {
-    #expect(try ConfEditor.saveCommand(
+    #expect(try save(
         oldName: "home", newName: "home", original: data(conf), content: data(conf), helperPath: helper) == nil)
 }
 
-@Test func saveHostileContentTravelsAsBase64Only() throws {
-    let s = try #require(try ConfEditor.saveCommand(
-        oldName: "home", newName: "home", original: data(conf), content: data(hostile), helperPath: helper))
-    #expect(payloads(s) == [data(hostile)])
-    for raw in ["$(", "`", "rm -rf", "it's", "\n", "\\ back"] {
+@Test func saveHostileContentIsStagedNotInScript() throws {
+    let stage = Stage()
+    let s = try #require(try save(
+        oldName: "home", newName: "home", original: data(conf), content: data(hostile), helperPath: helper,
+        stage: stage))
+    #expect(stage.staged == [data(hostile)])
+    #expect(s.contains(read + " |"))
+    for raw in ["$(", "`", "rm -rf", "it's", "\n", "\\ back", "PrivateKey", "base64",
+                data(hostile).base64EncodedString()] {
         #expect(!s.contains(raw), "\(raw)")
     }
 }
 
+@Test func saveStagesNothingForRenameOrInvalid() throws {
+    let stage = Stage()
+    _ = try save(oldName: "a", newName: "b", original: data(conf), content: data(conf), helperPath: helper,
+                 stage: stage)
+    #expect(throws: ImportError.invalidConfig(.forbiddenKey("PostUp", line: 4))) {
+        try save(oldName: "a", newName: "a", original: data(conf), content: data(conf + "PostUp = x\n"),
+                 helperPath: helper, stage: stage)
+    }
+    #expect(stage.staged.isEmpty)
+}
+
+@Test func saveShellRenamesThenReplacesWithFakeHelper() throws {
+    let dir = FileManager.default.temporaryDirectory.appendingPathComponent("wgm-save-\(UUID().uuidString)")
+    try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+    defer { try? FileManager.default.removeItem(at: dir) }
+    let fake = dir.appendingPathComponent("helper")
+    // Logs its arguments; replace stores stdin as DIR/NAME.
+    try """
+        #!/bin/sh
+        echo "$*" >> "\(dir.path)/log"
+        [ "$1" = replace ] && cat > "\(dir.path)/$2"
+        exit 0
+        """.write(to: fake, atomically: true, encoding: .utf8)
+    try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: fake.path)
+    let staging = try ConfStaging()
+    defer { staging.remove() }
+    func run(_ apple: String) -> Int32 {
+        let body = String(apple.dropFirst("do shell script \"".count).dropLast("\" with administrator privileges".count))
+        let shell = body.replacingOccurrences(of: "\\\"", with: "\"").replacingOccurrences(of: "\\\\", with: "\\")
+        return ProcessRunner().run("/bin/sh", ["-c", shell], stdin: nil).status
+    }
+    // The test already runs as the user: read without sudo.
+    let reader = ConfReader(prefix: "/bin/cat --")
+    let ok = try #require(try ConfEditor.saveCommand(
+        oldName: "a", newName: "b", original: data(conf), content: data(hostile), reader: reader,
+        helperPath: fake.path, stage: staging.stage))
+    #expect(run(ok) == 0)
+    #expect(try String(contentsOf: dir.appendingPathComponent("log"), encoding: .utf8) == "rename a b\nreplace b\n")
+    #expect(try Data(contentsOf: dir.appendingPathComponent("b")) == data(hostile))
+    // A failed read must fail the save, even though the helper succeeds.
+    let gone = try #require(try ConfEditor.saveCommand(
+        oldName: "b", newName: "b", original: data(conf), content: data(hostile), reader: reader,
+        helperPath: fake.path, stage: { _ in staging.directory.path + "/missing.conf" }))
+    #expect(run(gone) != 0)
+}
+
 @Test func saveEscapesHelperPath() throws {
     let path = #"/tmp/it's "q"\b/helper"#
-    let s = try #require(try ConfEditor.saveCommand(
+    let s = try #require(try save(
         oldName: "a", newName: "b", original: data(conf), content: data(conf), helperPath: path))
     #expect(s == #"do shell script "'/tmp/it'\\''s \"q\"\\b/helper' rename 'a' 'b'" with administrator privileges"#)
 }
@@ -94,32 +152,32 @@ private func payloads(_ script: String) -> [Data] {
     let c = data(conf)
     for n in ["", "a b", "../x", ".h", "0123456789abcdef", "x'y"] {
         #expect(throws: ImportError.invalidName) {
-            try ConfEditor.saveCommand(oldName: "home", newName: n, original: c, content: c, helperPath: helper)
+            try save(oldName: "home", newName: n, original: c, content: c, helperPath: helper)
         }
         #expect(throws: ImportError.invalidName) {
-            try ConfEditor.saveCommand(oldName: n, newName: "home", original: c, content: c, helperPath: helper)
+            try save(oldName: n, newName: "home", original: c, content: c, helperPath: helper)
         }
     }
     #expect(throws: ImportError.tooLarge) {
-        try ConfEditor.saveCommand(oldName: "a", newName: "a", original: c,
+        try save(oldName: "a", newName: "a", original: c,
                                    content: c + Data(repeating: 0x23, count: Importer.maxBytes), helperPath: helper)
     }
     #expect(throws: ImportError.notUTF8) {
-        try ConfEditor.saveCommand(oldName: "a", newName: "a", original: c, content: Data([0xff, 0xfe]),
+        try save(oldName: "a", newName: "a", original: c, content: Data([0xff, 0xfe]),
                                    helperPath: helper)
     }
     #expect(throws: ImportError.invalidConfig(.forbiddenKey("PostUp", line: 4))) {
-        try ConfEditor.saveCommand(oldName: "a", newName: "a", original: c, content: data(conf + "PostUp = id\n"),
+        try save(oldName: "a", newName: "a", original: c, content: data(conf + "PostUp = id\n"),
                                    helperPath: helper)
     }
     #expect(throws: ImportError.emptyConfig) {
-        try ConfEditor.saveCommand(oldName: "a", newName: "a", original: c, content: data(" \n# x\n"),
+        try save(oldName: "a", newName: "a", original: c, content: data(" \n# x\n"),
                                    helperPath: helper)
     }
     // Even a rename alone needs a valid config: the file must be usable afterwards.
     #expect(throws: ImportError.invalidConfig(.forbiddenKey("PostUp", line: 2))) {
         let bad = data("[Interface]\nPostUp = id\n")
-        try ConfEditor.saveCommand(oldName: "a", newName: "b", original: bad, content: bad, helperPath: helper)
+        try save(oldName: "a", newName: "b", original: bad, content: bad, helperPath: helper)
     }
 }
 
