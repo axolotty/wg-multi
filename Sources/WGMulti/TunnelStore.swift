@@ -526,7 +526,8 @@ final class TunnelStore: ObservableObject {
         case .helper(let e) where e == .notEnrolled || e == .signatureRefused:
             // The helper will never accept this key again: start over.
             forgetTouchIDKey()
-            lines = [e.message, "Touch ID a été désactivé ; réactive-le avec « Activer Touch ID… »."]
+            lines = [e.message, "Touch ID a donc été désactivé dans l'app. Pour l'utiliser de nouveau, "
+                + "choisis « Activer Touch ID… » : une nouvelle clé sera enregistrée (mot de passe administrateur)."]
         case .helper(let e):
             lines = [e.message]
         }
