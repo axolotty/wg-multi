@@ -456,6 +456,7 @@ cmd_enroll() {
     || die 1 "clé publique illisible (PEM attendu)"
   text="$(run_sys /usr/bin/openssl pkey -pubin -in "$WORK_DIR/key.pem" -noout -text 2>/dev/null)" \
     || die 1 "clé publique illisible (PEM attendu)"
+  # Relies on LibreSSL's -text output; input is admin-only and capped.
   grep -qx 'ASN1 OID: prime256v1' <<< "$text" || die 1 "clé publique refusée : P-256 attendue"
   chmod 600 "$WORK_DIR/key.pem"
   mv -f "$WORK_DIR/key.pem" "$KEY_FILE" || die 1 "enregistrement de la clé impossible"
