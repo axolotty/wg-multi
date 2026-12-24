@@ -242,6 +242,35 @@ cmd_updown() { # cmd_updown up|down NAME
   run_clean "$BASE/bin/wg-quick" "$1" "$f" || die 1 "échec de wg-quick $1 pour « $2 »"
 }
 
+# One line per running tunnel: NAME<TAB>IFACE<TAB>RX<TAB>TX, bytes summed over
+# peers. "wg show IFACE transfer" prints one line per peer:
+# public-key<TAB>rx<TAB>tx.
+cmd_status() {
+  local f name iface out pub rx tx sum_rx sum_tx
+  require_tool wg
+  [ -d "$RUN_DIR" ] || return 0
+  for f in "$RUN_DIR"/*.name; do
+    [ -f "$f" ] || continue
+    name="$(basename "$f" .name)"
+    valid_name "$name" || continue
+    IFS= read -r iface < "$f" || [ -n "$iface" ] || continue
+    [[ $iface =~ ^utun[0-9]+$ ]] || continue
+    if ! out="$(run_clean "$BASE/bin/wg" show "$iface" transfer 2>/dev/null)"; then
+      printf 'wg-multi : interface %s (%s) illisible, ignorée\n' "$iface" "$name" >&2
+      continue
+    fi
+    sum_rx=0
+    sum_tx=0
+    while IFS=$'\t' read -r pub rx tx; do
+      [ -n "$pub" ] || continue
+      [[ $rx =~ ^[0-9]+$ && $tx =~ ^[0-9]+$ ]] || die 1 "sortie inattendue de wg pour $iface"
+      sum_rx=$((sum_rx + 10#$rx))
+      sum_tx=$((sum_tx + 10#$tx))
+    done <<< "$out"
+    printf '%s\t%s\t%s\t%s\n' "$name" "$iface" "$sum_rx" "$sum_tx"
+  done
+}
+
 main() {
   [ $# -ge 1 ] || usage
   local cmd="$1"
@@ -261,6 +290,7 @@ main() {
     list) cmd_list ;;
     show) cmd_show "$1" ;;
     up | down) cmd_updown "$cmd" "$1" ;;
+    status) cmd_status ;;
     *) die 1 "sous-commande non disponible : $cmd" ;;
   esac
 }
