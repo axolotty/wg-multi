@@ -1,5 +1,150 @@
 # WG-multi
 
-Application de barre des menus macOS pour activer plusieurs tunnels WireGuard en même temps.
+Application de barre des menus macOS qui active **plusieurs tunnels WireGuard en même temps**, ce que l'application officielle ne fait pas (un seul tunnel à la fois).
 
-Projet non affilié à WireGuard. « WireGuard » est une marque déposée de Jason A. Donenfeld.
+- macOS 14 ou plus récent, Apple Silicon (arm64).
+- Les tunnels sont lancés par un assistant root verrouillé ; le mot de passe administrateur n'est demandé qu'à l'installation de l'assistant et à chaque import.
+- Licence MIT.
+
+## Installation
+
+1. Télécharge `WG-multi-X.Y.Z.zip` depuis la page [Releases](https://github.com/axolotty/wg-multi/releases) et décompresse-le.
+2. Glisse `WG-multi.app` dans `/Applications`. Les mises à jour depuis l'app ont besoin d'écrire dans le dossier où elle se trouve.
+
+Rien d'autre à installer : ni Homebrew, ni bash. Les outils nécessaires (`bash`, `wg`, `wg-quick`, `wireguard-go`) sont dans l'app.
+
+### Premier lancement (Gatekeeper)
+
+L'app est signée « ad hoc » et n'est pas notarisée par Apple. Sur macOS 15 et plus récent, le premier lancement est bloqué :
+
+1. Lance l'app une fois (elle est refusée).
+2. Ouvre Réglages Système > Confidentialité et sécurité, descends jusqu'au message sur WG-multi et clique sur « Ouvrir quand même ».
+
+Alternative en terminal :
+
+```
+xattr -dr com.apple.quarantine /Applications/WG-multi.app
+```
+
+Cette commande retire l'attribut de quarantaine : macOS ne vérifie plus l'origine de l'app. À n'utiliser que sur une app téléchargée depuis cette page Releases.
+
+### Installer l'assistant
+
+Au premier lancement, le menu propose « Installer l'assistant… ». Le mot de passe administrateur est demandé une fois. L'installation crée :
+
+- `/usr/local/libexec/wg-multi/` (root:wheel, 755) : `helper` et `bin/` avec `bash`, `wg`, `wg-quick`, `wireguard-go`, copiés depuis l'app ;
+- `/etc/wireguard` (root, 700), le dossier des configurations ; son contenu existant n'est pas modifié ;
+- `/etc/sudoers.d/wg-multi` (0440, validé par `visudo`).
+
+La règle sudoers a cette forme (`utilisateur` est ton compte) :
+
+```
+utilisateur ALL=(root) NOPASSWD: /usr/local/libexec/wg-multi/helper list, ... status, ... version, ... show *, ... up *, ... down *
+```
+
+Seules ces sous-commandes de l'assistant s'exécutent sans mot de passe : `list`, `status`, `version`, `show NOM`, `up NOM`, `down NOM`.
+
+`import` n'est volontairement pas dans la règle : il écrit dans `/etc/wireguard` et demande donc toujours le mot de passe. L'assistant refuse d'ailleurs `import` s'il est lancé via `sudo`.
+
+Quand l'assistant ou les outils installés diffèrent de ceux de l'app (par exemple après une mise à jour), le menu affiche « Mettre à jour l'assistant… (mot de passe administrateur) ».
+
+## Utilisation
+
+Le menu liste les tunnels de `/etc/wireguard` : `● nom  adresse  ↓reçu ↑envoyé` pour un tunnel actif, `○ nom  adresse` sinon. Un clic active ou désactive le tunnel. L'icône change quand au moins un tunnel est actif.
+
+Autres entrées du menu :
+
+- « Importer une configuration… »
+- « Ouvrir le dossier des configs »
+- « Lancer au démarrage »
+- « Rechercher les mises à jour » (devient « Mise à jour X.Y.Z disponible… » quand une version plus récente existe)
+- « Quitter »
+
+### Importer une configuration
+
+- Fichiers `.conf` uniquement, 65 536 octets au maximum, texte UTF-8.
+- Le nom du tunnel est le nom du fichier sans `.conf` : lettres, chiffres et `_=+.-`, 15 caractères au maximum, sans point au début.
+- Un nom déjà utilisé est refusé : renomme le fichier avant de l'importer.
+- Seules ces clés sont acceptées (casse et espaces autour de `=` ignorés) :
+  - `[Interface]` : `PrivateKey`, `Address`, `DNS`, `MTU`, `ListenPort`, `Table`
+  - `[Peer]` : `PublicKey`, `PresharedKey`, `AllowedIPs`, `Endpoint`, `PersistentKeepalive`
+- Toute autre clé ou section est refusée, notamment `PostUp`, `PreUp`, `PostDown`, `PreDown` et `SaveConfig`. Raison : `wg-quick` exécute ces commandes en root ; une configuration modifiée pourrait donc lancer n'importe quoi avec les droits administrateur. La liste blanche est revérifiée par l'assistant à chaque activation et désactivation.
+
+### Dossier des configurations
+
+`/etc/wireguard` est lisible uniquement par root : le Finder ne peut pas l'afficher. « Ouvrir le dossier des configs » explique cela et propose d'ouvrir `/etc` ; pour ajouter un tunnel, utilise l'import.
+
+## Règles de conflit
+
+Vérifiées à l'activation d'un tunnel, par rapport aux tunnels déjà actifs.
+
+**Bloquant** (le tunnel n'est pas activé) :
+
+- un second tunnel avec `DNS` (compte même avec `Table = off`) ;
+- une seconde route par défaut dans la même famille : `0.0.0.0/0` pour IPv4, `::/0` pour IPv6, dans les `AllowedIPs` d'un pair.
+
+**Avertissement** (tu peux activer quand même) :
+
+- `AllowedIPs` qui se chevauchent (routes par défaut exclues) ;
+- même adresse d'interface (comparée sans le préfixe) ;
+- un tunnel connecté dans l'app WireGuard officielle (détecté avec `scutil --nc list`) ;
+- une route par défaut IPv4 d'un côté et IPv6 de l'autre : le trafic sera partagé.
+
+Avec `Table = off`, `wg-quick` n'installe aucune route : les `AllowedIPs` de ce tunnel sont ignorés pour la règle de route par défaut et pour les chevauchements.
+
+## Mises à jour
+
+- L'app interroge GitHub au lancement, puis toutes les 24 h, et propose la nouvelle version dans le menu. Elle n'installe rien sans ton clic.
+- Chaque mise à jour est vérifiée avant remplacement : signature Ed25519 de l'archive (clé publique intégrée à l'app), identifiant de bundle `io.github.axolotty.wg-multi`, version identique à la release et plus récente que la version installée, puis `codesign --verify`. En cas d'échec, l'app installée n'est pas touchée.
+- Les téléchargements viennent uniquement de `github.com/axolotty/wg-multi`. La seule donnée envoyée est la requête elle-même, avec l'en-tête `User-Agent: WG-multi`.
+- L'app doit pouvoir écrire dans son dossier (d'où `/Applications`).
+
+## Sécurité
+
+- Les outils sont copiés dans `/usr/local/libexec/wg-multi/` en root:wheel, parce que `wg-quick` s'exécute en root : il ne doit pas utiliser des fichiers modifiables par l'utilisateur (comme un Homebrew installé sous ton compte).
+- Avant toute action, l'assistant vérifie que lui-même, `bin/` et son contenu, `/etc/wireguard` et tous leurs dossiers parents appartiennent à root et ne sont modifiables ni par le groupe ni par les autres. Sinon il s'arrête (code de sortie 3) et le menu propose de réinstaller. Il lance les outils avec un environnement vide, sauf `PATH`.
+- Les noms de tunnel sont validés (code de sortie 2 sinon) et les configurations passent par la liste blanche ci-dessus.
+
+Ce que WG-multi ne protège pas : un programme déjà exécuté sous ton compte peut modifier `WG-multi.app` lui-même (dans `/Applications` par exemple), y compris l'assistant et les outils qu'elle contient. Une réinstallation de l'assistant copie en root ce que contient l'app à ce moment-là : la confiance repose sur l'app que tu as téléchargée et sur le dossier où elle est installée.
+
+## Alternative en terminal
+
+Sans l'app :
+
+```
+brew install wireguard-tools
+sudo wg-quick up <fichier.conf>
+```
+
+`wg-quick` peut aussi activer plusieurs tunnels à la fois. L'app WireGuard officielle, elle, n'en active qu'un seul à la fois.
+
+## Compiler depuis les sources
+
+Prérequis : macOS arm64, Command Line Tools ou Xcode avec Swift 6 ou plus, et Go 1.23.1 ou plus pour compiler wireguard-go.
+
+```
+swift test
+bash Tests/helper/test-helper.sh        # idem pour les autres Tests/helper/*.sh
+scripts/build-app.sh X.Y.Z
+```
+
+`scripts/build-app.sh` compile les outils depuis les sources épinglées dans `scripts/tools.lock` (vérifiées par sha256 ou par commit), puis produit `build/WG-multi.app` et `build/WG-multi-X.Y.Z.zip`. Sans Go, `scripts/build-app.sh X.Y.Z --incomplete` construit l'app sans wireguard-go, pour un usage local : aucun zip n'est produit et l'assistant ne peut pas être installé.
+
+## Logiciels tiers inclus
+
+| Logiciel | Version | Licence |
+| --- | --- | --- |
+| bash | 5.3 + 20 patchs officiels (001 à 020) | GPL v3 |
+| wireguard-tools : `wg-quick` | v1.0.20260223 | GPL-2.0 |
+| wireguard-tools : `wg` | v1.0.20260223 | GPL-2.0 OR MIT |
+| wireguard-go | 0.0.20250522 | MIT |
+
+Les textes de licence sont dans [`Resources/licenses/`](Resources/licenses) et dans l'app. Les sources de bash (avec ses patchs) et de wireguard-tools sont jointes à chaque release.
+
+## Marques et licence
+
+"WireGuard" et le logo "WireGuard" sont des marques déposées de Jason A. Donenfeld.
+
+WG-multi n'est pas affilié à WireGuard ni à Jason A. Donenfeld, et n'est pas approuvé par eux.
+
+WG-multi est distribué sous licence MIT : voir [LICENSE](LICENSE).
