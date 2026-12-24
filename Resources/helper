@@ -383,7 +383,9 @@ cmd_rename() {
   if [ -e "$g" ] || [ -L "$g" ]; then
     die 1 "le tunnel « $2 » existe déjà"
   fi
-  mv "$f" "$g" || die 1 "renommage de « $1 » en « $2 » impossible"
+  # A hard link never replaces an existing file, unlike mv.
+  ln "$f" "$g" 2>/dev/null || die 1 "le tunnel « $2 » existe déjà"
+  rm -f "$f" || die 1 "renommage de « $1 » en « $2 » incomplet : supprimez $f"
 }
 
 # delete NAME: remove the configuration of an inactive tunnel.

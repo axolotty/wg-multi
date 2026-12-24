@@ -276,6 +276,7 @@ run rename newtun ren1
 if [ "$CODE" = 0 ] && [ ! -e "$CONF/newtun.conf" ] && same_file "$ROOT/newtun.cur" "$CONF/ren1.conf" \
   && [ "$(stat -f '%Lp' "$CONF/ren1.conf")" = 600 ]; then ok "rename moves the conf"
 else fail "rename moves the conf" "code=$CODE err=[$ERR]"; fi
+if [ "$(stat -f '%l' "$CONF/ren1.conf")" = 1 ]; then ok "  rename leaves a single link"; else fail "  rename leaves a single link"; fi
 run rename ren1 a; expect_code 1 "rename refuses an existing target"
 if same_file "$ROOT/newtun.cur" "$CONF/ren1.conf" && [ "$(cat "$CONF/a.conf")" = "$GOOD_CONF" ]; then
   ok "  refused rename keeps both confs"; else fail "  refused rename keeps both confs"; fi
