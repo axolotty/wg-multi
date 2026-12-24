@@ -760,6 +760,39 @@ final class TunnelStore: ObservableObject {
                 return
             }
         }
+        var items = plan.items
+        var outcomes: [ImportOutcome] = []
+        if touchIDEnabled {
+            // Same checks as the password path, before any prompt.
+            let ops: [SignedCommand]
+            do {
+                try Importer.check(items: items)
+                ops = try items.map { try SignedCommand.import($0.name, content: $0.content) }
+            } catch {
+                busy = false
+                fail(Self.stagingMessage(error) ?? "Import impossible.", title: "Import impossible")
+                return
+            }
+            let flow = await runSigned(ops, reason: TouchIDAdmin.importReason(count: ops.count),
+                                       title: "Import impossible")
+            var password = false
+            switch flow {
+            case .disabled: password = true
+            case .cancelled: break
+            case .done(let r), .abandoned(let r): outcomes = Importer.outcomes(items: items, results: r)
+            case .password(let r):
+                outcomes = Importer.outcomes(items: items, results: r)
+                password = true
+            }
+            let tried = Array(items.prefix(outcomes.count))
+            items = password ? Array(items.dropFirst(outcomes.count)) : []
+            if items.isEmpty {
+                if !outcomes.isEmpty { await refresh() }
+                busy = false
+                if !outcomes.isEmpty { reportBatch(tried, outcomes: outcomes, note: note) }
+                return
+            }
+        }
         // The configs go to root as private files read with the user's rights,
         // never on a command line.
         let staging: ConfStaging
@@ -767,13 +800,14 @@ final class TunnelStore: ObservableObject {
         do {
             staging = try ConfStaging()
             do {
-                script = try Importer.batchCommand(items: plan.items, reader: try ConfReader.asUser(NSUserName()),
+                script = try Importer.batchCommand(items: items, reader: try ConfReader.asUser(NSUserName()),
                                                    stage: staging.stage)
             } catch {
                 staging.remove()
                 throw error
             }
         } catch {
+            if !outcomes.isEmpty { await refresh() }
             busy = false
             fail(Self.stagingMessage(error) ?? "Import impossible.", title: "Import impossible")
             return
@@ -782,12 +816,15 @@ final class TunnelStore: ObservableObject {
         let result = await runAdmin(script)
         await refresh()
         busy = false
+        // Items imported with Touch ID before the switch to the password.
+        let signed = Array(plan.items.prefix(outcomes.count))
         switch result {
-        case .cancelled: return
+        case .cancelled:
+            if !outcomes.isEmpty { reportBatch(signed, outcomes: outcomes, note: note) }
         case .failed(let msg):
             fail(msg.isEmpty ? "Import échoué." : msg, title: "Import impossible")
         case .ok(let out):
-            reportBatch(plan.items, outcomes: Importer.parseBatchOutput(out), note: note)
+            reportBatch(signed + items, outcomes: outcomes + Importer.parseBatchOutput(out), note: note)
         }
     }
 
