@@ -204,6 +204,12 @@ run_sudo() { # run_sudo args... (stdin inherited)
   ERR="$(cat "$ROOT/err")"
 }
 same_file() { cmp -s "$1" "$2"; }
+# A tunnel is up when RUN/NAME.name names an interface whose socket exists.
+make_active() { # make_active NAME IFACE
+  printf '%s\n' "$2" > "$RUN/$1.name"
+  /usr/bin/python3 -c 'import socket,sys; socket.socket(socket.AF_UNIX).bind(sys.argv[1])' "$RUN/$2.sock"
+}
+clear_active() { rm -f "$RUN/$1.name" "$RUN/$2.sock"; }
 
 # export
 run export a
@@ -231,9 +237,27 @@ run_stdin "$ROOT/big.in" replace newtun; expect_code 1 "replace refuses input ov
 if same_file "$ROOT/newtun.cur" "$CONF/newtun.conf"; then ok "  oversized replace keeps the conf"; else fail "  oversized replace keeps the conf"; fi
 run_stdin "$ROOT/good.in" replace nosuch; expect_code 1 "replace of unknown tunnel fails"
 if [ -e "$CONF/nosuch.conf" ]; then fail "  replace never creates a tunnel"; else ok "  replace never creates a tunnel"; fi
-printf 'utun9\n' > "$RUN/newtun.name"
+make_active newtun utun9
+if [ -S "$RUN/utun9.sock" ]; then ok "test socket created"; else fail "test socket created"; fi
 run_stdin "$ROOT/good.in" replace newtun; expect_code 1 "replace refuses an active tunnel"
 if same_file "$ROOT/newtun.cur" "$CONF/newtun.conf"; then ok "  active replace keeps the conf"; else fail "  active replace keeps the conf"; fi
+clear_active newtun utun9
+for garbage in 'evil;rm' '' 'utun' 'utun9 x' '../utun9'; do
+  printf '%s\n' "$garbage" > "$RUN/newtun.name"
+  run_stdin "$ROOT/good.in" replace newtun; expect_code 1 "replace refuses with .name [$garbage]"
+done
+: > "$ROOT/empty.name"; cp "$ROOT/empty.name" "$RUN/newtun.name"
+run_stdin "$ROOT/good.in" replace newtun; expect_code 1 "replace refuses with an empty .name file"
+printf 'utun9\n' > "$RUN/newtun.name"; chmod 000 "$RUN/newtun.name"
+run_stdin "$ROOT/good.in" replace newtun; expect_code 1 "replace refuses with an unreadable .name"
+chmod 600 "$RUN/newtun.name"
+if same_file "$ROOT/newtun.cur" "$CONF/newtun.conf"; then ok "  doubtful .name keeps the conf"; else fail "  doubtful .name keeps the conf"; fi
+printf 'utun9\n' > "$RUN/newtun.name"
+printf 'not a socket' > "$RUN/utun9.sock"
+run_stdin "$ROOT/edit.in" replace newtun; expect_code 0 "replace allowed when .sock is not a socket"
+rm -f "$RUN/utun9.sock"
+run_stdin "$ROOT/newtun.cur" replace newtun; expect_code 0 "replace allowed with a stale .name (no socket)"
+if same_file "$ROOT/newtun.cur" "$CONF/newtun.conf"; then ok "  stale .name replace writes the conf"; else fail "  stale .name replace writes the conf"; fi
 rm -f "$RUN/newtun.name"
 run_sudo replace newtun < "$ROOT/good.in"; expect_code 1 "replace refuses when SUDO_USER is set"
 if same_file "$ROOT/newtun.cur" "$CONF/newtun.conf"; then ok "  sudo replace keeps the conf"; else fail "  sudo replace keeps the conf"; fi
@@ -254,9 +278,15 @@ run rename ren1 a; expect_code 1 "rename refuses an existing target"
 if same_file "$ROOT/newtun.cur" "$CONF/ren1.conf" && [ "$(cat "$CONF/a.conf")" = "$GOOD_CONF" ]; then
   ok "  refused rename keeps both confs"; else fail "  refused rename keeps both confs"; fi
 run rename nosuch ren2; expect_code 1 "rename of unknown tunnel fails"
-printf 'utun9\n' > "$RUN/ren1.name"
+make_active ren1 utun9
 run rename ren1 ren2; expect_code 1 "rename refuses an active tunnel"
 if [ -e "$CONF/ren1.conf" ] && [ ! -e "$CONF/ren2.conf" ]; then ok "  active rename keeps the conf"; else fail "  active rename keeps the conf"; fi
+clear_active ren1 utun9
+printf 'evil;rm\n' > "$RUN/ren1.name"
+run rename ren1 ren2; expect_code 1 "rename refuses with a garbage .name"
+printf 'utun9\n' > "$RUN/ren1.name"
+run rename ren1 ren2; expect_code 0 "rename allowed with a stale .name"
+run rename ren2 ren1; expect_code 0 "  and back"
 rm -f "$RUN/ren1.name"
 run_sudo rename ren1 ren2 < /dev/null; expect_code 1 "rename refuses when SUDO_USER is set"
 if [ -e "$CONF/ren1.conf" ] && [ ! -e "$CONF/ren2.conf" ]; then ok "  sudo rename keeps the conf"; else fail "  sudo rename keeps the conf"; fi
@@ -268,10 +298,18 @@ run rename ren1 ren2 extra; expect_code 2 "rename rejects extra args"
 if [ -e "$CONF/ren1.conf" ]; then ok "  usage errors keep the conf"; else fail "  usage errors keep the conf"; fi
 
 # delete
-printf 'utun9\n' > "$RUN/ren1.name"
+make_active ren1 utun9
 run delete ren1; expect_code 1 "delete refuses an active tunnel"
 if [ -e "$CONF/ren1.conf" ]; then ok "  active delete keeps the conf"; else fail "  active delete keeps the conf"; fi
-rm -f "$RUN/ren1.name"
+clear_active ren1 utun9
+printf 'evil;rm\n' > "$RUN/ren1.name"
+run delete ren1; expect_code 1 "delete refuses with a garbage .name"
+if [ -e "$CONF/ren1.conf" ]; then ok "  garbage .name delete keeps the conf"; else fail "  garbage .name delete keeps the conf"; fi
+printf 'utun9\n' > "$RUN/ren1.name"
+write_conf stale "$GOOD_CONF"; printf 'utun9\n' > "$RUN/stale.name"
+run delete stale
+if [ "$CODE" = 0 ] && [ ! -e "$CONF/stale.conf" ]; then ok "delete allowed with a stale .name"; else fail "delete allowed with a stale .name" "code=$CODE err=[$ERR]"; fi
+rm -f "$RUN/ren1.name" "$RUN/stale.name"
 run_sudo delete ren1 < /dev/null; expect_code 1 "delete refuses when SUDO_USER is set"
 if [ -e "$CONF/ren1.conf" ]; then ok "  sudo delete keeps the conf"; else fail "  sudo delete keeps the conf"; fi
 run delete ren1

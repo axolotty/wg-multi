@@ -304,12 +304,20 @@ refuse_sudo() { # refuse_sudo CMD
   [ -z "${SUDO_USER+x}" ] || die 1 "$1 refusé quand le helper est lancé via sudo"
 }
 
-# A tunnel is active while wg-quick's RUN_DIR/NAME.name exists, the file
-# status reads. A forged file can only make a change be refused.
+# A tunnel is active when RUN_DIR/NAME.name names an interface whose
+# RUN_DIR/IFACE.sock socket exists, as wg-quick's get_real_interface checks.
+# A .name left by a crash with no socket is stale: wg-quick down cannot clear
+# it, so it must not block changes. An unreadable or invalid .name is
+# treated as active; a forged file can only make a change be refused.
 refuse_active() { # refuse_active NAME
-  if [ -e "$RUN_DIR/$1.name" ] || [ -L "$RUN_DIR/$1.name" ]; then
-    die 1 "le tunnel « $1 » est actif : désactivez-le d'abord"
+  local f="$RUN_DIR/$1.name" iface=""
+  [ -e "$f" ] || [ -L "$f" ] || return 0
+  if IFS= read -r iface < "$f" 2>/dev/null || [ -n "$iface" ]; then
+    if [[ $iface =~ ^utun[0-9]+$ ]] && [ ! -S "$RUN_DIR/$iface.sock" ]; then
+      return 0
+    fi
   fi
+  die 1 "le tunnel « $1 » est actif : désactivez-le d'abord"
 }
 
 # Read a configuration from stdin into a mode 600 temp file in CONF_DIR,
