@@ -1,6 +1,9 @@
 import Foundation
 
 public enum OfficialVPN {
+    /// scutil lives in /usr/sbin on macOS; /usr/bin/scutil does not exist.
+    public static let scutilPath = "/usr/sbin/scutil"
+
     /// Names of connected tunnels of the official WireGuard app, from `scutil --nc list`.
     /// Only lines with `(Connected)` and `VPN (com.wireguard.macos)` count; the name is the
     /// quoted text and may contain spaces or non-ASCII characters.

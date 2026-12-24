@@ -1,3 +1,4 @@
+import Foundation
 import Testing
 @testable import WGCore
 
@@ -44,4 +45,8 @@ Available network connection services in the current set (*=enabled):
         of: "(Disconnected)   00000003-0000-4000-8000-000000000003 VPN (com.wireguard.macos) \"bureau\"",
         with: "(Connected)      00000003-0000-4000-8000-000000000003 VPN (com.wireguard.macos) \"Café\"")
     #expect(OfficialVPN.connectedNames(scutilOutput: out) == ["maison", "Café"])
+}
+
+@Test func scutilPathIsExecutable() {
+    #expect(FileManager.default.isExecutableFile(atPath: OfficialVPN.scutilPath))
 }
