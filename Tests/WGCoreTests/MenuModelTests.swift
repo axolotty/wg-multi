@@ -1,0 +1,111 @@
+import Foundation
+import Testing
+@testable import WGCore
+
+private final class ScriptedRunner: CommandRunner, @unchecked Sendable {
+    var results: [String: (status: Int32, out: String, err: String)] = [:]
+    var fallback: (status: Int32, out: String, err: String) = (0, "", "")
+    func run(_ executable: String, _ args: [String], stdin: Data?) -> (status: Int32, out: String, err: String) {
+        results[args.dropFirst(2).joined(separator: " ")] ?? fallback
+    }
+}
+
+private func client(_ r: ScriptedRunner, installed: Bool = true) -> HelperClient {
+    HelperClient(runner: r, helperPath: "/x/helper", fileExists: { _ in installed })
+}
+
+/// ByteCountFormatter follows the user's locale: normalize the decimal separator.
+private func dot(_ s: String) -> String {
+    s.replacingOccurrences(of: Locale.current.decimalSeparator ?? ".", with: ".")
+}
+
+@Test func byteFormatIsExplicit() {
+    #expect(MenuModel.formatBytes(0) == "0 bytes")
+    #expect(dot(MenuModel.formatBytes(1_500_000)) == "1.5 MB")
+}
+
+@Test func labelActiveShowsTraffic() {
+    let row = TunnelRow(name: "home", address: "10.0.0.2/32", active: true, rx: 1_500_000, tx: 0)
+    #expect(dot(row.label) == "● home  10.0.0.2/32  ↓1.5 MB ↑0 bytes")
+}
+
+@Test func labelInactiveHasNoTraffic() {
+    let row = TunnelRow(name: "work", address: "10.1.0.2/24", active: false, rx: 0, tx: 0)
+    #expect(row.label == "○ work  10.1.0.2/24")
+}
+
+@Test func labelWithoutAddress() {
+    let row = TunnelRow(name: "work", address: nil, active: false, rx: 0, tx: 0)
+    #expect(row.label == "○ work")
+}
+
+@Test func rowsMergeStatusAndMissingMeansInactive() {
+    let rows = MenuModel.rows(
+        names: ["home", "work"],
+        addresses: ["home": "10.0.0.2/32"],
+        status: [TunnelStatus(name: "home", interface: "utun4", rx: 5, tx: 7)])
+    #expect(rows == [
+        TunnelRow(name: "home", address: "10.0.0.2/32", active: true, rx: 5, tx: 7),
+        TunnelRow(name: "work", address: nil, active: false, rx: 0, tx: 0),
+    ])
+}
+
+@Test func iconFollowsActiveRows() {
+    let off = TunnelRow(name: "a", address: nil, active: false, rx: 0, tx: 0)
+    let on = TunnelRow(name: "b", address: nil, active: true, rx: 0, tx: 0)
+    #expect(MenuModel.iconName(rows: []) == "shield")
+    #expect(MenuModel.iconName(rows: [off]) == "shield")
+    #expect(MenuModel.iconName(rows: [off, on]) == "checkmark.shield.fill")
+}
+
+@Test func setupMapping() {
+    #expect(MenuModel.setup(for: nil) == .ok)
+    #expect(MenuModel.setup(for: HelperError.notInstalled) == .helperMissing)
+    #expect(MenuModel.setup(for: HelperError.untrustedInstall) == .untrusted)
+    #expect(MenuModel.setup(for: HelperError.failed("x")) == .ok)
+}
+
+@Test func errorTextMapping() {
+    #expect(MenuModel.errorText(for: HelperError.notInstalled) == nil)
+    #expect(MenuModel.errorText(for: HelperError.untrustedInstall) != nil)
+    #expect(MenuModel.errorText(for: HelperError.failed("boum")) == "boum")
+}
+
+@Test func loadBuildsRows() {
+    let r = ScriptedRunner()
+    r.results["list"] = (0, "home\nwork\n", "")
+    r.results["show home"] = (0, "[Interface]\nPrivateKey = k\nAddress = 10.0.0.2/32\n", "")
+    r.results["show work"] = (0, "[Interface]\nPrivateKey = k\nAddress = 10.1.0.2/24, fd00::2/64\n", "")
+    r.results["status"] = (0, "home\tutun4\t10\t20\n", "")
+    let s = MenuModel.load(client: client(r))
+    #expect(s.error == nil)
+    #expect(s.setup == .ok)
+    #expect(s.rows == [
+        TunnelRow(name: "home", address: "10.0.0.2/32", active: true, rx: 10, tx: 20),
+        TunnelRow(name: "work", address: "10.1.0.2/24", active: false, rx: 0, tx: 0),
+    ])
+}
+
+@Test func loadWithMissingHelper() {
+    let s = MenuModel.load(client: client(ScriptedRunner(), installed: false))
+    #expect(s.setup == .helperMissing)
+    #expect(s.rows.isEmpty)
+    #expect(s.error == nil)
+}
+
+@Test func loadWithFailureKeepsSetupOk() {
+    let r = ScriptedRunner()
+    r.results["list"] = (1, "", "oups")
+    let s = MenuModel.load(client: client(r))
+    #expect(s.setup == .ok)
+    #expect(s.error == "oups")
+}
+
+@Test func installResourcesFromBundle() {
+    let base = URL(fileURLWithPath: "/App/Contents/Resources")
+    let res = MenuModel.installResources(resourceURL: base)
+    #expect(res?.helper == "/App/Contents/Resources/helper")
+    #expect(res?.installScript == "/App/Contents/Resources/install.sh")
+    #expect(res?.tools == "/App/Contents/Resources/tools")
+    #expect(MenuModel.installResources(resourceURL: nil) == nil)
+}

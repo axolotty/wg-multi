@@ -1,0 +1,108 @@
+import Foundation
+
+public enum SetupState: Equatable, Sendable {
+    case ok, helperMissing, untrusted, toolsMissing
+}
+
+public struct TunnelRow: Equatable, Identifiable, Sendable {
+    public let name: String
+    public let address: String?
+    public let active: Bool
+    public let rx: UInt64
+    public let tx: UInt64
+    public var id: String { name }
+
+    public init(name: String, address: String?, active: Bool, rx: UInt64, tx: UInt64) {
+        self.name = name
+        self.address = address
+        self.active = active
+        self.rx = rx
+        self.tx = tx
+    }
+
+    /// "● nom  adresse  ↓x ↑y" when active, "○ nom  adresse" otherwise.
+    public var label: String {
+        var text = (active ? "●" : "○") + " " + name
+        if let address { text += "  " + address }
+        if active { text += "  ↓\(MenuModel.formatBytes(rx)) ↑\(MenuModel.formatBytes(tx))" }
+        return text
+    }
+}
+
+public struct InstallResources: Equatable, Sendable {
+    public let helper: String
+    public let installScript: String
+    public let tools: String
+}
+
+public struct MenuSnapshot: Equatable, Sendable {
+    public var rows: [TunnelRow]
+    public var setup: SetupState
+    public var error: String?
+}
+
+public enum MenuModel {
+    public static func formatBytes(_ n: UInt64) -> String {
+        let f = ByteCountFormatter()
+        f.countStyle = .file
+        f.allowsNonnumericFormatting = false
+        return f.string(fromByteCount: Int64(clamping: n))
+    }
+
+    public static func rows(names: [String], addresses: [String: String],
+                            status: [TunnelStatus]) -> [TunnelRow] {
+        let byName = Dictionary(status.map { ($0.name, $0) }, uniquingKeysWith: { a, _ in a })
+        return names.map { name in
+            let s = byName[name]
+            return TunnelRow(name: name, address: addresses[name],
+                             active: s != nil, rx: s?.rx ?? 0, tx: s?.tx ?? 0)
+        }
+    }
+
+    public static func iconName(rows: [TunnelRow]) -> String {
+        rows.contains { $0.active } ? "checkmark.shield.fill" : "shield"
+    }
+
+    public static func setup(for error: Error?) -> SetupState {
+        switch error as? HelperError {
+        case .notInstalled?: return .helperMissing
+        case .untrustedInstall?: return .untrusted
+        default: return .ok
+        }
+    }
+
+    /// Text for the top of the menu; setup problems get their own menu item.
+    public static func errorText(for error: Error) -> String? {
+        switch error as? HelperError {
+        case .notInstalled?: return nil
+        case .untrustedInstall?:
+            return "Installation non fiable : réinstalle l'assistant."
+        case .failed(let message)?: return message
+        case nil: return error.localizedDescription
+        }
+    }
+
+    /// Blocking: runs helper commands. Never call on the main thread.
+    public static func load(client: HelperClient) -> MenuSnapshot {
+        do {
+            let names = try client.list()
+            let status = try client.status()
+            var addresses: [String: String] = [:]
+            for name in names {
+                if let first = try client.config(name).addresses.first { addresses[name] = first }
+            }
+            return MenuSnapshot(rows: rows(names: names, addresses: addresses, status: status),
+                                setup: .ok, error: nil)
+        } catch {
+            return MenuSnapshot(rows: [], setup: setup(for: error), error: errorText(for: error))
+        }
+    }
+
+    public static func installResources(resourceURL: URL?) -> InstallResources? {
+        guard let base = resourceURL else { return nil }
+        return InstallResources(
+            helper: base.appendingPathComponent("helper").path,
+            installScript: base.appendingPathComponent("install.sh").path,
+            tools: base.appendingPathComponent("tools").path)
+    }
+}
