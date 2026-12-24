@@ -14,6 +14,8 @@ final class TunnelStore: ObservableObject {
     private var generation = 0
     /// Error from a user action; kept until the next user action.
     private var actionError: String?
+    /// Configs of the tunnels active at the last load.
+    private var activeConfigs: [String: WGConfig] = [:]
 
     /// Refresh now, then every 30 s (keeps the menu-bar icon current).
     func startPolling() {
@@ -42,6 +44,7 @@ final class TunnelStore: ObservableObject {
         let resources = MenuModel.installResources(resourceURL: Bundle.main.resourceURL)
         let needsInstall = s.setup == .helperMissing || s.setup == .untrusted
         tunnels = s.rows
+        activeConfigs = s.activeConfigs
         setup = (needsInstall && !Self.resourcesExist(resources)) ? .toolsMissing : s.setup
         lastError = actionError ?? s.error
     }
@@ -57,7 +60,12 @@ final class TunnelStore: ObservableObject {
         actionError = nil
         let client = client
         let wasActive = row.active
+        let active = activeConfigs
         Task {
+            if !wasActive, !(await confirmUp(name, client: client, active: active)) {
+                busy = false
+                return
+            }
             let failure: String? = await Task.detached {
                 do {
                     if wasActive { try client.down(name) } else { try client.up(name) }
@@ -70,6 +78,47 @@ final class TunnelStore: ObservableObject {
             await refresh()
             busy = false
         }
+    }
+
+    /// Checks conflicts before up. Returns false when the tunnel must not go up.
+    private func confirmUp(_ name: String, client: HelperClient, active: [String: WGConfig]) async -> Bool {
+        let result: Result<ConflictReport, Error> = await Task.detached {
+            do {
+                let candidate = try client.config(name)
+                let scutil = ProcessRunner().run("/usr/bin/scutil", ["--nc", "list"], stdin: nil)
+                let official = scutil.status == 0 ? OfficialVPN.connectedNames(scutilOutput: scutil.out) : []
+                return .success(ConflictChecker.check(candidate: candidate, candidateName: name,
+                                                      active: active, officialConnected: official))
+            } catch { return .failure(error) }
+        }.value
+        let report: ConflictReport
+        switch result {
+        case .success(let r): report = r
+        case .failure(let error):
+            actionError = MenuModel.errorText(for: error) ?? "Action impossible."
+            lastError = actionError
+            return false
+        }
+        if !report.blocking.isEmpty {
+            present(title: "Activation impossible « \(name) »", lines: report.blocking, buttons: ["OK"])
+            return false
+        }
+        if !report.warnings.isEmpty {
+            return present(title: "Conflits possibles pour « \(name) »", lines: report.warnings,
+                           buttons: ["Activer quand même", "Annuler"])
+        }
+        return true
+    }
+
+    /// Modal alert; true when the first button was chosen.
+    @discardableResult
+    private func present(title: String, lines: [String], buttons: [String]) -> Bool {
+        let alert = NSAlert()
+        alert.messageText = title
+        alert.informativeText = lines.joined(separator: "\n")
+        buttons.forEach { alert.addButton(withTitle: $0) }
+        NSApp.activate(ignoringOtherApps: true)
+        return alert.runModal() == .alertFirstButtonReturn
     }
 
     func install() {
