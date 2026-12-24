@@ -409,6 +409,14 @@ if [ "$CODE" = 0 ] && [ "$N2" != "$N1" ] && [ "$(cut -d' ' -f1 "$NONCE_FILE")" =
   && [ "$(ls -A "$STATE")" = nonce ]; then ok "a new challenge replaces the old one"
 else fail "a new challenge replaces the old one" "code=$CODE $(ls -A "$STATE")"; fi
 run challenge extra; expect_code 2 "challenge rejects extra args"
+mkdir "$STATE/.signed.old" "$STATE/.challenge.old" "$STATE/.signed.new"
+: > "$STATE/.signed.old/in"
+touch -t 202001010000 "$STATE/.signed.old" "$STATE/.challenge.old"
+run challenge
+if [ "$CODE" = 0 ] && [ ! -e "$STATE/.signed.old" ] && [ ! -e "$STATE/.challenge.old" ] && [ -d "$STATE/.signed.new" ]; then
+  ok "challenge sweeps scratch dirs older than one hour"
+else fail "challenge sweeps scratch dirs older than one hour" "code=$CODE $(ls -A "$STATE")"; fi
+rmdir "$STATE/.signed.new"
 OUT="$(env SUDO_USER=x WGM_TEST=1 WGM_BASE="$BASE" WGM_CONF_DIR="$CONF" WGM_RUN_DIR="$RUN" \
   WGM_STATE_DIR="$ROOT/elsewhere" WGM_TRUSTED_UID="$(id -u)" "$BASE/helper" challenge 2>/dev/null)"; CODE=$?
 if [ "$CODE" = 0 ] && [ ! -e "$ROOT/elsewhere" ] && [ "$(cut -d' ' -f1 "$NONCE_FILE")" = "$OUT" ]; then

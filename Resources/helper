@@ -494,6 +494,10 @@ cmd_challenge() {
   local nonce
   require_key
   prepare_state
+  # Scratch dirs left behind (power loss while one was held) are swept after
+  # an hour.
+  /usr/bin/find "$STATE_DIR" -mindepth 1 -maxdepth 1 \( -name '.signed.*' -o -name '.challenge.*' \) \
+    -mmin +60 -exec /bin/rm -rf {} + 2>/dev/null || true
   nonce="$(run_sys /usr/bin/openssl rand -hex 32)" || die 1 "génération du défi impossible"
   [[ $nonce =~ ^[0-9a-f]{64}$ ]] || die 1 "génération du défi impossible"
   WORK_DIR="$(mktemp -d "$STATE_DIR/.challenge.XXXXXX")" || die 1 "dossier temporaire impossible à créer"
