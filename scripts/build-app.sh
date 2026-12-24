@@ -1,5 +1,5 @@
 #!/bin/bash
-# Builds WG-multi.app (arm64, ad hoc signed) and its release zip.
+# Builds WG-Multi.app (arm64, ad hoc signed) and its release zip.
 #
 # Usage: build-app.sh VERSION [--tools DIR] [--incomplete]
 #   VERSION       release version, MAJOR.MINOR.PATCH (digits only); written
@@ -9,7 +9,7 @@
 #   --incomplete  local use only: accept a tools dir without wireguard-go
 #                 (build-tools.sh --skip-go). The app is built but no zip.
 #
-# Output: build/WG-multi.app and build/WG-multi-VERSION.zip (the build
+# Output: build/WG-Multi.app and build/WG-Multi-VERSION.zip (the build
 # directory can be moved with WGM_BUILD_DIR, an absolute path, for tests).
 # The bundle holds Contents/MacOS/WGMulti, Contents/Info.plist (from
 # Resources/Info.plist) and Contents/Resources/{AppIcon.icns, helper, install.sh, tools/,
@@ -43,8 +43,8 @@ done
 
 BUILD="${WGM_BUILD_DIR:-$REPO/build}"
 case "$BUILD" in /*) ;; *) die "WGM_BUILD_DIR must be an absolute path: $BUILD" ;; esac
-APP="$BUILD/WG-multi.app"
-ZIP="$BUILD/WG-multi-$version.zip"
+APP="$BUILD/WG-Multi.app"
+ZIP="$BUILD/WG-Multi-$version.zip"
 
 # check_tools DIR: the tools are regular files (not links), wireguard-go
 # may be missing only with --incomplete.

@@ -1,5 +1,5 @@
 #!/bin/bash -p
-# WG-multi installer.
+# WG-Multi installer.
 #
 # Usage: install.sh USER SRC_HELPER SRC_TOOLS
 # Run as root through an administrator prompt. Copies the helper and the

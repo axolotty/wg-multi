@@ -110,7 +110,7 @@ public enum ReleaseInfo {
         }
         guard !release.draft, !release.prerelease else { throw UpdateError.notPublished }
         guard let version = SemVer(release.tag_name) else { throw UpdateError.invalidVersion }
-        let zipName = "WG-multi-\(version).zip"
+        let zipName = "WG-Multi-\(version).zip"
         let zip = try url(of: zipName, in: release)
         let sig = try url(of: zipName + ".sig", in: release)
         return (version, zip, sig)

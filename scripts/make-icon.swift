@@ -1,4 +1,4 @@
-// Draws the WG-multi app icon and writes Resources/AppIcon.icns.
+// Draws the WG-Multi app icon and writes Resources/AppIcon.icns.
 // Usage: swift scripts/make-icon.swift OUT.icns
 // "WG" over "Multi", hand-drawn strokes on a red rounded square.
 import AppKit

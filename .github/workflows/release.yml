@@ -87,7 +87,7 @@ jobs:
       - name: Build tools and app
         run: |
           scripts/build-app.sh "$VERSION"
-          plist=build/WG-multi.app/Contents/Info.plist
+          plist=build/WG-Multi.app/Contents/Info.plist
           short="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$plist")"
           build="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$plist")"
           if [ "$short" != "$VERSION" ] || [ "$build" != "$VERSION" ]; then
@@ -95,9 +95,9 @@ jobs:
             exit 1
           fi
           for t in bash wg wg-quick wireguard-go; do
-            [ -f "build/WG-multi.app/Contents/Resources/tools/$t" ] || { echo "::error::missing tool $t"; exit 1; }
+            [ -f "build/WG-Multi.app/Contents/Resources/tools/$t" ] || { echo "::error::missing tool $t"; exit 1; }
           done
-          test -f "build/WG-multi-$VERSION.zip"
+          test -f "build/WG-Multi-$VERSION.zip"
 
       # GPL: the sources of bash (with its patches) and wireguard-tools, as
       # pinned in tools.lock and checked again here.
@@ -146,7 +146,7 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: app-zip
-          path: build/WG-multi-${{ steps.version.outputs.version }}.zip
+          path: build/WG-Multi-${{ steps.version.outputs.version }}.zip
           if-no-files-found: error
           retention-days: 1
 
@@ -187,9 +187,9 @@ jobs:
             exit 1
           fi
           ls -l dist
-          if [ "$(ls -A dist)" != "WG-multi-$VERSION.zip" ] || [ ! -f "dist/WG-multi-$VERSION.zip" ] \
-            || [ -L "dist/WG-multi-$VERSION.zip" ]; then
-            echo "::error::dist must hold only WG-multi-$VERSION.zip"
+          if [ "$(ls -A dist)" != "WG-Multi-$VERSION.zip" ] || [ ! -f "dist/WG-Multi-$VERSION.zip" ] \
+            || [ -L "dist/WG-Multi-$VERSION.zip" ]; then
+            echo "::error::dist must hold only WG-Multi-$VERSION.zip"
             exit 1
           fi
 
@@ -197,7 +197,7 @@ jobs:
         env:
           WGM_SIGNING_KEY: ${{ secrets.WGM_SIGNING_KEY }}
         run: |
-          zip="dist/WG-multi-$VERSION.zip"
+          zip="dist/WG-Multi-$VERSION.zip"
           out="$(swift scripts/sign-update.swift "$zip")"
           printf '%s\n' "$out"
           want="$(sed -n 's/.*publicKeyBase64 = "\([^"]*\)".*/\1/p' Sources/WGMulti/UpdateKey.swift)"
@@ -211,15 +211,15 @@ jobs:
       - name: Checksums
         run: |
           cd dist
-          shasum -a 256 "WG-multi-$VERSION.zip" "WG-multi-$VERSION.zip.sig" > SHA256SUMS
+          shasum -a 256 "WG-Multi-$VERSION.zip" "WG-Multi-$VERSION.zip.sig" > SHA256SUMS
           cat SHA256SUMS
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: signed
           path: |
-            dist/WG-multi-${{ needs.build.outputs.version }}.zip
-            dist/WG-multi-${{ needs.build.outputs.version }}.zip.sig
+            dist/WG-Multi-${{ needs.build.outputs.version }}.zip
+            dist/WG-Multi-${{ needs.build.outputs.version }}.zip.sig
             dist/SHA256SUMS
           if-no-files-found: error
           retention-days: 1
@@ -254,8 +254,8 @@ jobs:
           fi
           (cd release && shasum -a 256 -c SHA256SUMS)
           ls -lR release
-          gh release create "$TAG" --verify-tag --generate-notes --title "WG-multi $VERSION" \
-            "release/WG-multi-$VERSION.zip" \
-            "release/WG-multi-$VERSION.zip.sig" \
+          gh release create "$TAG" --verify-tag --generate-notes --title "WG-Multi $VERSION" \
+            "release/WG-Multi-$VERSION.zip" \
+            "release/WG-Multi-$VERSION.zip.sig" \
             release/SHA256SUMS \
             release/sources/*.tar.gz

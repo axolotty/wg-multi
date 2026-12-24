@@ -1,4 +1,4 @@
-# WG-multi
+# WG-Multi
 
 Application de barre des menus macOS qui active **plusieurs tunnels WireGuard en même temps**, ce que l'application officielle ne fait pas (un seul tunnel à la fois).
 
@@ -8,8 +8,8 @@ Application de barre des menus macOS qui active **plusieurs tunnels WireGuard en
 
 ## Installation
 
-1. Télécharge `WG-multi-X.Y.Z.zip` depuis la page [Releases](https://github.com/axolotty/wg-multi/releases) et décompresse-le.
-2. Glisse `WG-multi.app` dans `/Applications`. Les mises à jour depuis l'app ont besoin d'écrire dans le dossier où elle se trouve.
+1. Télécharge `WG-Multi-X.Y.Z.zip` depuis la page [Releases](https://github.com/axolotty/wg-multi/releases) et décompresse-le.
+2. Glisse `WG-Multi.app` dans `/Applications`. Les mises à jour depuis l'app ont besoin d'écrire dans le dossier où elle se trouve.
 
 Rien d'autre à installer : ni Homebrew, ni bash. Les outils nécessaires (`bash`, `wg`, `wg-quick`, `wireguard-go`) sont dans l'app.
 
@@ -18,12 +18,12 @@ Rien d'autre à installer : ni Homebrew, ni bash. Les outils nécessaires (`bash
 L'app est signée « ad hoc » et n'est pas notarisée par Apple. Sur macOS 15 et plus récent, le premier lancement est bloqué :
 
 1. Lance l'app une fois (elle est refusée).
-2. Ouvre Réglages Système > Confidentialité et sécurité, descends jusqu'au message sur WG-multi et clique sur « Ouvrir quand même ».
+2. Ouvre Réglages Système > Confidentialité et sécurité, descends jusqu'au message sur WG-Multi et clique sur « Ouvrir quand même ».
 
 Alternative en terminal :
 
 ```
-xattr -dr com.apple.quarantine /Applications/WG-multi.app
+xattr -dr com.apple.quarantine /Applications/WG-Multi.app
 ```
 
 Cette commande retire l'attribut de quarantaine : macOS ne vérifie plus l'origine de l'app. À n'utiliser que sur une app téléchargée depuis cette page Releases.
@@ -96,7 +96,7 @@ Avec `Table = off` (en minuscules, comme l'exige `wg-quick`), `wg-quick` n'insta
 
 - L'app interroge GitHub au lancement, puis toutes les 24 h, et propose la nouvelle version dans le menu. Elle n'installe rien sans ton clic.
 - Chaque mise à jour est vérifiée avant remplacement : signature Ed25519 de l'archive (clé publique intégrée à l'app), identifiant de bundle `io.github.axolotty.wg-multi`, version identique à la release et plus récente que la version installée, puis `codesign --verify`. En cas d'échec, l'app installée n'est pas touchée.
-- Les téléchargements viennent uniquement de `github.com/axolotty/wg-multi`. La seule donnée envoyée est la requête elle-même, avec l'en-tête `User-Agent: WG-multi`.
+- Les téléchargements viennent uniquement de `github.com/axolotty/wg-multi`. La seule donnée envoyée est la requête elle-même, avec l'en-tête `User-Agent: WG-Multi`.
 - L'app doit pouvoir écrire dans son dossier (d'où `/Applications`).
 
 ## Désinstallation
@@ -112,7 +112,7 @@ Avec `Table = off` (en minuscules, comme l'exige `wg-quick`), `wg-quick` n'insta
 3. Supprime l'app :
 
    ```
-   sudo rm -rf /Applications/WG-multi.app
+   sudo rm -rf /Applications/WG-Multi.app
    ```
 
 4. Facultatif, **attention** : `/etc/wireguard` contient tes configurations, clés privées comprises, et sert aussi à `wg-quick` utilisé sans l'app. Ne le supprime que si tu n'en as plus besoin ou que tu en as une copie :
@@ -127,7 +127,7 @@ Avec `Table = off` (en minuscules, comme l'exige `wg-quick`), `wg-quick` n'insta
 - Avant toute action, l'assistant vérifie que lui-même, `bin/` et son contenu, `/etc/wireguard` et tous leurs dossiers parents appartiennent à root et ne sont modifiables ni par le groupe ni par les autres. Sinon il s'arrête (code de sortie 3) et le menu propose de réinstaller. Il lance les outils avec un environnement vide, sauf `PATH`.
 - Les noms de tunnel sont validés (code de sortie 2 sinon) et les configurations passent par la liste blanche ci-dessus.
 
-Ce que WG-multi ne protège pas : un programme déjà exécuté sous ton compte peut modifier `WG-multi.app` lui-même (dans `/Applications` par exemple), y compris l'assistant et les outils qu'elle contient. Une réinstallation de l'assistant copie en root ce que contient l'app à ce moment-là : la confiance repose sur l'app que tu as téléchargée et sur le dossier où elle est installée.
+Ce que WG-Multi ne protège pas : un programme déjà exécuté sous ton compte peut modifier `WG-Multi.app` lui-même (dans `/Applications` par exemple), y compris l'assistant et les outils qu'elle contient. Une réinstallation de l'assistant copie en root ce que contient l'app à ce moment-là : la confiance repose sur l'app que tu as téléchargée et sur le dossier où elle est installée.
 
 ## Alternative en terminal
 
@@ -150,7 +150,7 @@ bash Tests/helper/test-helper.sh        # idem pour les autres Tests/helper/*.sh
 scripts/build-app.sh X.Y.Z
 ```
 
-`scripts/build-app.sh` compile les outils depuis les sources épinglées dans `scripts/tools.lock` (vérifiées par sha256 ou par commit), puis produit `build/WG-multi.app` et `build/WG-multi-X.Y.Z.zip`. Sans Go, `scripts/build-app.sh X.Y.Z --incomplete` construit l'app sans wireguard-go, pour un usage local : aucun zip n'est produit et l'assistant ne peut pas être installé.
+`scripts/build-app.sh` compile les outils depuis les sources épinglées dans `scripts/tools.lock` (vérifiées par sha256 ou par commit), puis produit `build/WG-Multi.app` et `build/WG-Multi-X.Y.Z.zip`. Sans Go, `scripts/build-app.sh X.Y.Z --incomplete` construit l'app sans wireguard-go, pour un usage local : aucun zip n'est produit et l'assistant ne peut pas être installé.
 
 ## Logiciels tiers inclus
 
@@ -167,6 +167,6 @@ Les textes de licence sont dans [`Resources/licenses/`](Resources/licenses) et d
 
 "WireGuard" et le logo "WireGuard" sont des marques déposées de Jason A. Donenfeld.
 
-WG-multi n'est pas affilié à WireGuard ni à Jason A. Donenfeld, et n'est pas approuvé par eux.
+WG-Multi n'est pas affilié à WireGuard ni à Jason A. Donenfeld, et n'est pas approuvé par eux.
 
-WG-multi est distribué sous licence MIT : voir [LICENSE](LICENSE).
+WG-Multi est distribué sous licence MIT : voir [LICENSE](LICENSE).

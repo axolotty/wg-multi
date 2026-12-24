@@ -66,7 +66,7 @@ exit(pub.isValidSignature(sig, for: file) ? 0 : 1)
 EOF
 verify() { swift "$ROOT/verify.swift" "$@" >/dev/null 2>&1; }
 
-ZIP="$ROOT/WG-multi-1.2.3.zip"
+ZIP="$ROOT/WG-Multi-1.2.3.zip"
 head -c 70000 /dev/urandom > "$ZIP"
 
 # --- good key ---------------------------------------------------------------

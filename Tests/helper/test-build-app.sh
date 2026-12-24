@@ -31,7 +31,7 @@ cli() { # cli ARGS...: run the script with its output in BUILD
 expect_code() { # expect_code WANT DESC
   if [ "$CODE" = "$1" ]; then ok "$2"; else fail "$2" "code=$CODE want=$1 out=[$OUT]"; fi
 }
-nothing_built() { [ ! -e "$BUILD/WG-multi.app" ] && ! ls "$BUILD"/*.zip >/dev/null 2>&1; }
+nothing_built() { [ ! -e "$BUILD/WG-Multi.app" ] && ! ls "$BUILD"/*.zip >/dev/null 2>&1; }
 
 # Stand-in tools: Mach-O copies of /usr/bin/true and a wg-quick script.
 tools() { # tools DIR NAME...: a tools dir holding NAME...
@@ -88,7 +88,7 @@ expect_code 1 "tool that is a directory -> 1"
 expect "bad tools: nothing built" nothing_built
 
 # --- release build with stand-in tools --------------------------------------
-APP="$BUILD/WG-multi.app"
+APP="$BUILD/WG-Multi.app"
 C="$APP/Contents"
 cli 1.2.3 --tools "$ROOT/full"
 expect_code 0 "build 1.2.3 -> 0"
@@ -98,7 +98,7 @@ expect "executable is arm64 Mach-O" sh -c 'lipo -archs "$1" | grep -qx arm64' _ 
 expect "Info.plist short version 1.2.3" [ "$(plist CFBundleShortVersionString)" = 1.2.3 ]
 expect "Info.plist bundle version 1.2.3" [ "$(plist CFBundleVersion)" = 1.2.3 ]
 expect "Info.plist bundle id" [ "$(plist CFBundleIdentifier)" = io.github.axolotty.wg-multi ]
-expect "Info.plist display name" [ "$(plist CFBundleDisplayName)" = WG-multi ]
+expect "Info.plist display name" [ "$(plist CFBundleDisplayName)" = WG-Multi ]
 expect "Info.plist executable" [ "$(plist CFBundleExecutable)" = WGMulti ]
 expect "Info.plist LSUIElement true" [ "$(plist LSUIElement)" = true ]
 expect "Info.plist minimum system 14.0" [ "$(plist LSMinimumSystemVersion)" = 14.0 ]
@@ -124,19 +124,19 @@ expect "SOURCES.txt copied to licenses" cmp -s "$ROOT/full/SOURCES.txt" "$C/Reso
 expect "app passes codesign --verify --strict" codesign --verify --strict "$APP"
 expect "app is ad hoc signed with the bundle id" \
   sh -c 'codesign -dv "$1" 2>&1 | grep -qx "Identifier=io.github.axolotty.wg-multi" && codesign -dv "$1" 2>&1 | grep -q "Signature=adhoc"' _ "$APP"
-ZIP="$BUILD/WG-multi-1.2.3.zip"
+ZIP="$BUILD/WG-Multi-1.2.3.zip"
 expect "zip written" [ -f "$ZIP" ]
 mkdir "$ROOT/unzip"
 ditto -x -k "$ZIP" "$ROOT/unzip"
-expect "zip holds WG-multi.app at its root" [ "$(ls "$ROOT/unzip")" = WG-multi.app ]
-expect "unzipped app passes codesign --verify --strict" codesign --verify --strict "$ROOT/unzip/WG-multi.app"
-expect "unzipped tool link count 1" [ "$(stat -f %l "$ROOT/unzip/WG-multi.app/Contents/Resources/tools/bash")" = 1 ]
+expect "zip holds WG-Multi.app at its root" [ "$(ls "$ROOT/unzip")" = WG-Multi.app ]
+expect "unzipped app passes codesign --verify --strict" codesign --verify --strict "$ROOT/unzip/WG-Multi.app"
+expect "unzipped tool link count 1" [ "$(stat -f %l "$ROOT/unzip/WG-Multi.app/Contents/Resources/tools/bash")" = 1 ]
 
 # A second build replaces the first.
 cli 1.2.4 --tools "$ROOT/full"
 expect_code 0 "rebuild 1.2.4 -> 0"
 expect "rebuild: version 1.2.4" [ "$(plist CFBundleShortVersionString)" = 1.2.4 ]
-expect "rebuild: zip 1.2.4 written" [ -f "$BUILD/WG-multi-1.2.4.zip" ]
+expect "rebuild: zip 1.2.4 written" [ -f "$BUILD/WG-Multi-1.2.4.zip" ]
 
 # --- incomplete build -------------------------------------------------------
 rm -rf "$BUILD"

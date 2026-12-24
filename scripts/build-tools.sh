@@ -1,5 +1,5 @@
 #!/bin/bash
-# Builds the command-line tools bundled in WG-multi from the pinned official
+# Builds the command-line tools bundled in WG-Multi from the pinned official
 # sources listed in tools.lock: bash 5.3 with its official patches, wg and
 # wg-quick (wireguard-tools) and wireguard-go.
 #
@@ -310,7 +310,7 @@ main() {
   dl="$work/dl"; src="$work/src"; stage="$work/out"
   mkdir "$dl" "$src" "$stage" "$work/home" "$work/tmp"
   local sources="$stage/SOURCES.txt"
-  printf '# Sources of the WG-multi bundled tools, verified by build-tools.sh.\n' > "$sources"
+  printf '# Sources of the WG-Multi bundled tools, verified by build-tools.sh.\n' > "$sources"
 
   # Go: resolve the toolchain once; it is then run only through go_env with
   # its own bin directory on PATH.

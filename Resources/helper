@@ -1,5 +1,5 @@
 #!/bin/bash -p
-# WG-multi root helper.
+# WG-Multi root helper.
 #
 # Runs as root through a NOPASSWD sudoers rule: this script is the security
 # boundary between the menu-bar app and the system. It only runs root-owned

@@ -29,7 +29,7 @@ struct MenuView: View {
                     .disabled(store.busy)
             case .toolsMissing:
                 Divider()
-                Text("Outils absents : utilise l'app téléchargée (WG-multi.app)").disabled(true)
+                Text("Outils absents : utilise l'app téléchargée (WG-Multi.app)").disabled(true)
             }
             Divider()
             Button("Importer une configuration…") { store.importConfig() }

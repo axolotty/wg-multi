@@ -68,7 +68,7 @@ final class Updater: ObservableObject {
         defer { working = false }
         var request = URLRequest(url: Self.latestURL)
         request.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
-        request.setValue("WG-multi", forHTTPHeaderField: "User-Agent")
+        request.setValue("WG-Multi", forHTTPHeaderField: "User-Agent")
         let data: Data
         let status: Int
         do {
@@ -82,7 +82,7 @@ final class Updater: ObservableObject {
         UserDefaults.standard.set(Date(), forKey: Self.lastCheckKey)
         if status == 404 {  // no release published yet
             available = nil
-            if userInitiated { onInfo("WG-multi est à jour (\(current)).") }
+            if userInitiated { onInfo("WG-Multi est à jour (\(current)).") }
             return
         }
         guard status == 200, let release = try? ReleaseInfo.parse(json: data) else {
@@ -93,7 +93,7 @@ final class Updater: ObservableObject {
             available = Available(version: release.version, zipURL: release.zipURL, sigURL: release.sigURL)
         } else {
             available = nil
-            if userInitiated { onInfo("WG-multi est à jour (\(current)).") }
+            if userInitiated { onInfo("WG-Multi est à jour (\(current)).") }
         }
     }
 
@@ -119,7 +119,7 @@ final class Updater: ObservableObject {
                 if !Self.relaunch(installed) {
                     working = false
                     available = nil
-                    onFailure("Mise à jour installée : quitte et relance WG-multi.")
+                    onFailure("Mise à jour installée : quitte et relance WG-Multi.")
                 }
             case .failure(let f):
                 working = false
@@ -148,7 +148,7 @@ enum UpdateInstall {
         var message: String {
             switch self {
             case .notWritable:
-                return "Mise à jour impossible : le dossier de l'app n'est pas modifiable. Déplace WG-multi dans un dossier où tu peux écrire (par exemple /Applications), puis relance-la."
+                return "Mise à jour impossible : le dossier de l'app n'est pas modifiable. Déplace WG-Multi dans un dossier où tu peux écrire (par exemple /Applications), puis relance-la."
             case .download: return "Mise à jour impossible : téléchargement échoué."
             case .signature: return "Mise à jour refusée : signature invalide."
             case .archive: return "Mise à jour refusée : archive inattendue."
@@ -196,7 +196,7 @@ enum UpdateInstall {
 
     private static func fetch(_ url: URL, session: URLSession, max: Int) async -> Data? {
         var request = URLRequest(url: url)
-        request.setValue("WG-multi", forHTTPHeaderField: "User-Agent")
+        request.setValue("WG-Multi", forHTTPHeaderField: "User-Agent")
         guard let (data, response) = try? await session.data(for: request),
               (response as? HTTPURLResponse)?.statusCode == 200,
               data.count <= max
@@ -214,9 +214,9 @@ enum UpdateInstall {
         let runner = ProcessRunner()
         guard runner.run("/usr/bin/ditto", ["-x", "-k", files.zip.path, out.path], stdin: nil).status == 0,
               let entries = try? fm.contentsOfDirectory(atPath: out.path),
-              entries == ["WG-multi.app"]
+              entries == ["WG-Multi.app"]
         else { return .failure(.archive) }
-        let newApp = out.appendingPathComponent("WG-multi.app")
+        let newApp = out.appendingPathComponent("WG-Multi.app")
         guard let values = try? newApp.resourceValues(forKeys: [.isDirectoryKey, .isSymbolicLinkKey]),
               values.isDirectory == true, values.isSymbolicLink != true
         else { return .failure(.archive) }

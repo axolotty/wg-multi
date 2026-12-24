@@ -50,7 +50,7 @@ enum ReleaseFixture {
       "url": "https://api.github.com/repos/axolotty/wg-multi/releases/assets/892606155",
       "id": 892606155,
       "node_id": "RA_kwDODKw3uc41NBbL",
-      "name": "WG-multi-7.0.1.zip",
+      "name": "WG-Multi-7.0.1.zip",
       "label": "",
       "uploader": {
         "login": "github-actions[bot]",
@@ -65,13 +65,13 @@ enum ReleaseFixture {
       "download_count": 0,
       "created_at": "2026-12-16T21:45:28Z",
       "updated_at": "2026-12-16T21:45:30Z",
-      "browser_download_url": "https://github.com/axolotty/wg-multi/releases/download/v7.0.1/WG-multi-7.0.1.zip"
+      "browser_download_url": "https://github.com/axolotty/wg-multi/releases/download/v7.0.1/WG-Multi-7.0.1.zip"
     },
     {
       "url": "https://api.github.com/repos/axolotty/wg-multi/releases/assets/892606153",
       "id": 892606153,
       "node_id": "RA_kwDODKw3uc41NBbJ",
-      "name": "WG-multi-7.0.1.zip.sig",
+      "name": "WG-Multi-7.0.1.zip.sig",
       "label": "",
       "uploader": {
         "login": "github-actions[bot]",
@@ -86,7 +86,7 @@ enum ReleaseFixture {
       "download_count": 0,
       "created_at": "2026-12-16T21:45:28Z",
       "updated_at": "2026-12-16T21:45:30Z",
-      "browser_download_url": "https://github.com/axolotty/wg-multi/releases/download/v7.0.1/WG-multi-7.0.1.zip.sig"
+      "browser_download_url": "https://github.com/axolotty/wg-multi/releases/download/v7.0.1/WG-Multi-7.0.1.zip.sig"
     }
   ],
   "tarball_url": "https://api.github.com/repos/axolotty/wg-multi/tarball/v7.0.1",

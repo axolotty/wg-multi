@@ -1,4 +1,4 @@
-# Pinned sources of the tools bundled in WG-multi (read by build-tools.sh).
+# Pinned sources of the tools bundled in WG-Multi (read by build-tools.sh).
 #
 # One entry per line, fields separated by spaces:
 #   KIND NAME VERSION PIN URL [MIRROR]

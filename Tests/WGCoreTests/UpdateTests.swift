@@ -41,8 +41,8 @@ private let dl = "https://github.com/axolotty/wg-multi/releases/download"
 private func releaseJSON(tag: String = "v0.2.0", draft: Bool = false, prerelease: Bool = false,
                          assets: [(String, String)]? = nil) -> Data {
     let list = assets ?? [
-        ("WG-multi-0.2.0.zip", "\(dl)/v0.2.0/WG-multi-0.2.0.zip"),
-        ("WG-multi-0.2.0.zip.sig", "\(dl)/v0.2.0/WG-multi-0.2.0.zip.sig"),
+        ("WG-Multi-0.2.0.zip", "\(dl)/v0.2.0/WG-Multi-0.2.0.zip"),
+        ("WG-Multi-0.2.0.zip.sig", "\(dl)/v0.2.0/WG-Multi-0.2.0.zip.sig"),
     ]
     let obj: [String: Any] = [
         "tag_name": tag, "draft": draft, "prerelease": prerelease,
@@ -54,15 +54,15 @@ private func releaseJSON(tag: String = "v0.2.0", draft: Bool = false, prerelease
 @Test func releaseParsesRealGitHubResponse() throws {
     let r = try ReleaseInfo.parse(json: Data(ReleaseFixture.latest.utf8))
     #expect(r.version == SemVer("7.0.1"))
-    #expect(r.zipURL.absoluteString == "\(dl)/v7.0.1/WG-multi-7.0.1.zip")
-    #expect(r.sigURL.absoluteString == "\(dl)/v7.0.1/WG-multi-7.0.1.zip.sig")
+    #expect(r.zipURL.absoluteString == "\(dl)/v7.0.1/WG-Multi-7.0.1.zip")
+    #expect(r.sigURL.absoluteString == "\(dl)/v7.0.1/WG-Multi-7.0.1.zip.sig")
 }
 
 @Test func releaseParsesMinimal() throws {
     let r = try ReleaseInfo.parse(json: releaseJSON())
     #expect(r.version == SemVer("0.2.0"))
-    #expect(r.zipURL.lastPathComponent == "WG-multi-0.2.0.zip")
-    #expect(r.sigURL.lastPathComponent == "WG-multi-0.2.0.zip.sig")
+    #expect(r.zipURL.lastPathComponent == "WG-Multi-0.2.0.zip")
+    #expect(r.sigURL.lastPathComponent == "WG-Multi-0.2.0.zip.sig")
 }
 
 @Test func releaseRejectsDraftAndPrerelease() {
@@ -82,38 +82,38 @@ private func releaseJSON(tag: String = "v0.2.0", draft: Bool = false, prerelease
     let mismatched = releaseJSON(tag: "v0.2.1")
     #expect(throws: UpdateError.missingAsset) { try ReleaseInfo.parse(json: mismatched) }
     let renamed = releaseJSON(assets: [
-        ("WG-multi-0.2.0-arm64.zip", "\(dl)/v0.2.0/WG-multi-0.2.0-arm64.zip"),
-        ("WG-multi-0.2.0.zip.sig", "\(dl)/v0.2.0/WG-multi-0.2.0.zip.sig"),
+        ("WG-Multi-0.2.0-arm64.zip", "\(dl)/v0.2.0/WG-Multi-0.2.0-arm64.zip"),
+        ("WG-Multi-0.2.0.zip.sig", "\(dl)/v0.2.0/WG-Multi-0.2.0.zip.sig"),
     ])
     #expect(throws: UpdateError.missingAsset) { try ReleaseInfo.parse(json: renamed) }
-    let noSig = releaseJSON(assets: [("WG-multi-0.2.0.zip", "\(dl)/v0.2.0/WG-multi-0.2.0.zip")])
+    let noSig = releaseJSON(assets: [("WG-Multi-0.2.0.zip", "\(dl)/v0.2.0/WG-Multi-0.2.0.zip")])
     #expect(throws: UpdateError.missingAsset) { try ReleaseInfo.parse(json: noSig) }
     let twice = releaseJSON(assets: [
-        ("WG-multi-0.2.0.zip", "\(dl)/v0.2.0/WG-multi-0.2.0.zip"),
-        ("WG-multi-0.2.0.zip", "\(dl)/v0.2.0/WG-multi-0.2.0.zip"),
-        ("WG-multi-0.2.0.zip.sig", "\(dl)/v0.2.0/WG-multi-0.2.0.zip.sig"),
+        ("WG-Multi-0.2.0.zip", "\(dl)/v0.2.0/WG-Multi-0.2.0.zip"),
+        ("WG-Multi-0.2.0.zip", "\(dl)/v0.2.0/WG-Multi-0.2.0.zip"),
+        ("WG-Multi-0.2.0.zip.sig", "\(dl)/v0.2.0/WG-Multi-0.2.0.zip.sig"),
     ])
     #expect(throws: UpdateError.missingAsset) { try ReleaseInfo.parse(json: twice) }
 }
 
 @Test(arguments: [
-    "http://github.com/axolotty/wg-multi/releases/download/v0.2.0/WG-multi-0.2.0.zip",
-    "https://evil.example/axolotty/wg-multi/releases/download/v0.2.0/WG-multi-0.2.0.zip",
-    "https://github.com.evil.example/axolotty/wg-multi/releases/download/v0.2.0/WG-multi-0.2.0.zip",
-    "https://objects.githubusercontent.com/axolotty/wg-multi/releases/download/v0.2.0/WG-multi-0.2.0.zip",
-    "https://github.com/someone/wg-multi/releases/download/v0.2.0/WG-multi-0.2.0.zip",
-    "https://github.com/axolotty/other/releases/download/v0.2.0/WG-multi-0.2.0.zip",
-    "https://github.com/axolotty/wg-multi/releases/download/v0.1.0/WG-multi-0.2.0.zip",
-    "https://github.com/axolotty/wg-multi/releases/download/v0.2.0/../x/WG-multi-0.2.0.zip",
-    "https://user@github.com/axolotty/wg-multi/releases/download/v0.2.0/WG-multi-0.2.0.zip",
-    "https://github.com:8443/axolotty/wg-multi/releases/download/v0.2.0/WG-multi-0.2.0.zip",
-    "https://github.com/axolotty/wg-multi/releases/download/v0.2.0/WG-multi-0.2.0.zip?x=1",
+    "http://github.com/axolotty/wg-multi/releases/download/v0.2.0/WG-Multi-0.2.0.zip",
+    "https://evil.example/axolotty/wg-multi/releases/download/v0.2.0/WG-Multi-0.2.0.zip",
+    "https://github.com.evil.example/axolotty/wg-multi/releases/download/v0.2.0/WG-Multi-0.2.0.zip",
+    "https://objects.githubusercontent.com/axolotty/wg-multi/releases/download/v0.2.0/WG-Multi-0.2.0.zip",
+    "https://github.com/someone/wg-multi/releases/download/v0.2.0/WG-Multi-0.2.0.zip",
+    "https://github.com/axolotty/other/releases/download/v0.2.0/WG-Multi-0.2.0.zip",
+    "https://github.com/axolotty/wg-multi/releases/download/v0.1.0/WG-Multi-0.2.0.zip",
+    "https://github.com/axolotty/wg-multi/releases/download/v0.2.0/../x/WG-Multi-0.2.0.zip",
+    "https://user@github.com/axolotty/wg-multi/releases/download/v0.2.0/WG-Multi-0.2.0.zip",
+    "https://github.com:8443/axolotty/wg-multi/releases/download/v0.2.0/WG-Multi-0.2.0.zip",
+    "https://github.com/axolotty/wg-multi/releases/download/v0.2.0/WG-Multi-0.2.0.zip?x=1",
     "not a url",
 ])
 func releaseRejectsForeignURL(_ url: String) {
     let json = releaseJSON(assets: [
-        ("WG-multi-0.2.0.zip", url),
-        ("WG-multi-0.2.0.zip.sig", "\(dl)/v0.2.0/WG-multi-0.2.0.zip.sig"),
+        ("WG-Multi-0.2.0.zip", url),
+        ("WG-Multi-0.2.0.zip.sig", "\(dl)/v0.2.0/WG-Multi-0.2.0.zip.sig"),
     ])
     #expect(throws: UpdateError.badURL) { try ReleaseInfo.parse(json: json) }
 }
