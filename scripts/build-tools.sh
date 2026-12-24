@@ -192,6 +192,28 @@ go_env() {
     "$@"
 }
 
+# --- work dir cleanup -------------------------------------------------------
+
+# The work dir removed on exit; set by arm_cleanup, read by the EXIT trap.
+WGM_WORK=""
+
+# cleanup_work: remove WGM_WORK, read-only parts included (the Go module
+# cache). chmod -R does not follow symlinks (-P is the default). A cleanup
+# failure is only reported: it never changes the exit status.
+cleanup_work() {
+  [ -n "$WGM_WORK" ] && [ -d "$WGM_WORK" ] || return 0
+  chmod -R u+w "$WGM_WORK" 2>/dev/null || true
+  rm -rf "$WGM_WORK" 2>/dev/null || warn "cannot remove work dir: $WGM_WORK"
+  return 0
+}
+
+# arm_cleanup DIR: remove DIR on exit and keep the exit status the script
+# had. The trap text is fixed; DIR is only read from WGM_WORK.
+arm_cleanup() {
+  WGM_WORK="$1"
+  trap 'wgm_status=$?; cleanup_work; exit "$wgm_status"' EXIT
+}
+
 # --- build ------------------------------------------------------------------
 
 # fetch URL DEST: download over https only.
@@ -256,8 +278,7 @@ main() {
   jobs="$(sysctl -n hw.ncpu 2>/dev/null || echo 2)"
   work="$(mktemp -d "${TMPDIR:-/tmp}/wgm-tools.XXXXXX")"
   work="$(cd -P "$work" && pwd -P)"
-  # shellcheck disable=SC2064
-  trap "rm -rf '$work'" EXIT
+  arm_cleanup "$work"
   dl="$work/dl"; src="$work/src"; stage="$work/out"
   mkdir "$dl" "$src" "$stage" "$work/home" "$work/tmp"
   local sources="$stage/SOURCES.txt"

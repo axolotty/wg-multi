@@ -200,6 +200,44 @@ for v in GONOSUMDB GONOSUMCHECK GOPRIVATE GOINSECURE GONOPROXY \
 done
 expect "go_env: hostile values gone" sh -c '! printf %s "$1" | grep -q evil' _ "$OUT"
 
+# --- work dir cleanup -------------------------------------------------------
+# Go leaves its module cache read-only; the EXIT cleanup must still remove
+# the work dir and keep the script's own exit status.
+cleanup_run() { # cleanup_run DIR BODY: arm the cleanup on DIR, then run BODY
+  OUT="$(/bin/bash -c 'set -euo pipefail; . "$1"; arm_cleanup "$2"; eval "$3"' \
+    _ "$SCRIPT" "$1" "$2" 2>&1)"
+  CODE=$?
+}
+ro_tree() { # ro_tree DIR: a work dir holding a read-only tree, like the Go modcache
+  mkdir -p "$1/gomod/mod@v1/sub"
+  printf 'x\n' > "$1/gomod/mod@v1/sub/f.go"
+  chmod -R a-w "$1/gomod"
+}
+ro_tree "$ROOT/c1"
+cleanup_run "$ROOT/c1" 'true'
+expect_code 0 "cleanup: success stays 0 with a read-only tree in the work dir"
+expect "cleanup: read-only work dir removed" [ ! -e "$ROOT/c1" ]
+ro_tree "$ROOT/c2"
+cleanup_run "$ROOT/c2" 'exit 3'
+expect_code 3 "cleanup: exit 3 stays 3"
+expect "cleanup: work dir removed after a failure" [ ! -e "$ROOT/c2" ]
+ro_tree "$ROOT/c3"
+cleanup_run "$ROOT/c3" 'false'
+expect_code 1 "cleanup: a failed command under set -e stays 1"
+expect "cleanup: work dir removed after set -e" [ ! -e "$ROOT/c3" ]
+mkdir "$ROOT/c4" "$ROOT/c4-keep"
+printf 'keep\n' > "$ROOT/c4-keep/f"
+chmod a-w "$ROOT/c4-keep/f"
+ln -s "$ROOT/c4-keep" "$ROOT/c4/link"
+cleanup_run "$ROOT/c4" 'true'
+expect_code 0 "cleanup: work dir with a symlink -> 0"
+expect "cleanup: symlink target not followed" sh -c '[ -f "$1/f" ] && [ ! -w "$1/f" ]' _ "$ROOT/c4-keep"
+chmod u+w "$ROOT/c4-keep/f"
+mkdir "$ROOT/c5 it's"
+cleanup_run "$ROOT/c5 it's" 'true'
+expect_code 0 "cleanup: work dir name with a quote and a space -> 0"
+expect "cleanup: work dir with a quote removed" [ ! -e "$ROOT/c5 it's" ]
+
 # --- command line -----------------------------------------------------------
 cli
 expect_code 2 "no argument -> 2"
