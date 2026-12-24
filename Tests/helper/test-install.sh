@@ -78,6 +78,9 @@ expect "wireguard dir mode 700" [ "$(mode_of "$ETC/wireguard")" = 700 ]
 expect "sudoers mode 440" [ "$(mode_of "$ETC/sudoers.d/wg-multi")" = 440 ]
 WANT="$ME ALL=(root) NOPASSWD: $H list, $H status, $H version, $H show *, $H up *, $H down *"
 expect "sudoers line exact" [ "$(cat "$ETC/sudoers.d/wg-multi")" = "$WANT" ]
+for c in import export replace rename delete; do
+  expect "sudoers omits admin command $c" sh -c "[ -f \"\$3\" ] && ! grep -q \"\$1 \$2\" \"\$3\"" - "$H" "$c" "$ETC/sudoers.d/wg-multi"
+done
 expect "sudoers passes visudo -c -f" /usr/sbin/visudo -c -q -f "$ETC/sudoers.d/wg-multi"
 expect "no temp files left" no_leftovers
 
