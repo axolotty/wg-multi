@@ -1,7 +1,7 @@
 import Foundation
 
 public indirect enum ImportError: Error, Equatable {
-    case invalidName, tooLarge, notUTF8
+    case invalidName, tooLarge, notUTF8, emptyConfig
     case invalidConfig(ConfigError)
     case emptyBatch, tooManyItems, batchTooLarge
     case duplicateName(String)
@@ -14,6 +14,7 @@ public indirect enum ImportError: Error, Equatable {
             return "Nom invalide : lettres, chiffres et _=+.- uniquement, 15 caractères maximum, sans point au début."
         case .tooLarge: return "Fichier trop volumineux (\(Importer.maxBytes) octets maximum)."
         case .notUTF8: return "Fichier illisible (texte UTF-8 attendu)."
+        case .emptyConfig: return "Configuration vide."
         case .emptyBatch: return "Aucune configuration à importer."
         case .batchTooLarge: return "Lot trop volumineux, à importer séparément."
         case .tooManyItems: return "\(Importer.maxBatch) fichiers au maximum par import."
