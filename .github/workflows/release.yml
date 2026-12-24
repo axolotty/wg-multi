@@ -93,14 +93,14 @@ jobs:
           mkdir -p "$src"
 
           read -r bver bpin burl <<< "$(lock_get "$LOCK" tarball bash)"
-          fetch "$burl" "$src/bash-$bver.tar.gz" || exit 1
+          fetch_gnu "$burl" "$src/bash-$bver.tar.gz" || exit 1
           verify_sha256 "$src/bash-$bver.tar.gz" "$bpin" || exit 1
 
           pdir="bash-$bver-patches"
           mkdir "$src/$pdir"
           while read -r pver ppin purl; do
             f="$src/$pdir/${purl##*/}"
-            fetch "$purl" "$f" || exit 1
+            fetch_gnu "$purl" "$f" || exit 1
             verify_sha256 "$f" "$ppin" || exit 1
           done < <(lock_lines "$LOCK" | awk '$1=="patch" && $2=="bash" {print $3, $4, $5}')
           COPYFILE_DISABLE=1 tar -czf "$src/$pdir.tar.gz" -C "$src" "$pdir"
@@ -108,7 +108,7 @@ jobs:
 
           read -r wtag wpin _ <<< "$(lock_get "$LOCK" git wireguard-tools)"
           clone_pinned wireguard-tools "$src/wireguard-tools"
-          git -C "$src/wireguard-tools" archive --format=tar.gz \
+          git_clean -C "$src/wireguard-tools" archive --format=tar.gz \
             --prefix="wireguard-tools-$wtag/" -o "$src/wireguard-tools-$wtag.tar.gz" "$wpin"
           rm -rf "${src:?}/wireguard-tools"
           ls -l "$src"
