@@ -85,6 +85,8 @@ bad_lock "an unknown kind" 's/^tarball /zip /'
 bad_lock "a missing patch" '/^patch bash 005 /d'
 bad_lock "a missing wireguard-go" '/^git wireguard-go /d'
 bad_lock "an extra field" 's/^\(tarball .*\)$/\1 extra/'
+bad_lock "no bash patch" '/^patch /d'
+bad_lock "patches not starting at 001" '/^patch bash 001 /d'
 
 # --- sha256 verification ----------------------------------------------------
 F="$ROOT/blob"
