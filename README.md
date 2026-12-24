@@ -3,7 +3,7 @@
 Application de barre des menus macOS qui active **plusieurs tunnels WireGuard en même temps**, ce que l'application officielle ne fait pas (un seul tunnel à la fois).
 
 - macOS 14 ou plus récent, Apple Silicon (arm64).
-- Les tunnels sont lancés par un assistant root verrouillé ; le mot de passe administrateur n'est demandé qu'à l'installation de l'assistant, à sa mise à jour (« Mettre à jour l'assistant… ») et à chaque import.
+- Les tunnels sont lancés par un assistant root verrouillé ; le mot de passe administrateur n'est demandé qu'à l'installation de l'assistant, à sa mise à jour (« Mettre à jour l'assistant… »), à chaque import, et pour modifier, exporter ou supprimer un tunnel.
 - Licence MIT.
 
 ## Installation
@@ -54,6 +54,7 @@ Le menu liste les tunnels de `/etc/wireguard` : `● nom  adresse  ↓reçu ↑e
 
 Autres entrées du menu :
 
+- « Gérer les tunnels » : un sous-menu par tunnel avec « Modifier… », « Exporter… » et « Supprimer… »
 - « Importer des configurations… »
 - « Importer depuis l'app WireGuard… »
 - « Ouvrir le dossier des configs »
@@ -79,6 +80,14 @@ Dans les deux cas, les règles ci-dessous s'appliquent (noms corrigés, liste bl
   - `[Interface]` : `PrivateKey`, `Address`, `DNS`, `MTU`, `ListenPort`, `Table`
   - `[Peer]` : `PublicKey`, `PresharedKey`, `AllowedIPs`, `Endpoint`, `PersistentKeepalive`
 - Toute autre clé ou section est refusée, notamment `PostUp`, `PreUp`, `PostDown`, `PreDown` et `SaveConfig`. Raison : `wg-quick` exécute ces commandes en root ; une configuration modifiée pourrait donc lancer n'importe quoi avec les droits administrateur. La liste blanche est revérifiée par l'assistant à chaque activation et désactivation.
+
+### Modifier, exporter, supprimer
+
+Dans « Gérer les tunnels », chaque tunnel a son sous-menu. Chaque action demande le mot de passe administrateur, car `/etc/wireguard` n'est lisible que par root. « Modifier… » et « Supprimer… » sont grisés tant que le tunnel est actif : désactive-le d'abord. « Exporter… » marche aussi pour un tunnel actif.
+
+- **Modifier…** : ouvre une fenêtre avec le nom du tunnel et sa configuration en texte (police à chasse fixe, sans correction automatique ni guillemets typographiques, qui abîmeraient les clés). Le nom et la configuration sont vérifiés pendant la saisie (mêmes règles et même liste blanche qu'à l'import ; un nom déjà pris, casse ignorée, est refusé) et « Enregistrer » reste grisé tant qu'il y a une erreur. Renommage et nouveau contenu passent par un seul mot de passe ; le contenu n'est remplacé que si le renommage a réussi. En cas d'échec, la fenêtre reste ouverte avec le message. Le texte n'est ni journalisé ni écrit sur le disque, et il est effacé à la fermeture de la fenêtre.
+- **Exporter…** : enregistre la configuration complète, **clé privée comprise**, dans le fichier de ton choix (`NOM.conf` par défaut), lisible par toi seul (permissions 600). Garde ce fichier en lieu sûr.
+- **Supprimer…** : après confirmation, efface définitivement la configuration. Pour la garder, exporte-la d'abord.
 
 ### Dossier des configurations
 
