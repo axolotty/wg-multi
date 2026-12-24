@@ -145,8 +145,8 @@ final class TunnelStore: ObservableObject {
             do {
                 let candidate = try client.config(name)
                 let scutil = ProcessRunner().run(OfficialVPN.scutilPath, ["--nc", "list"], stdin: nil)
-                let official = scutil.status == 0 ? OfficialVPN.connectedNames(scutilOutput: scutil.out) : []
-                conflictLog.notice("scutil status=\(scutil.status, privacy: .public) outLen=\(scutil.out.count, privacy: .public) official=\(official.count, privacy: .public) names=\(official.joined(separator: ","), privacy: .public)")
+                let official: [String]? = scutil.status == 0 ? OfficialVPN.connectedNames(scutilOutput: scutil.out) : nil
+                conflictLog.notice("scutil status=\(scutil.status, privacy: .public) outLen=\(scutil.out.count, privacy: .public) official=\(official?.count ?? -1, privacy: .public) names=\((official ?? []).joined(separator: ","), privacy: .public)")
                 return .success(ConflictChecker.check(candidate: candidate, candidateName: name,
                                                       active: active, officialConnected: official))
             } catch { return .failure(error) }

@@ -20,12 +20,13 @@ public enum ConflictChecker {
     ///   A v4 default on one side and a v6 default on the other is only a warning.
     ///
     /// Warnings: overlapping AllowedIPs (default routes excluded), same host address,
-    /// and connected tunnels of the official WireGuard app.
+    /// and connected tunnels of the official WireGuard app (nil `officialConnected` means
+    /// the check failed, which is also a warning).
     ///
     /// `Table = off` (case-insensitive) installs no routes, so that tunnel's AllowedIPs are
     /// ignored for the default-route rule and the overlaps, on both sides.
     public static func check(candidate: WGConfig, candidateName: String,
-                             active: [String: WGConfig], officialConnected: [String]) -> ConflictReport {
+                             active: [String: WGConfig], officialConnected: [String]?) -> ConflictReport {
         var report = ConflictReport()
         let mine = routes(candidate)
         let myAddresses = hostAddresses(candidate)
@@ -75,9 +76,13 @@ public enum ConflictChecker {
             }
         }
 
-        if !officialConnected.isEmpty {
-            let list = officialConnected.map { "« \($0) »" }.joined(separator: ", ")
-            report.warnings.append("Tunnel actif dans l'app WireGuard officielle : \(list).")
+        if let officialConnected {
+            if !officialConnected.isEmpty {
+                let list = officialConnected.map { "« \($0) »" }.joined(separator: ", ")
+                report.warnings.append("Tunnel actif dans l'app WireGuard officielle : \(list).")
+            }
+        } else {
+            report.warnings.append("Impossible de vérifier l'app WireGuard officielle.")
         }
         return report
     }

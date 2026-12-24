@@ -12,7 +12,7 @@ private func cfg(addr: [String] = [], dns: [String] = [], table: String? = nil,
 }
 
 private func check(_ cand: WGConfig, active: [String: WGConfig] = [:],
-                   official: [String] = []) -> ConflictReport {
+                   official: [String]? = []) -> ConflictReport {
     ConflictChecker.check(candidate: cand, candidateName: "nouveau", active: active,
                           officialConnected: official)
 }
@@ -119,4 +119,10 @@ private func check(_ cand: WGConfig, active: [String: WGConfig] = [:],
     let r = ConflictChecker.check(candidate: cfg(dns: ["1.1.1.1"]), candidateName: "x",
                                   active: ["x": cfg(dns: ["1.1.1.1"])], officialConnected: [])
     #expect(r.blocking.isEmpty)
+}
+
+@Test func failedOfficialCheckWarns() {
+    let r = check(cfg(), official: nil)
+    #expect(r.blocking.isEmpty)
+    #expect(r.warnings == ["Impossible de vérifier l'app WireGuard officielle."])
 }
