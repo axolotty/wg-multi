@@ -55,12 +55,20 @@ Le menu liste les tunnels de `/etc/wireguard` : `● nom  adresse  ↓reçu ↑e
 Autres entrées du menu :
 
 - « Importer des configurations… »
+- « Importer depuis l'app WireGuard… »
 - « Ouvrir le dossier des configs »
 - « Lancer au démarrage »
 - « Rechercher les mises à jour » (devient « Mise à jour X.Y.Z disponible… » quand une version plus récente existe)
 - « Quitter »
 
 ### Importer des configurations
+
+Deux façons de reprendre les tunnels de l'app WireGuard officielle :
+
+- **Export ZIP** : dans l'app officielle, « Exporter les tunnels dans un fichier ZIP… », puis « Importer des configurations… » et choisis le ZIP.
+- **Import direct** : « Importer depuis l'app WireGuard… ». L'app officielle range chaque tunnel dans ton trousseau de session (élément « mot de passe générique », service `com.wireguard.macos`). WG-Multi liste ces éléments sans lire leur contenu, puis affiche les noms avec une case à cocher (toutes cochées). Pour chaque tunnel coché, macOS demande l'autorisation d'accéder au trousseau, car l'élément appartient à l'autre app ; « Toujours autoriser » évite les demandes suivantes. Un tunnel refusé est ignoré, les autres continuent. Si aucun tunnel n'est trouvé, un message l'indique.
+
+Dans les deux cas, les règles ci-dessous s'appliquent (noms corrigés, liste blanche, un seul mot de passe administrateur pour le lot). Le contenu des configurations n'est ni journalisé ni conservé par l'app. N'active pas le même tunnel dans les deux apps en même temps.
 
 - Plusieurs fichiers `.conf` et/ou archives `.zip` à la fois (l'export de l'app WireGuard officielle est un ZIP de fichiers `NOM.conf`). 64 fichiers au maximum par import, un seul mot de passe administrateur pour le lot. Si le lot est trop volumineux pour une seule commande administrateur (environ 512 Kio de commande, soit quelques fichiers proches de la taille maximale), les derniers fichiers sont ignorés avec la raison « Lot trop volumineux, à importer séparément. » : importe-les ensuite.
 - Chaque fichier : 65 536 octets au maximum, texte UTF-8.
