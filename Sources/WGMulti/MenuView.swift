@@ -4,6 +4,7 @@ import WGCore
 
 struct MenuView: View {
     @ObservedObject var store: TunnelStore
+    @ObservedObject var updater: Updater
 
     var body: some View {
         Group {
@@ -32,6 +33,14 @@ struct MenuView: View {
             Button("Ouvrir le dossier des configs") { store.showConfigFolderInfo() }
             Toggle("Lancer au démarrage", isOn: Binding(
                 get: { store.launchAtLogin }, set: { _ in store.toggleLaunchAtLogin() }))
+            Divider()
+            if let update = updater.available {
+                Button("Mise à jour " + update.version.description + " disponible…") { updater.install() }
+                    .disabled(updater.working)
+            } else {
+                Button("Rechercher les mises à jour") { Task { await updater.check(userInitiated: true) } }
+                    .disabled(updater.working)
+            }
             Divider()
             Button("Quitter") { NSApplication.shared.terminate(nil) }
         }

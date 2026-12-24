@@ -1,0 +1,238 @@
+import AppKit
+import Foundation
+import WGCore
+
+/// Checks GitHub for a newer release (automatically), and installs it only
+/// when the user clicks, after checking our Ed25519 signature.
+@MainActor
+final class Updater: ObservableObject {
+    struct Available: Equatable {
+        let version: SemVer
+        let zipURL: URL
+        let sigURL: URL
+    }
+
+    @Published private(set) var available: Available?
+    @Published private(set) var working = false
+
+    /// Shows a short French message in the menu (set by the app).
+    var report: @MainActor (String) -> Void = { _ in }
+
+    nonisolated static let bundleID = "io.github.axolotty.wg-multi"
+    private static let latestURL = URL(string: "https://api.github.com/repos/axolotty/wg-multi/releases/latest")!
+    private static let lastCheckKey = "lastUpdateCheck"
+    private static let interval: TimeInterval = 24 * 60 * 60
+
+    private var loop: Task<Void, Never>?
+
+    /// Version of the running app; nil outside a packaged app.
+    static var currentVersion: SemVer? {
+        (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String).flatMap(SemVer.init)
+    }
+
+    /// Checks now, then whenever 24 h have passed since the last check.
+    func start() {
+        guard loop == nil else { return }
+        loop = Task { [weak self] in
+            await self?.check(userInitiated: false)
+            while !Task.isCancelled {
+                try? await Task.sleep(nanoseconds: 3600 * 1_000_000_000)
+                let last = UserDefaults.standard.object(forKey: Self.lastCheckKey) as? Date ?? .distantPast
+                if Date().timeIntervalSince(last) >= Self.interval {
+                    await self?.check(userInitiated: false)
+                }
+            }
+        }
+    }
+
+    // MARK: Check
+
+    nonisolated static func session() -> URLSession {
+        let config = URLSessionConfiguration.ephemeral
+        config.httpCookieAcceptPolicy = .never
+        config.httpShouldSetCookies = false
+        config.urlCache = nil
+        config.timeoutIntervalForRequest = 30
+        return URLSession(configuration: config)
+    }
+
+    func check(userInitiated: Bool) async {
+        guard !working else { return }
+        guard let current = Self.currentVersion else {
+            if userInitiated { report("Version de l'app inconnue : mise à jour indisponible.") }
+            return
+        }
+        working = true
+        defer { working = false }
+        var request = URLRequest(url: Self.latestURL)
+        request.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
+        request.setValue("WG-multi", forHTTPHeaderField: "User-Agent")
+        let data: Data
+        let status: Int
+        do {
+            let (d, response) = try await Self.session().data(for: request)
+            data = d
+            status = (response as? HTTPURLResponse)?.statusCode ?? 0
+        } catch {
+            if userInitiated { report("Vérification des mises à jour impossible (réseau).") }
+            return
+        }
+        UserDefaults.standard.set(Date(), forKey: Self.lastCheckKey)
+        if status == 404 {  // no release published yet
+            available = nil
+            if userInitiated { report("WG-multi est à jour (\(current)).") }
+            return
+        }
+        guard status == 200, let release = try? ReleaseInfo.parse(json: data) else {
+            if userInitiated { report("Vérification des mises à jour impossible.") }
+            return
+        }
+        if UpdatePolicy.isOffered(latest: release.version, current: current) {
+            available = Available(version: release.version, zipURL: release.zipURL, sigURL: release.sigURL)
+        } else {
+            available = nil
+            if userInitiated { report("WG-multi est à jour (\(current)).") }
+        }
+    }
+
+    // MARK: Install
+
+    /// Downloads, verifies and installs `available`, then relaunches. Any
+    /// failure leaves the installed app untouched.
+    func install() {
+        guard !working, let update = available, let current = Self.currentVersion else { return }
+        working = true
+        let appURL = Bundle.main.bundleURL
+        Task {
+            let outcome: Result<URL, UpdateInstall.UpdateFailure> = await Task.detached {
+                switch await UpdateInstall.download(update, appURL: appURL) {
+                case .failure(let f): return .failure(f)
+                case .success(let files):
+                    return UpdateInstall.replace(appURL: appURL, update: update, current: current, files: files)
+                }
+            }.value
+            switch outcome {
+            case .success(let installed):
+                if !Self.relaunch(installed) {
+                    working = false
+                    available = nil
+                    report("Mise à jour installée : quitte et relance WG-multi.")
+                }
+            case .failure(let f):
+                working = false
+                report(f.message)
+            }
+        }
+    }
+
+    /// Opens the new app once this one has quit; false if that cannot start.
+    /// The path is an argument, never shell text.
+    private static func relaunch(_ app: URL) -> Bool {
+        let p = Process()
+        p.executableURL = URL(fileURLWithPath: "/bin/sh")
+        p.arguments = ["-c", "sleep 1; /usr/bin/open \"$0\"", app.path]
+        do { try p.run() } catch { return false }
+        NSApp.terminate(nil)
+        return true
+    }
+}
+
+/// Download, checks and swap, off the main actor.
+enum UpdateInstall {
+    enum UpdateFailure: Error {
+        case notWritable, download, signature, archive, bundle, codesign, replace
+
+        var message: String {
+            switch self {
+            case .notWritable:
+                return "Mise à jour impossible : le dossier de l'app n'est pas modifiable. Déplace WG-multi dans un dossier où tu peux écrire (par exemple /Applications), puis relance-la."
+            case .download: return "Mise à jour impossible : téléchargement échoué."
+            case .signature: return "Mise à jour refusée : signature invalide."
+            case .archive: return "Mise à jour refusée : archive inattendue."
+            case .bundle: return "Mise à jour refusée : identifiant ou version de l'app incorrects."
+            case .codesign: return "Mise à jour refusée : signature de code invalide."
+            case .replace: return "Mise à jour impossible : remplacement de l'app échoué."
+            }
+        }
+    }
+
+    /// Fresh temporary directory holding the downloaded zip, already verified.
+    struct Downloaded: Sendable {
+        let workDir: URL
+        let zip: URL
+    }
+
+    private static let maxZipBytes = 200 * 1024 * 1024
+    private static let maxSigBytes = 1024
+
+    static func download(_ update: Updater.Available, appURL: URL) async -> Result<Downloaded, UpdateFailure> {
+        let folder = appURL.deletingLastPathComponent()
+        let fm = FileManager.default
+        guard fm.isWritableFile(atPath: folder.path), fm.isWritableFile(atPath: appURL.path) else {
+            return .failure(.notWritable)
+        }
+        // On the app's volume, so replaceItemAt can move the new app in place.
+        guard let work = try? fm.url(for: .itemReplacementDirectory, in: .userDomainMask,
+                                     appropriateFor: appURL, create: true)
+        else { return .failure(.notWritable) }
+        func fail(_ f: UpdateFailure) -> Result<Downloaded, UpdateFailure> {
+            try? fm.removeItem(at: work)
+            return .failure(f)
+        }
+        let session = Updater.session()
+        guard let zip = await fetch(update.zipURL, session: session, max: maxZipBytes),
+              let sig = await fetch(update.sigURL, session: session, max: maxSigBytes)
+        else { return fail(.download) }
+        guard let sigText = String(data: sig, encoding: .utf8),
+              UpdateVerifier.verify(data: zip, signatureBase64: sigText, publicKeyBase64: UpdateKey.publicKeyBase64)
+        else { return fail(.signature) }
+        let zipFile = work.appendingPathComponent("update.zip")
+        do { try zip.write(to: zipFile, options: .withoutOverwriting) } catch { return fail(.download) }
+        return .success(Downloaded(workDir: work, zip: zipFile))
+    }
+
+    private static func fetch(_ url: URL, session: URLSession, max: Int) async -> Data? {
+        var request = URLRequest(url: url)
+        request.setValue("WG-multi", forHTTPHeaderField: "User-Agent")
+        guard let (data, response) = try? await session.data(for: request),
+              (response as? HTTPURLResponse)?.statusCode == 200,
+              data.count <= max
+        else { return nil }
+        return data
+    }
+
+    /// Blocking: extracts, checks and swaps the app. Returns the installed app.
+    static func replace(appURL: URL, update: Updater.Available, current: SemVer,
+                        files: Downloaded) -> Result<URL, UpdateFailure> {
+        let fm = FileManager.default
+        defer { try? fm.removeItem(at: files.workDir) }
+        let out = files.workDir.appendingPathComponent("extracted")
+        do { try fm.createDirectory(at: out, withIntermediateDirectories: false) } catch { return .failure(.archive) }
+        let runner = ProcessRunner()
+        guard runner.run("/usr/bin/ditto", ["-x", "-k", files.zip.path, out.path], stdin: nil).status == 0,
+              let entries = try? fm.contentsOfDirectory(atPath: out.path),
+              entries == ["WG-multi.app"]
+        else { return .failure(.archive) }
+        let newApp = out.appendingPathComponent("WG-multi.app")
+        guard let values = try? newApp.resourceValues(forKeys: [.isDirectoryKey, .isSymbolicLinkKey]),
+              values.isDirectory == true, values.isSymbolicLink != true
+        else { return .failure(.archive) }
+
+        guard let info = NSDictionary(contentsOf: newApp.appendingPathComponent("Contents/Info.plist")),
+              info["CFBundleIdentifier"] as? String == Updater.bundleID,
+              let text = info["CFBundleShortVersionString"] as? String,
+              let version = SemVer(text), version == update.version,
+              UpdatePolicy.isOffered(latest: version, current: current)
+        else { return .failure(.bundle) }
+
+        guard runner.run("/usr/bin/codesign", ["--verify", "--strict", newApp.path], stdin: nil).status == 0
+        else { return .failure(.codesign) }
+
+        do {
+            let installed = try fm.replaceItemAt(appURL, withItemAt: newApp, backupItemName: nil, options: [])
+            return .success(installed ?? appURL)
+        } catch {
+            return .failure(.replace)
+        }
+    }
+}

@@ -51,6 +51,12 @@ final class TunnelStore: ObservableObject {
         lastError = actionError ?? s.error
     }
 
+    /// Shows a message from outside the store (the updater) like an action error.
+    func showActionError(_ message: String) {
+        actionError = message
+        lastError = message
+    }
+
     private static func resourcesExist(_ r: InstallResources?) -> Bool {
         guard let r else { return false }
         return [r.helper, r.installScript, r.tools].allSatisfy { FileManager.default.fileExists(atPath: $0) }
