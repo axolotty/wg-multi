@@ -1,4 +1,5 @@
 import AppKit
+import CryptoKit
 import Foundation
 import os
 import ServiceManagement
@@ -15,6 +16,8 @@ final class TunnelStore: ObservableObject {
     @Published private(set) var busy = false
     /// Installed helper or tools differ from the ones in this app (sha256).
     @Published private(set) var helperOutdated = false
+    /// Admin actions are authorized by Touch ID (the key blob exists).
+    @Published private(set) var touchIDEnabled = TouchIDKey.isEnabled
 
     private let client = HelperClient(runner: ProcessRunner())
     private var polling: Task<Void, Never>?
@@ -386,6 +389,145 @@ final class TunnelStore: ObservableObject {
             busy = false
             if case .failed(let msg) = result {
                 fail(msg.isEmpty ? "Suppression échouée." : msg, title: "Suppression impossible « \(name) »")
+            }
+        }
+    }
+
+    // MARK: Touch ID
+
+    /// Outcome of the Touch ID path of an action.
+    private enum SignedFlow {
+        /// Touch ID is off: take the password path.
+        case disabled
+        /// The user dismissed Touch ID: stop quietly.
+        case cancelled
+        /// Every command was tried (or the run stopped at a refusal, if asked).
+        case done([SignedOpResult])
+        /// The commands after these results go through the password path.
+        case password([SignedOpResult])
+        /// The user gave up after a problem; these commands did run.
+        case abandoned([SignedOpResult])
+    }
+
+    /// One Touch ID prompt (`reason`), then each command signed in turn.
+    /// Problems are explained here, with the password offered.
+    private func runSigned(_ ops: [SignedCommand], reason: String, title: String,
+                           stopOnFailure: Bool = false) async -> SignedFlow {
+        guard touchIDEnabled, !ops.isEmpty else { return .disabled }
+        let signer: SecureEnclaveSigner
+        switch await TouchIDKey.authorize(reason: reason) {
+        case .success(let s): signer = s
+        case .failure(let e): return touchIDProblem(.touchID(e), done: [], title: title)
+        }
+        let client = client
+        let run = await Task.detached {
+            SignedRunner.run(ops, client: client, signer: signer, stopOnFailure: stopOnFailure)
+        }.value
+        guard let stop = run.stop else { return .done(run.results) }
+        return touchIDProblem(stop, done: run.results, title: title)
+    }
+
+    private func touchIDProblem(_ stop: SignedStop, done: [SignedOpResult], title: String) -> SignedFlow {
+        var lines: [String]
+        switch stop {
+        case .touchID(.cancelled): return done.isEmpty ? .cancelled : .abandoned(done)
+        case .touchID(.fallback): return .password(done)
+        case .touchID(.invalidated):
+            forgetTouchIDKey()
+            lines = [TouchIDError.invalidated.message]
+        case .touchID(let e):
+            lines = [e.message]
+        case .helper(let e) where e == .notEnrolled || e == .signatureRefused:
+            // The helper will never accept this key again: start over.
+            forgetTouchIDKey()
+            lines = [e.message, "Touch ID a été désactivé ; réactive-le avec « Activer Touch ID… »."]
+        case .helper(let e):
+            lines = [e.message]
+        }
+        if done.count == 1 { lines.append("La première opération a déjà été traitée.") }
+        if done.count > 1 { lines.append("Les \(done.count) premières opérations ont déjà été traitées.") }
+        lines.append("Tu peux continuer avec le mot de passe administrateur.")
+        let usePassword = present(title: title, lines: lines, buttons: ["Utiliser le mot de passe", "Annuler"])
+        return usePassword ? .password(done) : .abandoned(done)
+    }
+
+    private func forgetTouchIDKey() {
+        TouchIDKey.remove()
+        touchIDEnabled = false
+    }
+
+    static let touchIDTitle = "Activation de Touch ID impossible"
+
+    /// Makes a Secure Enclave key and enrolls its public key in the helper
+    /// (administrator password); the key is kept only once the helper has it.
+    func enableTouchID() {
+        guard !busy, !touchIDEnabled else { return }
+        beginAction()
+        if let why = TouchIDAdmin.enrollBlocker(setup: setup, helperOutdated: helperOutdated)
+            ?? TouchIDKey.unavailableReason() {
+            inform(why, title: "Touch ID indisponible")
+            return
+        }
+        let key: SecureEnclave.P256.Signing.PrivateKey
+        let staging: ConfStaging
+        let script: String
+        do {
+            key = try TouchIDKey.create()
+            staging = try ConfStaging()
+            do {
+                script = try TouchIDAdmin.enrollCommand(
+                    publicKeyPEM: Data(key.publicKey.pemRepresentation.utf8),
+                    reader: try ConfReader.asUser(NSUserName()), stage: staging.stage)
+            } catch {
+                staging.remove()
+                throw error
+            }
+        } catch {
+            let msg = Self.stagingMessage(error) ?? "Création de la clé Touch ID impossible : \(error.localizedDescription)."
+            fail(msg, title: Self.touchIDTitle)
+            return
+        }
+        busy = true
+        Task {
+            let result = await runAdmin(script)
+            staging.remove()
+            busy = false
+            switch result {
+            case .cancelled: return
+            case .failed(let msg):
+                fail(msg.isEmpty ? "Activation échouée." : msg, title: Self.touchIDTitle)
+            case .ok:
+                do { try TouchIDKey.save(key) } catch {
+                    let reason = (error as? PrivateFileError)?.message ?? error.localizedDescription
+                    fail("Enregistrement de la clé Touch ID impossible : \(reason). Réessaie « Activer Touch ID… ».",
+                         title: Self.touchIDTitle)
+                    return
+                }
+                touchIDEnabled = true
+                inform("Importer, exporter, modifier et supprimer des tunnels demandera ton empreinte "
+                    + "au lieu du mot de passe administrateur.", title: "Touch ID activé")
+            }
+        }
+    }
+
+    /// Forgets the key in the helper (administrator password), then the app's copy.
+    func disableTouchID() {
+        guard !busy, touchIDEnabled else { return }
+        beginAction()
+        // No helper: nothing holds the public key any more.
+        guard setup != .helperMissing else {
+            forgetTouchIDKey()
+            return
+        }
+        busy = true
+        Task {
+            let result = await runAdmin(TouchIDAdmin.unenrollCommand())
+            busy = false
+            switch result {
+            case .cancelled: return
+            case .failed(let msg):
+                fail(msg.isEmpty ? "Désactivation échouée." : msg, title: "Désactivation de Touch ID impossible")
+            case .ok: forgetTouchIDKey()
             }
         }
     }

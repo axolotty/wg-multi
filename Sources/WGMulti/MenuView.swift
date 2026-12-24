@@ -54,6 +54,16 @@ struct MenuView: View {
                 .disabled(store.busy || store.setup != .ok)
             Button("Importer depuis l'app WireGuard…") { store.importFromOfficialApp() }
                 .disabled(store.busy || store.setup != .ok)
+            Divider()
+            if store.touchIDEnabled {
+                Text("Touch ID : activé").disabled(true)
+                Button("Désactiver Touch ID") { store.disableTouchID() }
+                    .disabled(store.busy)
+            } else {
+                Button("Activer Touch ID…") { store.enableTouchID() }
+                    .disabled(store.busy || store.setup != .ok)
+            }
+            Divider()
             Button("Ouvrir le dossier des configs") { store.showConfigFolderInfo() }
             Toggle("Lancer au démarrage", isOn: Binding(
                 get: { store.launchAtLogin }, set: { _ in store.toggleLaunchAtLogin() }))
