@@ -62,7 +62,7 @@ Autres entrées du menu :
 
 ### Importer des configurations
 
-- Plusieurs fichiers `.conf` et/ou archives `.zip` à la fois (l'export de l'app WireGuard officielle est un ZIP de fichiers `NOM.conf`). 64 fichiers au maximum par import, un seul mot de passe administrateur pour le lot.
+- Plusieurs fichiers `.conf` et/ou archives `.zip` à la fois (l'export de l'app WireGuard officielle est un ZIP de fichiers `NOM.conf`). 64 fichiers au maximum par import, un seul mot de passe administrateur pour le lot. Si le lot est trop volumineux pour une seule commande administrateur (environ 512 Kio de commande, soit quelques fichiers proches de la taille maximale), les derniers fichiers sont ignorés avec la raison « Lot trop volumineux, à importer séparément. » : importe-les ensuite.
 - Chaque fichier : 65 536 octets au maximum, texte UTF-8.
 - Dans un ZIP, seuls les fichiers `.conf` ordinaires sont pris, à toute profondeur ; liens symboliques, fichiers cachés et dossier `__MACOSX` sont ignorés. L'archive est décompressée avec tes droits dans un dossier temporaire privé, supprimé ensuite.
 - Le nom du tunnel est le nom du fichier sans `.conf` : lettres, chiffres et `_=+.-`, 15 caractères au maximum, sans point au début. Sinon il est corrigé (accents retirés, autres caractères remplacés par `-`, raccourci à 15 caractères) ; un nom déjà utilisé reçoit `-2`, `-3`… Les noms corrigés et les fichiers ignorés sont listés avant l'import, qui peut être annulé.

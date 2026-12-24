@@ -235,7 +235,12 @@ final class TunnelStore: ObservableObject {
         busy = true
         Task {
             let (found, unread) = await Task.detached { Self.gatherConfs(urls) }.value
-            let plan = Self.planBatch(found, existing: existing)
+            let plan: BatchPlan
+            do { plan = try Self.planBatch(found, existing: existing) } catch {
+                busy = false
+                fail((error as? ImportError)?.message ?? "Import impossible.", title: "Import impossible")
+                return
+            }
             let skipped = unread + plan.skipped
             guard !plan.items.isEmpty else {
                 busy = false
@@ -355,8 +360,9 @@ final class TunnelStore: ObservableObject {
         var skipped: [SkippedFile] = []
     }
 
-    /// Names each valid file (free among existing tunnels and the batch); invalid ones are skipped.
-    private nonisolated static func planBatch(_ confs: [CollectedConf], existing: Set<String>) -> BatchPlan {
+    /// Names each valid file (free among existing tunnels and the batch); invalid ones
+    /// are skipped, and so are the last ones when the admin command would be too large.
+    private nonisolated static func planBatch(_ confs: [CollectedConf], existing: Set<String>) throws -> BatchPlan {
         var plan = BatchPlan()
         var taken = existing
         for c in confs {
@@ -373,6 +379,13 @@ final class TunnelStore: ObservableObject {
             taken.insert(name)
             plan.items.append(ImportItem(originalName: c.path, name: name, content: c.content))
             if name != wanted { plan.renamed.append((c.path, name)) }
+        }
+        let fit = try Importer.fitBatch(plan.items)
+        let dropped = Set(fit.overflow.map(\.originalName))
+        plan.items = fit.kept
+        plan.renamed.removeAll { dropped.contains($0.from) }
+        plan.skipped += fit.overflow.map {
+            SkippedFile(path: $0.originalName, reason: ImportError.batchTooLarge.message)
         }
         return plan
     }
