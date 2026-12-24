@@ -130,6 +130,22 @@ expect_code 0 "check_deps accepts a binary linked only to libSystem"
 fn check_deps "$ROOT/dirty"
 expect_fail "check_deps rejects a binary linked to a dylib outside /usr/lib and /System"
 expect "check_deps names the offending dylib" sh -c 'printf %s "$1" | grep -q libwgmdep' _ "$OUT"
+cc -dynamiclib -install_name /System/Volumes/Data/wgm/libwgmdata.dylib \
+  -o "$ROOT/lib/libwgmdata.dylib" "$ROOT/dep.c"
+cc -o "$ROOT/datavol" "$ROOT/uses.c" -L"$ROOT/lib" -lwgmdata
+fn check_deps "$ROOT/datavol"
+expect_fail "check_deps rejects a dependency on the /System/Volumes/Data volume"
+
+for p in /usr/lib/libSystem.B.dylib \
+  /System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation; do
+  fn dep_allowed "$p"
+  expect_code 0 "dep_allowed accepts $p"
+done
+for p in /System/Volumes/Data/x.dylib /System/x.dylib /usr/local/lib/x.dylib \
+  /usr/libx/x.dylib @rpath/x.dylib /usr/lib/../../tmp/x.dylib /opt/homebrew/lib/x.dylib; do
+  fn dep_allowed "$p"
+  expect_fail "dep_allowed rejects $p"
+done
 printf '#!/bin/sh\n' > "$ROOT/script"
 fn check_deps "$ROOT/script"
 expect_fail "check_deps rejects a file that is not Mach-O"
