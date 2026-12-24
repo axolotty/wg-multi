@@ -42,11 +42,14 @@ public struct MenuSnapshot: Equatable, Sendable {
 }
 
 public enum MenuModel {
+    /// French units, base 1000: no decimals for o, one decimal from Ko up.
     public static func formatBytes(_ n: UInt64) -> String {
-        let f = ByteCountFormatter()
-        f.countStyle = .file
-        f.allowsNonnumericFormatting = false
-        return f.string(fromByteCount: Int64(clamping: n))
+        if n < 1000 { return "\(n) o" }
+        let units = ["Ko", "Mo", "Go", "To"]
+        var tenths = n / 100  // value in tenths of the first unit (Ko)
+        var i = 0
+        while tenths >= 10_000 && i < units.count - 1 { tenths /= 1000; i += 1 }
+        return "\(tenths / 10),\(tenths % 10) \(units[i])"
     }
 
     public static func rows(names: [String], addresses: [String: String],

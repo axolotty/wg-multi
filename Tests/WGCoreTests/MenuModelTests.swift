@@ -14,19 +14,18 @@ private func client(_ r: ScriptedRunner, installed: Bool = true) -> HelperClient
     HelperClient(runner: r, helperPath: "/x/helper", fileExists: { _ in installed })
 }
 
-/// ByteCountFormatter follows the user's locale: normalize the decimal separator.
-private func dot(_ s: String) -> String {
-    s.replacingOccurrences(of: Locale.current.decimalSeparator ?? ".", with: ".")
-}
-
-@Test func byteFormatIsExplicit() {
-    #expect(MenuModel.formatBytes(0) == "0 bytes")
-    #expect(dot(MenuModel.formatBytes(1_500_000)) == "1.5 MB")
+@Test func byteFormatFrenchUnits() {
+    #expect(MenuModel.formatBytes(0) == "0 o")
+    #expect(MenuModel.formatBytes(999) == "999 o")
+    #expect(MenuModel.formatBytes(1000) == "1,0 Ko")
+    #expect(MenuModel.formatBytes(1_500_000) == "1,5 Mo")
+    #expect(MenuModel.formatBytes(1_000_000_000) == "1,0 Go")
+    #expect(MenuModel.formatBytes(UInt64.max).hasSuffix(" To"))
 }
 
 @Test func labelActiveShowsTraffic() {
     let row = TunnelRow(name: "home", address: "10.0.0.2/32", active: true, rx: 1_500_000, tx: 0)
-    #expect(dot(row.label) == "● home  10.0.0.2/32  ↓1.5 MB ↑0 bytes")
+    #expect(row.label == "● home  10.0.0.2/32  ↓1,5 Mo ↑0 o")
 }
 
 @Test func labelInactiveHasNoTraffic() {
