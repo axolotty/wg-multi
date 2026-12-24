@@ -151,6 +151,8 @@ require_conf() {
   if [ ! -e "$f" ] && [ ! -L "$f" ]; then
     die 1 "tunnel introuvable : $1"
   fi
+  # Configurations are plain files written by import; a link is never expected.
+  [ ! -L "$f" ] || untrusted "$f est un lien symbolique"
   check_path "$f" > /dev/null || exit 3
   printf '%s\n' "$f"
 }
@@ -158,7 +160,7 @@ require_conf() {
 cmd_list() {
   local f n
   for f in "$CONF_DIR"/*.conf; do
-    [ -f "$f" ] || continue
+    [ -f "$f" ] && [ ! -L "$f" ] || continue
     n="$(basename "$f" .conf)"
     if valid_name "$n"; then
       printf '%s\n' "$n"

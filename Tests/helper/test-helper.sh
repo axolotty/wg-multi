@@ -139,6 +139,14 @@ if [ "$CODE" = 0 ] && grep -qx "wg-quick down $CONF/a.conf" "$LOG"; then ok "dow
 else fail "down calls wg-quick with full path" "code=$CODE err=[$ERR] log=[$(cat "$LOG")]"; fi
 : > "$LOG"
 run up missing; expect_code 1 "up of unknown tunnel fails"
+ln -s "$CONF/a.conf" "$CONF/lnk.conf"
+: > "$LOG"
+run show lnk; expect_code 3 "show refuses a symlinked conf"
+run up lnk; expect_code 3 "up refuses a symlinked conf"
+expect_no_wgquick "  no wg-quick for a symlinked conf"
+run list
+if printf '%s\n' "$OUT" | grep -qx lnk; then fail "list skips symlinked confs" "out=[$OUT]"; else ok "list skips symlinked confs"; fi
+rm -f "$CONF/lnk.conf"
 
 # --- whitelist on up / down -------------------------------------------------
 i=0
