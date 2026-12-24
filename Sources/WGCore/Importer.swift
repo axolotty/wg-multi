@@ -5,6 +5,7 @@ public indirect enum ImportError: Error, Equatable {
     case invalidConfig(ConfigError)
     case emptyBatch, tooManyItems, batchTooLarge
     case duplicateName(String)
+    case invalidUser(String)
     /// An item of a batch, by its original file name.
     case item(String, ImportError)
 
@@ -18,6 +19,7 @@ public indirect enum ImportError: Error, Equatable {
         case .emptyBatch: return "Aucune configuration à importer."
         case .batchTooLarge: return "Lot trop volumineux, à importer séparément."
         case .tooManyItems: return "\(Importer.maxBatch) fichiers au maximum par import."
+        case .invalidUser(let u): return "Nom d'utilisateur invalide : « \(u) »."
         case .duplicateName(let n): return "Deux fichiers du lot donnent le même nom « \(n) »."
         case .item(let file, let e): return "\(file) : \(e.message)"
         case .invalidConfig(let e):
