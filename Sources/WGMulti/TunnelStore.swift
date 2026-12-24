@@ -246,7 +246,7 @@ final class TunnelStore: ObservableObject {
             guard !plan.items.isEmpty else {
                 busy = false
                 let lines = skipped.isEmpty ? ["Aucune configuration .conf trouvée."]
-                    : skipped.map { "\($0.path) : \($0.reason)" }
+                    : Importer.capped(skipped.map { "\($0.path) : \($0.reason)" })
                 present(title: "Import impossible", lines: lines, buttons: ["OK"])
                 return
             }
@@ -262,7 +262,7 @@ final class TunnelStore: ObservableObject {
                     lines += skipped.map { "  \($0.path) : \($0.reason)" }
                 }
                 let go = present(title: "Importer \(Self.tunnelCount(plan.items.count)) ?",
-                                 lines: lines, buttons: ["Importer", "Annuler"])
+                                 lines: Importer.capped(lines), buttons: ["Importer", "Annuler"])
                 guard go else {
                     busy = false
                     return
@@ -307,7 +307,7 @@ final class TunnelStore: ObservableObject {
         if failures.isEmpty {
             inform(summary, title: "Import terminé")
         } else {
-            fail(([summary, "Échecs :"] + failures).joined(separator: "\n"), title: "Import incomplet",
+            fail(([summary, "Échecs :"] + Importer.capped(failures)).joined(separator: "\n"), title: "Import incomplet",
                  menuMessage: Importer.failureSummary(count: failures.count))
         }
     }

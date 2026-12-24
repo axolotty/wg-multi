@@ -294,3 +294,13 @@ private func bigConfig(_ bytes: Int) -> String {
     #expect(Importer.failureSummary(count: 1) == "1 import en échec (détails dans l'alerte)")
     #expect(Importer.failureSummary(count: 2) == "2 imports en échec (détails dans l'alerte)")
 }
+
+@Test func cappedLinesForAlert() {
+    let ten = (1...10).map { "l\($0)" }
+    #expect(Importer.capped(ten) == ten)
+    let fifteen = (1...15).map { "l\($0)" }
+    #expect(Importer.capped(fifteen) == fifteen)
+    #expect(Importer.capped(fifteen + ["l16"]) == fifteen + ["… et 1 autre"])
+    #expect(Importer.capped(fifteen + ["l16", "l17", "l18"]) == fifteen + ["… et 3 autres"])
+    #expect(Importer.capped(["a", "b", "c"], limit: 2) == ["a", "b", "… et 1 autre"])
+}

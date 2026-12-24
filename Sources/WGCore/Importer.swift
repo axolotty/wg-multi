@@ -188,6 +188,13 @@ public enum Importer {
         }
     }
 
+    /// At most `limit` lines, then « … et N autres », so an alert stays on screen.
+    public static func capped(_ lines: [String], limit: Int = 15) -> [String] {
+        guard lines.count > limit else { return lines }
+        let rest = lines.count - limit
+        return Array(lines.prefix(limit)) + [rest == 1 ? "… et 1 autre" : "… et \(rest) autres"]
+    }
+
     /// Short text for the menu's error line; the details go in the alert.
     public static func failureSummary(count: Int) -> String {
         count == 1 ? "1 import en échec (détails dans l'alerte)" : "\(count) imports en échec (détails dans l'alerte)"
