@@ -1,5 +1,6 @@
 import AppKit
 import Foundation
+import ServiceManagement
 import UniformTypeIdentifiers
 import WGCore
 
@@ -212,5 +213,18 @@ final class TunnelStore: ObservableObject {
                     "Le Finder ne peut pas l'afficher : utilise « Importer une configuration… » pour en ajouter."],
             buttons: ["Ouvrir /etc dans le Finder", "OK"])
         if open { NSWorkspace.shared.open(URL(fileURLWithPath: "/etc")) }
+    }
+
+    var launchAtLogin: Bool { SMAppService.mainApp.status == .enabled }
+
+    func toggleLaunchAtLogin() {
+        do {
+            if launchAtLogin { try SMAppService.mainApp.unregister() } else { try SMAppService.mainApp.register() }
+            actionError = nil
+        } catch {
+            actionError = "Lancement au démarrage impossible : \(error.localizedDescription)"
+        }
+        lastError = actionError
+        objectWillChange.send()
     }
 }
