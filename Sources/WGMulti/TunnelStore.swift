@@ -247,6 +247,93 @@ final class TunnelStore: ObservableObject {
         }
     }
 
+    static let officialTitle = "Import depuis l'app WireGuard"
+
+    /// Lists the official app's tunnels (keychain attributes only), lets the user
+    /// tick some, reads them (macOS asks for each), then imports them like files.
+    func importFromOfficialApp() {
+        guard !busy, setup == .ok else { return }
+        beginAction()
+        busy = true
+        let existing = Set(tunnels.map(\.name))
+        Task {
+            let listed: Result<[OfficialTunnels.Entry], Error> = await Task.detached {
+                Result { try OfficialTunnels.list(reader: OfficialKeychain()) }
+            }.value
+            let entries: [OfficialTunnels.Entry]
+            switch listed {
+            case .success(let e): entries = e
+            case .failure(let error):
+                busy = false
+                let msg = (error as? KeychainReadError)?.message ?? "lecture du trousseau impossible"
+                fail("Liste des tunnels impossible : \(msg).", title: Self.officialTitle)
+                return
+            }
+            guard !entries.isEmpty else {
+                busy = false
+                inform("Aucun tunnel trouvé dans l'app WireGuard officielle.", title: Self.officialTitle)
+                return
+            }
+            let chosen = chooseOfficial(entries)
+            guard !chosen.isEmpty else {
+                busy = false
+                return
+            }
+            let planned: Result<ImportPlan, Error> = await Task.detached {
+                Result { try OfficialTunnels.plan(accounts: chosen, reader: OfficialKeychain(), existing: existing) }
+            }.value
+            let plan: ImportPlan
+            switch planned {
+            case .success(let p): plan = p
+            case .failure(let error):
+                busy = false
+                fail((error as? ImportError)?.message ?? "Import impossible.", title: "Import impossible")
+                return
+            }
+            await runImport(plan, unread: [], skippedTitle: "Tunnels ignorés :",
+                            nothingFound: "Aucun tunnel à importer.",
+                            note: "N'active pas le même tunnel dans les deux apps en même temps.")
+        }
+    }
+
+    /// Checkbox list (all ticked); returns the ticked accounts, or none on cancel.
+    private func chooseOfficial(_ entries: [OfficialTunnels.Entry]) -> [String] {
+        let boxes = entries.map { e -> NSButton in
+            let b = NSButton(checkboxWithTitle: e.name, target: nil, action: nil)
+            b.state = .on
+            return b
+        }
+        let stack = NSStackView(views: boxes)
+        stack.orientation = .vertical
+        stack.alignment = .leading
+        stack.spacing = 6
+        stack.translatesAutoresizingMaskIntoConstraints = false
+        let fitting = stack.fittingSize
+        let height = min(fitting.height, 300)
+        let scroll = NSScrollView(frame: NSRect(x: 0, y: 0, width: max(fitting.width, 260), height: height))
+        scroll.hasVerticalScroller = fitting.height > height
+        scroll.drawsBackground = false
+        scroll.borderType = .noBorder
+        let doc = FlippedView(frame: NSRect(x: 0, y: 0, width: scroll.frame.width, height: fitting.height))
+        doc.addSubview(stack)
+        NSLayoutConstraint.activate([
+            stack.leadingAnchor.constraint(equalTo: doc.leadingAnchor),
+            stack.topAnchor.constraint(equalTo: doc.topAnchor),
+        ])
+        scroll.documentView = doc
+
+        let alert = NSAlert()
+        alert.messageText = "Tunnels de l'app WireGuard"
+        alert.informativeText = "Coche les tunnels à importer. macOS va demander l'autorisation "
+            + "d'accéder au trousseau pour chacun : « Toujours autoriser » évite les prochaines demandes."
+        alert.accessoryView = scroll
+        alert.addButton(withTitle: "Importer")
+        alert.addButton(withTitle: "Annuler")
+        NSApp.activate(ignoringOtherApps: true)
+        guard alert.runModal() == .alertFirstButtonReturn else { return [] }
+        return zip(entries, boxes).filter { $0.1.state == .on }.map(\.0.account)
+    }
+
     /// Confirms renames and skipped items, then imports the plan through one admin
     /// prompt and reports. `note` is added to the summary. Clears `busy`.
     private func runImport(_ plan: ImportPlan, unread: [SkippedFile], skippedTitle: String,
@@ -386,4 +473,9 @@ final class TunnelStore: ObservableObject {
         }
         objectWillChange.send()
     }
+}
+
+/// Top-down layout for the checkbox list.
+private final class FlippedView: NSView {
+    override var isFlipped: Bool { true }
 }

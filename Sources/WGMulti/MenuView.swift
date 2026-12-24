@@ -34,6 +34,8 @@ struct MenuView: View {
             Divider()
             Button("Importer des configurations…") { store.importConfigs() }
                 .disabled(store.busy || store.setup != .ok)
+            Button("Importer depuis l'app WireGuard…") { store.importFromOfficialApp() }
+                .disabled(store.busy || store.setup != .ok)
             Button("Ouvrir le dossier des configs") { store.showConfigFolderInfo() }
             Toggle("Lancer au démarrage", isOn: Binding(
                 get: { store.launchAtLogin }, set: { _ in store.toggleLaunchAtLogin() }))
