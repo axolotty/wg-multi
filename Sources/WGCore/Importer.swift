@@ -29,7 +29,7 @@ public enum Importer {
     public static let maxBytes = 65536
 
     public static func tunnelName(fromFileName file: String) -> String {
-        file.hasSuffix(".conf") ? String(file.dropLast(5)) : file
+        file.suffix(5).lowercased() == ".conf" ? String(file.dropLast(5)) : file
     }
 
     /// Pure check: the helper refuses an existing name, so refuse before any admin prompt.

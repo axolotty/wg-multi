@@ -61,6 +61,14 @@ private let helper = "/usr/local/libexec/wg-multi/helper"
     #expect(Importer.tunnelName(fromFileName: "plain") == "plain")
 }
 
+@Test func baseNameStripsConfAnyCase() {
+    #expect(Importer.tunnelName(fromFileName: "home.CONF") == "home")
+    #expect(Importer.tunnelName(fromFileName: "home.Conf") == "home")
+    #expect(Importer.tunnelName(fromFileName: "a.conf.CONF") == "a.conf")
+    #expect(Importer.tunnelName(fromFileName: ".conf") == "")
+    #expect(Importer.tunnelName(fromFileName: "homeconf") == "homeconf")
+}
+
 @Test func existingNameRefused() {
     #expect(throws: ImportError.alreadyExists("home")) {
         try Importer.checkNotExisting(name: "home", existing: ["work", "home"])
