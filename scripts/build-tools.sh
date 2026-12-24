@@ -1,0 +1,313 @@
+#!/bin/bash
+# Builds the command-line tools bundled in WG-multi from the pinned official
+# sources listed in tools.lock: bash 5.3 with its official patches, wg and
+# wg-quick (wireguard-tools) and wireguard-go.
+#
+# Usage: build-tools.sh [--skip-go] OUT_DIR
+#   OUT_DIR    new or empty directory; receives bash, wg, wg-quick,
+#              wireguard-go and SOURCES.txt.
+#   --skip-go  build everything except wireguard-go (local use without Go;
+#              release builds never pass it).
+#
+# Every download is checked against tools.lock (sha256 or commit) before it
+# is extracted or built; any mismatch stops the build. All work happens in a
+# fresh temporary directory, never in the repository. Runs as a normal user
+# and needs the Command Line Tools (cc, make, patch, otool, codesign), curl,
+# git, and Go for wireguard-go.
+#
+# The functions can be sourced on their own (the build runs only when the
+# file is executed), which the offline tests use.
+#
+# Exit codes: 0 ok, 1 failure, 2 usage.
+# Must stay compatible with the system bash 3.2.
+set -euo pipefail
+export LC_ALL=C
+
+HERE="$(cd -P "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
+LOCK="$HERE/tools.lock"
+HEX64='^[0-9a-f]{64}$'
+HEX40='^[0-9a-f]{40}$'
+URL_RE='^https://[A-Za-z0-9._/-]+$'
+VERSION_RE='^[A-Za-z0-9._-]+$'
+
+die() { printf 'build-tools: %s\n' "$*" >&2; exit 1; }
+warn() { printf 'build-tools: %s\n' "$*" >&2; }
+say() { printf '==> %s\n' "$*"; }
+usage() { printf 'usage: build-tools.sh [--skip-go] OUT_DIR\n' >&2; exit 2; }
+
+# --- tools.lock -------------------------------------------------------------
+
+# lock_lines FILE: the entries of FILE, without comments and blank lines.
+lock_lines() {
+  grep -v -e '^[[:space:]]*#' -e '^[[:space:]]*$' "$1" || true
+}
+
+# lock_check FILE: succeeds if FILE is a well-formed lock file with exactly
+# one bash tarball, one wireguard-tools and one wireguard-go entry, and bash
+# patches numbered 001, 002, ... in order.
+lock_check() {
+  local file="$1" kind name ver pin url mirror extra
+  local tarballs=0 patches=0 tools=0 gos=0 bad=0 want
+  [ -f "$file" ] || { warn "lock file not found: $file"; return 1; }
+  while read -r kind name ver pin url mirror extra; do
+    if [ -n "$extra" ] || [ -z "$url" ] || [[ ! "$url" =~ $URL_RE ]] \
+      || [[ ! "$ver" =~ $VERSION_RE ]]; then
+      warn "malformed lock entry: $kind $name $ver"; bad=1; continue
+    fi
+    case "$kind" in
+      tarball|patch)
+        if [ "$name" != bash ] || [ -n "$mirror" ] || [[ ! "$pin" =~ $HEX64 ]]; then
+          warn "malformed $kind entry: $name $ver"; bad=1; continue
+        fi
+        if [ "$kind" = tarball ]; then
+          tarballs=$((tarballs + 1))
+        else
+          patches=$((patches + 1))
+          want="$(printf '%03d' "$patches")"
+          [ "$ver" = "$want" ] || { warn "bash patch $ver out of order (want $want)"; bad=1; }
+        fi
+        ;;
+      git)
+        if [[ ! "$pin" =~ $HEX40 ]] || { [ -n "$mirror" ] && [[ ! "$mirror" =~ $URL_RE ]]; }; then
+          warn "malformed git entry: $name $ver"; bad=1; continue
+        fi
+        case "$name" in
+          wireguard-tools) tools=$((tools + 1)) ;;
+          wireguard-go) gos=$((gos + 1)) ;;
+          *) warn "unknown git source: $name"; bad=1 ;;
+        esac
+        ;;
+      *) warn "unknown lock entry kind: $kind"; bad=1 ;;
+    esac
+  done <<EOF
+$(lock_lines "$file")
+EOF
+  [ "$tarballs" = 1 ] || { warn "want exactly one bash tarball, found $tarballs"; bad=1; }
+  [ "$tools" = 1 ] || { warn "want exactly one wireguard-tools entry, found $tools"; bad=1; }
+  [ "$gos" = 1 ] || { warn "want exactly one wireguard-go entry, found $gos"; bad=1; }
+  return "$bad"
+}
+
+# lock_get FILE KIND NAME: VERSION PIN URL [MIRROR] of the single entry.
+lock_get() {
+  lock_lines "$1" | awk -v k="$2" -v n="$3" '$1==k && $2==n {print $3, $4, $5, $6}'
+}
+
+# --- verification -----------------------------------------------------------
+
+# verify_sha256 FILE SHA256: succeeds only if FILE is a regular file whose
+# sha256 is SHA256.
+verify_sha256() {
+  local file="$1" want="$2" got
+  [[ "$want" =~ $HEX64 ]] || { warn "invalid expected sha256: [$want]"; return 1; }
+  if [ ! -f "$file" ] || [ -L "$file" ]; then warn "not a regular file: $file"; return 1; fi
+  got="$(/usr/bin/shasum -a 256 "$file" | cut -d' ' -f1)" || { warn "cannot hash $file"; return 1; }
+  if [ "$got" != "$want" ]; then
+    warn "sha256 mismatch for $file"
+    warn "  expected $want"
+    warn "  got      $got"
+    return 1
+  fi
+}
+
+# verify_commit DIR COMMIT: succeeds only if the checkout in DIR is at the
+# full commit id COMMIT.
+verify_commit() {
+  local dir="$1" want="$2" got
+  [[ "$want" =~ $HEX40 ]] || { warn "invalid expected commit: [$want]"; return 1; }
+  got="$(git -C "$dir" rev-parse --verify 'HEAD^{commit}' 2>/dev/null)" \
+    || { warn "no git checkout in $dir"; return 1; }
+  if [ "$got" != "$want" ]; then
+    warn "commit mismatch in $dir"
+    warn "  expected $want"
+    warn "  got      $got"
+    return 1
+  fi
+}
+
+# check_deps FILE: succeeds only if FILE is Mach-O and every library it
+# loads, in every architecture, lives under /usr/lib/ or /System/.
+check_deps() {
+  local file="$1" out line dep deps=0 bad=0
+  [ -f "$file" ] || { warn "not a file: $file"; return 1; }
+  out="$(otool -L -arch all "$file" 2>&1)" || { warn "otool failed on $file"; return 1; }
+  while IFS= read -r line; do
+    case "$line" in
+      "	"*) ;;          # a dependency line starts with a tab
+      *) continue ;;    # the file name and architecture headers
+    esac
+    dep="${line#	}"
+    dep="${dep% (*}"
+    deps=$((deps + 1))
+    case "$dep" in
+      *..*) warn "$file: unexpected dependency $dep"; bad=1 ;;
+      /usr/lib/*|/System/*) ;;
+      *) warn "$file: dependency outside /usr/lib and /System: $dep"; bad=1 ;;
+    esac
+  done <<EOF
+$out
+EOF
+  [ "$deps" -gt 0 ] || { warn "$file: not a Mach-O binary"; return 1; }
+  return "$bad"
+}
+
+# --- build ------------------------------------------------------------------
+
+# fetch URL DEST: download over https only.
+fetch() {
+  curl -fsSL --proto '=https' --tlsv1.2 --retry 3 -o "$2" "$1"
+}
+
+# logged LOG CMD...: run CMD with its output in LOG; show the end on failure.
+logged() {
+  local log="$1"; shift
+  if ! "$@" > "$log" 2>&1; then
+    tail -n 40 "$log" >&2
+    die "command failed: $* (log: $log)"
+  fi
+}
+
+# clone_pinned NAME DEST: shallow clone of the pinned tag, from the URL or
+# else the mirror, checked against the pinned commit. Prints the URL used.
+clone_pinned() {
+  local name="$1" dest="$2" tag pin url mirror u
+  read -r tag pin url mirror <<EOF
+$(lock_get "$LOCK" git "$name")
+EOF
+  for u in "$url" $mirror; do
+    rm -rf "$dest"
+    if GIT_TERMINAL_PROMPT=0 git -c advice.detachedHead=false \
+      clone -q --depth 1 --branch "$tag" "$u" "$dest" >&2; then
+      verify_commit "$dest" "$pin" >&2 || die "$name $tag from $u is not the pinned commit"
+      printf '%s\n' "$u"
+      return 0
+    fi
+    warn "clone of $name failed from $u"
+  done
+  die "cannot fetch $name $tag"
+}
+
+main() {
+  local skip_go=0 out="" arg
+  for arg in "$@"; do
+    case "$arg" in
+      --skip-go) skip_go=1 ;;
+      -*) usage ;;
+      *) [ -z "$out" ] || usage; out="$arg" ;;
+    esac
+  done
+  [ -n "$out" ] || usage
+
+  if [ "$skip_go" = 0 ] && ! command -v go >/dev/null 2>&1; then
+    die "Go is required to build wireguard-go but 'go' is not on PATH; install Go, or pass --skip-go to build the other tools only"
+  fi
+  local t
+  for t in curl git cc make patch tar otool codesign; do
+    command -v "$t" >/dev/null 2>&1 || die "missing tool: $t"
+  done
+  if [ -e "$out" ] || [ -L "$out" ]; then
+    [ -d "$out" ] && [ ! -L "$out" ] || die "OUT_DIR is not a directory: $out"
+    [ -z "$(ls -A "$out")" ] || die "OUT_DIR is not empty: $out"
+  fi
+  lock_check "$LOCK" || die "invalid lock file: $LOCK"
+
+  export MACOSX_DEPLOYMENT_TARGET=14.0
+  local jobs work dl src stage
+  jobs="$(sysctl -n hw.ncpu 2>/dev/null || echo 2)"
+  work="$(mktemp -d "${TMPDIR:-/tmp}/wgm-tools.XXXXXX")"
+  work="$(cd -P "$work" && pwd -P)"
+  # shellcheck disable=SC2064
+  trap "rm -rf '$work'" EXIT
+  dl="$work/dl"; src="$work/src"; stage="$work/out"
+  mkdir "$dl" "$src" "$stage"
+  local sources="$stage/SOURCES.txt"
+  printf '# Sources of the WG-multi bundled tools, verified by build-tools.sh.\n' > "$sources"
+
+  # bash: download and verify the tarball and every patch, then build.
+  local bver bpin burl pver ppin purl npatch=0
+  read -r bver bpin burl <<EOF
+$(lock_get "$LOCK" tarball bash)
+EOF
+  say "bash $bver: download and verify"
+  fetch "$burl" "$dl/bash.tar.gz" || die "download failed: $burl"
+  verify_sha256 "$dl/bash.tar.gz" "$bpin" || die "bash tarball does not match tools.lock"
+  printf 'bash %s %s sha256 %s\n' "$bver" "$burl" "$bpin" >> "$sources"
+  while read -r pver ppin purl; do
+    [ -n "$pver" ] || continue
+    fetch "$purl" "$dl/patch-$pver" || die "download failed: $purl"
+    verify_sha256 "$dl/patch-$pver" "$ppin" || die "bash patch $pver does not match tools.lock"
+    printf 'bash-patch %s %s sha256 %s\n' "$pver" "$purl" "$ppin" >> "$sources"
+    npatch=$((npatch + 1))
+  done <<EOF
+$(lock_lines "$LOCK" | awk '$1=="patch" && $2=="bash" {print $3, $4, $5}')
+EOF
+  printf 'bash patch level %s\n' "$npatch" >> "$sources"
+
+  say "bash $bver: extract, apply $npatch patches, build"
+  tar -xzf "$dl/bash.tar.gz" -C "$src"
+  local bsrc="$src/bash-$bver"
+  [ -d "$bsrc" ] || die "unexpected bash tarball layout"
+  local i=1
+  while [ "$i" -le "$npatch" ]; do
+    pver="$(printf '%03d' "$i")"
+    (cd "$bsrc" && patch -p0 -s -i "$dl/patch-$pver") || die "bash patch $pver does not apply"
+    i=$((i + 1))
+  done
+  (cd "$bsrc" && logged "$work/bash-configure.log" ./configure --disable-nls --without-bash-malloc)
+  (cd "$bsrc" && logged "$work/bash-make.log" make -j"$jobs")
+  local got_ver
+  got_ver="$("$bsrc/bash" -c 'printf %s "${BASH_VERSINFO[0]}.${BASH_VERSINFO[1]}.${BASH_VERSINFO[2]}"')"
+  [ "$got_ver" = "$bver.$npatch" ] || die "built bash reports $got_ver, expected $bver.$npatch"
+  cp "$bsrc/bash" "$stage/bash"
+
+  # wireguard-tools: wg and wg-quick (darwin.bash, unchanged).
+  local tag pin used
+  read -r tag pin _ <<EOF
+$(lock_get "$LOCK" git wireguard-tools)
+EOF
+  say "wireguard-tools $tag: clone and verify"
+  used="$(clone_pinned wireguard-tools "$src/wireguard-tools")"
+  printf 'wireguard-tools %s %s commit %s\n' "$tag" "$used" "$pin" >> "$sources"
+  say "wireguard-tools $tag: build wg"
+  logged "$work/wg-make.log" make -C "$src/wireguard-tools/src" wg
+  cp "$src/wireguard-tools/src/wg" "$stage/wg"
+  cp "$src/wireguard-tools/src/wg-quick/darwin.bash" "$stage/wg-quick"
+
+  # wireguard-go.
+  local bins="bash wg"
+  if [ "$skip_go" = 1 ]; then
+    say "--skip-go: wireguard-go NOT built; OUT_DIR is incomplete and unfit for a release"
+    printf 'wireguard-go not built (--skip-go)\n' >> "$sources"
+  else
+    read -r tag pin _ <<EOF
+$(lock_get "$LOCK" git wireguard-go)
+EOF
+    say "wireguard-go $tag: clone and verify"
+    used="$(clone_pinned wireguard-go "$src/wireguard-go")"
+    printf 'wireguard-go %s %s commit %s\n' "$tag" "$used" "$pin" >> "$sources"
+    say "wireguard-go $tag: build ($(go version))"
+    logged "$work/wireguard-go-make.log" make -C "$src/wireguard-go"
+    cp "$src/wireguard-go/wireguard-go" "$stage/wireguard-go"
+    bins="$bins wireguard-go"
+  fi
+
+  local b
+  for b in $bins; do
+    check_deps "$stage/$b" || die "$b links outside /usr/lib and /System"
+    codesign -s - --force "$stage/$b" 2>/dev/null || die "codesign failed: $b"
+    codesign -v "$stage/$b" || die "signature check failed: $b"
+  done
+  chmod 755 "$stage"/bash "$stage"/wg "$stage"/wg-quick
+  [ "$skip_go" = 1 ] || chmod 755 "$stage/wireguard-go"
+  chmod 644 "$sources"
+
+  # Publish only a complete build.
+  mkdir -p "$out"
+  [ -z "$(ls -A "$out")" ] || die "OUT_DIR is not empty: $out"
+  cp -p "$stage"/* "$out"/
+  say "done: $(cd "$out" && ls | tr '\n' ' ')in $out"
+}
+
+if [ "${BASH_SOURCE[0]}" = "$0" ]; then
+  main "$@"
+fi
