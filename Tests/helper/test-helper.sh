@@ -196,6 +196,92 @@ run_stdin "$ROOT/big.in" import bigtun; expect_code 1 "import refuses input over
 if [ -e "$CONF/bigtun.conf" ]; then fail "oversized import leaves no file"; else ok "oversized import leaves no file"; fi
 if ls "$CONF"/.import* >/dev/null 2>&1; then fail "no temp files left in conf dir"; else ok "no temp files left in conf dir"; fi
 
+# --- admin commands: export / replace / rename / delete ---------------------
+run_sudo() { # run_sudo args... (stdin inherited)
+  OUT="$(env SUDO_USER=x WGM_TEST=1 WGM_BASE="$BASE" WGM_CONF_DIR="$CONF" WGM_RUN_DIR="$RUN" \
+    WGM_TRUSTED_UID="$(id -u)" "$BASE/helper" "$@" 2>"$ROOT/err")"
+  CODE=$?
+  ERR="$(cat "$ROOT/err")"
+}
+same_file() { cmp -s "$1" "$2"; }
+
+# export
+run export a
+expect_out "$GOOD_CONF" "export prints the full conf, private key included"
+run export missing; expect_code 1 "export of unknown tunnel fails"
+run export h1; expect_code 1 "export refuses a conf failing the whitelist"
+run_sudo export a < /dev/null; expect_code 1 "export refuses when SUDO_USER is set"
+if [ -z "$OUT" ]; then ok "  sudo export prints nothing"; else fail "  sudo export prints nothing" "out=[$OUT]"; fi
+if printf '%s' "$ERR" | grep -q 'sudo'; then ok "  sudo refusal is explained"; else fail "  sudo refusal is explained" "err=[$ERR]"; fi
+ln -s "$CONF/a.conf" "$CONF/lnk.conf"
+run export lnk; expect_code 3 "export refuses a symlinked conf"
+rm -f "$CONF/lnk.conf"
+
+# replace
+printf '[Interface]\nPrivateKey = bmV3\nAddress = 10.9.9.9/32\n' > "$ROOT/edit.in"
+cp "$CONF/newtun.conf" "$ROOT/newtun.orig"
+run_stdin "$ROOT/edit.in" replace newtun
+if [ "$CODE" = 0 ] && same_file "$ROOT/edit.in" "$CONF/newtun.conf" \
+  && [ "$(stat -f '%Lp' "$CONF/newtun.conf")" = 600 ]; then ok "replace rewrites conf with mode 600"
+else fail "replace rewrites conf with mode 600" "code=$CODE err=[$ERR]"; fi
+cp "$CONF/newtun.conf" "$ROOT/newtun.cur"
+run_stdin "$ROOT/bad.in" replace newtun; expect_code 1 "replace refuses postup"
+if same_file "$ROOT/newtun.cur" "$CONF/newtun.conf"; then ok "  refused replace keeps the conf"; else fail "  refused replace keeps the conf"; fi
+run_stdin "$ROOT/big.in" replace newtun; expect_code 1 "replace refuses input over 64 KiB"
+if same_file "$ROOT/newtun.cur" "$CONF/newtun.conf"; then ok "  oversized replace keeps the conf"; else fail "  oversized replace keeps the conf"; fi
+run_stdin "$ROOT/good.in" replace nosuch; expect_code 1 "replace of unknown tunnel fails"
+if [ -e "$CONF/nosuch.conf" ]; then fail "  replace never creates a tunnel"; else ok "  replace never creates a tunnel"; fi
+printf 'utun9\n' > "$RUN/newtun.name"
+run_stdin "$ROOT/good.in" replace newtun; expect_code 1 "replace refuses an active tunnel"
+if same_file "$ROOT/newtun.cur" "$CONF/newtun.conf"; then ok "  active replace keeps the conf"; else fail "  active replace keeps the conf"; fi
+rm -f "$RUN/newtun.name"
+run_sudo replace newtun < "$ROOT/good.in"; expect_code 1 "replace refuses when SUDO_USER is set"
+if same_file "$ROOT/newtun.cur" "$CONF/newtun.conf"; then ok "  sudo replace keeps the conf"; else fail "  sudo replace keeps the conf"; fi
+ln -s "$CONF/a.conf" "$CONF/lnk.conf"
+run_stdin "$ROOT/good.in" replace lnk; expect_code 3 "replace refuses a symlinked conf"
+rm -f "$CONF/lnk.conf"
+if same_file "$ROOT/good.in" "$CONF/a.conf" || [ "$(cat "$CONF/a.conf")" = "$GOOD_CONF" ]; then ok "  symlink target untouched"
+else fail "  symlink target untouched"; fi
+run_stdin "$ROOT/good.in" replace '../x'; expect_code 2 "replace rejects invalid name"
+run_stdin "$ROOT/good.in" replace newtun extra; expect_code 2 "replace rejects extra args"
+
+# rename
+run rename newtun ren1
+if [ "$CODE" = 0 ] && [ ! -e "$CONF/newtun.conf" ] && same_file "$ROOT/newtun.cur" "$CONF/ren1.conf" \
+  && [ "$(stat -f '%Lp' "$CONF/ren1.conf")" = 600 ]; then ok "rename moves the conf"
+else fail "rename moves the conf" "code=$CODE err=[$ERR]"; fi
+run rename ren1 a; expect_code 1 "rename refuses an existing target"
+if same_file "$ROOT/newtun.cur" "$CONF/ren1.conf" && [ "$(cat "$CONF/a.conf")" = "$GOOD_CONF" ]; then
+  ok "  refused rename keeps both confs"; else fail "  refused rename keeps both confs"; fi
+run rename nosuch ren2; expect_code 1 "rename of unknown tunnel fails"
+printf 'utun9\n' > "$RUN/ren1.name"
+run rename ren1 ren2; expect_code 1 "rename refuses an active tunnel"
+if [ -e "$CONF/ren1.conf" ] && [ ! -e "$CONF/ren2.conf" ]; then ok "  active rename keeps the conf"; else fail "  active rename keeps the conf"; fi
+rm -f "$RUN/ren1.name"
+run_sudo rename ren1 ren2 < /dev/null; expect_code 1 "rename refuses when SUDO_USER is set"
+if [ -e "$CONF/ren1.conf" ] && [ ! -e "$CONF/ren2.conf" ]; then ok "  sudo rename keeps the conf"; else fail "  sudo rename keeps the conf"; fi
+run rename ren1 '../x'; expect_code 2 "rename rejects invalid new name"
+run rename ren1 '.hidden'; expect_code 2 "rename rejects new name starting with a dot"
+run rename '../x' ren2; expect_code 2 "rename rejects invalid old name"
+run rename ren1; expect_code 2 "rename requires two names"
+run rename ren1 ren2 extra; expect_code 2 "rename rejects extra args"
+if [ -e "$CONF/ren1.conf" ]; then ok "  usage errors keep the conf"; else fail "  usage errors keep the conf"; fi
+
+# delete
+printf 'utun9\n' > "$RUN/ren1.name"
+run delete ren1; expect_code 1 "delete refuses an active tunnel"
+if [ -e "$CONF/ren1.conf" ]; then ok "  active delete keeps the conf"; else fail "  active delete keeps the conf"; fi
+rm -f "$RUN/ren1.name"
+run_sudo delete ren1 < /dev/null; expect_code 1 "delete refuses when SUDO_USER is set"
+if [ -e "$CONF/ren1.conf" ]; then ok "  sudo delete keeps the conf"; else fail "  sudo delete keeps the conf"; fi
+run delete ren1
+if [ "$CODE" = 0 ] && [ ! -e "$CONF/ren1.conf" ]; then ok "delete removes the conf"; else fail "delete removes the conf" "code=$CODE err=[$ERR]"; fi
+run delete ren1; expect_code 1 "delete of unknown tunnel fails"
+run delete '../x'; expect_code 2 "delete rejects invalid name"
+run delete a extra; expect_code 2 "delete rejects extra args"
+run export a extra; expect_code 2 "export rejects extra args"
+if ls "$CONF"/.import* >/dev/null 2>&1; then fail "no temp files left after admin commands"; else ok "no temp files left after admin commands"; fi
+
 # --- status -----------------------------------------------------------------
 printf 'utun5\n' > "$RUN/work.name"
 printf 'utun7\n' > "$RUN/home.name"
@@ -221,6 +307,7 @@ trust_case() { # trust_case PATH MODE DESC
   run up a; expect_code 3 "$3"
   expect_no_wgquick "  no wg-quick when $3"
   run list; expect_code 3 "  list also blocked when $3"
+  run export a; expect_code 3 "  export also blocked when $3"
   chmod "$old" "$1"
 }
 trust_case "$CONF" 770 "conf dir g+w -> 3"
@@ -242,7 +329,7 @@ run list; expect_code 0 "trust restored after cleanup"
 
 # --- PATH hijack: helper must never run its own tools from bin/ -------------
 MARK="$ROOT/hijack.marker"
-PLANTED="dirname stat readlink basename tr sort head mktemp ln chmod rm shasum"
+PLANTED="dirname stat readlink basename tr sort head mktemp ln chmod rm shasum mv"
 for tool in $PLANTED; do
   printf '#!/bin/sh\ntouch "%s"\n' "$MARK" > "$BASE/bin/$tool"
   chmod 755 "$BASE/bin/$tool"
@@ -253,6 +340,7 @@ if [ -e "$MARK" ]; then fail "planted tools not run during trust check"; else ok
 chmod 755 "$BASE/bin"
 run list; run show a; run status; run version; run up a
 run_stdin "$ROOT/good.in" import hijack
+run export a; run_stdin "$ROOT/good.in" replace hijack; run rename hijack hijack2; run delete hijack2
 if [ -e "$MARK" ]; then fail "helper never runs its own tools from bin/"; else ok "helper never runs its own tools from bin/"; fi
 for tool in $PLANTED; do rm -f "$BASE/bin/$tool"; done
 rm -f "$MARK" "$CONF/hijack.conf"

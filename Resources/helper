@@ -46,7 +46,7 @@ die() { # die CODE MESSAGE
 }
 
 usage() {
-  die 2 "usage : helper list | status | version | show NOM | up NOM | down NOM | import NOM"
+  die 2 "usage : helper list | status | version | show NOM | up NOM | down NOM | import NOM | export NOM | replace NOM | rename ANCIEN NOUVEAU | delete NOM"
 }
 
 # wg-quick's own name rule, plus no leading dot (no ".", ".." or hidden file).
@@ -297,28 +297,93 @@ cmd_version() {
   printf '%s\t%s\n' "$VERSION" "${sum%% *}"
 }
 
-# import NAME: configuration on stdin. Not in sudoers: it is meant to be run
-# through an administrator prompt, so a sudo caller is refused.
-IMPORT_MAX=65536
-IMPORT_TMP=""
-cleanup_import() { if [ -n "$IMPORT_TMP" ]; then rm -f "$IMPORT_TMP"; fi; }
+# Admin commands (import, export, replace, rename, delete) are not in sudoers:
+# they are meant to be run through an administrator prompt, so a sudo caller
+# is refused.
+refuse_sudo() { # refuse_sudo CMD
+  [ -z "${SUDO_USER+x}" ] || die 1 "$1 refusé quand le helper est lancé via sudo"
+}
 
+# A tunnel is active while wg-quick's RUN_DIR/NAME.name exists, the file
+# status reads. A forged file can only make a change be refused.
+refuse_active() { # refuse_active NAME
+  if [ -e "$RUN_DIR/$1.name" ] || [ -L "$RUN_DIR/$1.name" ]; then
+    die 1 "le tunnel « $1 » est actif : désactivez-le d'abord"
+  fi
+}
+
+# Read a configuration from stdin into a mode 600 temp file in CONF_DIR,
+# checked against the whitelist; its path is left in CONF_TMP.
+CONF_MAX=65536
+CONF_TMP=""
+cleanup_tmp() { if [ -n "$CONF_TMP" ]; then rm -f "$CONF_TMP"; fi; }
+
+read_conf_stdin() {
+  local size
+  trap cleanup_tmp EXIT
+  CONF_TMP="$(mktemp "$CONF_DIR/.import.XXXXXX")" || die 1 "fichier temporaire impossible à créer"
+  head -c $((CONF_MAX + 1)) > "$CONF_TMP"
+  size="$(stat -f '%z' "$CONF_TMP")"
+  [ "$size" -le "$CONF_MAX" ] || die 1 "configuration trop volumineuse (max $CONF_MAX octets)"
+  check_conf "$CONF_TMP"
+  chmod 600 "$CONF_TMP"
+}
+
+# import NAME: configuration on stdin, for a new tunnel.
 cmd_import() {
-  local f size
-  [ -z "${SUDO_USER+x}" ] || die 1 "import refusé quand le helper est lancé via sudo"
+  local f
+  refuse_sudo import
   f="$(conf_path "$1")"
   if [ -e "$f" ] || [ -L "$f" ]; then
     die 1 "le tunnel « $1 » existe déjà"
   fi
-  trap cleanup_import EXIT
-  IMPORT_TMP="$(mktemp "$CONF_DIR/.import.XXXXXX")" || die 1 "fichier temporaire impossible à créer"
-  head -c $((IMPORT_MAX + 1)) > "$IMPORT_TMP"
-  size="$(stat -f '%z' "$IMPORT_TMP")"
-  [ "$size" -le "$IMPORT_MAX" ] || die 1 "configuration trop volumineuse (max $IMPORT_MAX octets)"
-  check_conf "$IMPORT_TMP"
-  chmod 600 "$IMPORT_TMP"
+  read_conf_stdin
   # A hard link never replaces an existing file.
-  ln "$IMPORT_TMP" "$f" 2>/dev/null || die 1 "le tunnel « $1 » existe déjà"
+  ln "$CONF_TMP" "$f" 2>/dev/null || die 1 "le tunnel « $1 » existe déjà"
+}
+
+# export NAME: the full configuration, private keys included.
+cmd_export() {
+  local f line
+  refuse_sudo export
+  f="$(require_conf "$1")"
+  check_conf "$f"
+  while IFS= read -r line || [ -n "$line" ]; do
+    printf '%s\n' "$line"
+  done < "$f"
+}
+
+# replace NAME: new configuration on stdin for an existing, inactive tunnel.
+cmd_replace() {
+  local f
+  refuse_sudo replace
+  f="$(require_conf "$1")"
+  refuse_active "$1"
+  read_conf_stdin
+  mv -f "$CONF_TMP" "$f" || die 1 "remplacement de « $1 » impossible"
+  CONF_TMP=""
+}
+
+# rename OLD NEW: OLD must exist and be inactive, NEW must not exist.
+cmd_rename() {
+  local f g
+  refuse_sudo rename
+  f="$(require_conf "$1")"
+  refuse_active "$1"
+  g="$(conf_path "$2")"
+  if [ -e "$g" ] || [ -L "$g" ]; then
+    die 1 "le tunnel « $2 » existe déjà"
+  fi
+  mv "$f" "$g" || die 1 "renommage de « $1 » en « $2 » impossible"
+}
+
+# delete NAME: remove the configuration of an inactive tunnel.
+cmd_delete() {
+  local f
+  refuse_sudo delete
+  f="$(require_conf "$1")"
+  refuse_active "$1"
+  rm -f "$f" || die 1 "suppression de « $1 » impossible"
 }
 
 main() {
@@ -327,9 +392,14 @@ main() {
   shift
   case "$cmd" in
     list | status | version) [ $# -eq 0 ] || usage ;;
-    show | up | down | import)
+    show | up | down | import | export | replace | delete)
       [ $# -eq 1 ] || usage
       check_name "$1"
+      ;;
+    rename)
+      [ $# -eq 2 ] || usage
+      check_name "$1"
+      check_name "$2"
       ;;
     *) usage ;;
   esac
@@ -343,6 +413,10 @@ main() {
     status) cmd_status ;;
     version) cmd_version ;;
     import) cmd_import "$1" ;;
+    export) cmd_export "$1" ;;
+    replace) cmd_replace "$1" ;;
+    rename) cmd_rename "$1" "$2" ;;
+    delete) cmd_delete "$1" ;;
     *) die 1 "sous-commande non disponible : $cmd" ;;
   esac
 }
