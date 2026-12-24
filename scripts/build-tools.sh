@@ -160,6 +160,19 @@ EOF
   return "$bad"
 }
 
+# --- build environments -----------------------------------------------------
+# The builds start from an empty environment, so nothing inherited from the
+# caller (CC, CFLAGS, LDFLAGS, MAKEFLAGS, CPATH, GOFLAGS, GOPROXY, ...)
+# reaches them.
+SYS_PATH="/usr/bin:/bin:/usr/sbin:/sbin"
+
+# c_env WORK CMD...: run CMD for the C builds, with the system PATH only.
+c_env() {
+  local work="$1"; shift
+  env -i PATH="$SYS_PATH" HOME="$work/home" TMPDIR="$work/tmp" LC_ALL=C \
+    MACOSX_DEPLOYMENT_TARGET=14.0 "$@"
+}
+
 # --- build ------------------------------------------------------------------
 
 # fetch URL DEST: download over https only.
@@ -220,7 +233,6 @@ main() {
   fi
   lock_check "$LOCK" || die "invalid lock file: $LOCK"
 
-  export MACOSX_DEPLOYMENT_TARGET=14.0
   local jobs work dl src stage
   jobs="$(sysctl -n hw.ncpu 2>/dev/null || echo 2)"
   work="$(mktemp -d "${TMPDIR:-/tmp}/wgm-tools.XXXXXX")"
@@ -228,7 +240,7 @@ main() {
   # shellcheck disable=SC2064
   trap "rm -rf '$work'" EXIT
   dl="$work/dl"; src="$work/src"; stage="$work/out"
-  mkdir "$dl" "$src" "$stage"
+  mkdir "$dl" "$src" "$stage" "$work/home" "$work/tmp"
   local sources="$stage/SOURCES.txt"
   printf '# Sources of the WG-multi bundled tools, verified by build-tools.sh.\n' > "$sources"
 
@@ -262,8 +274,8 @@ EOF
     (cd "$bsrc" && patch -p0 -s -i "$dl/patch-$pver") || die "bash patch $pver does not apply"
     i=$((i + 1))
   done
-  (cd "$bsrc" && logged "$work/bash-configure.log" ./configure --disable-nls --without-bash-malloc)
-  (cd "$bsrc" && logged "$work/bash-make.log" make -j"$jobs")
+  (cd "$bsrc" && logged "$work/bash-configure.log" c_env "$work" ./configure --disable-nls --without-bash-malloc)
+  (cd "$bsrc" && logged "$work/bash-make.log" c_env "$work" make -j"$jobs")
   local got_ver
   got_ver="$("$bsrc/bash" -c 'printf %s "${BASH_VERSINFO[0]}.${BASH_VERSINFO[1]}.${BASH_VERSINFO[2]}"')"
   [ "$got_ver" = "$bver.$npatch" ] || die "built bash reports $got_ver, expected $bver.$npatch"
@@ -278,7 +290,7 @@ EOF
   used="$(clone_pinned wireguard-tools "$src/wireguard-tools")"
   printf 'wireguard-tools %s %s commit %s\n' "$tag" "$used" "$pin" >> "$sources"
   say "wireguard-tools $tag: build wg"
-  logged "$work/wg-make.log" make -C "$src/wireguard-tools/src" wg
+  logged "$work/wg-make.log" c_env "$work" make -C "$src/wireguard-tools/src" wg
   cp "$src/wireguard-tools/src/wg" "$stage/wg"
   cp "$src/wireguard-tools/src/wg-quick/darwin.bash" "$stage/wg-quick"
 
