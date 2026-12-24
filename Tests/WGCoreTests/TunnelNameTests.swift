@@ -14,4 +14,5 @@ import Testing
     #expect(!isValidTunnelName("../x"))
     #expect(!isValidTunnelName("a/b"))
     #expect(!isValidTunnelName(""))
+    #expect(!isValidTunnelName("a\n"))
 }
