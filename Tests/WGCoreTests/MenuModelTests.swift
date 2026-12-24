@@ -123,3 +123,14 @@ private func client(_ r: ScriptedRunner, installed: Bool = true) -> HelperClient
     #expect(res?.tools == "/App/Contents/Resources/tools")
     #expect(MenuModel.installResources(resourceURL: nil) == nil)
 }
+
+@Test func loadKeepsConfigsOfActiveTunnels() {
+    let r = ScriptedRunner()
+    r.results["list"] = (0, "home\nwork\n", "")
+    r.results["show home"] = (0, "[Interface]\nPrivateKey = k\nAddress = 10.0.0.2/32\nDNS = 1.1.1.1\n", "")
+    r.results["show work"] = (0, "[Interface]\nPrivateKey = k\nAddress = 10.1.0.2/24\n", "")
+    r.results["status"] = (0, "home\tutun4\t10\t20\n", "")
+    let s = MenuModel.load(client: client(r))
+    #expect(Array(s.activeConfigs.keys) == ["home"])
+    #expect(s.activeConfigs["home"]?.dns == ["1.1.1.1"])
+}

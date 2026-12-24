@@ -39,6 +39,8 @@ public struct MenuSnapshot: Equatable, Sendable {
     public var rows: [TunnelRow]
     public var setup: SetupState
     public var error: String?
+    /// Configs of the tunnels active at load time, for conflict checks at up.
+    public var activeConfigs: [String: WGConfig] = [:]
 }
 
 public enum MenuModel {
@@ -91,16 +93,20 @@ public enum MenuModel {
             let names = try client.list()
             let status = try client.status()
             var addresses: [String: String] = [:]
+            var activeConfigs: [String: WGConfig] = [:]
+            let activeNames = Set(status.map(\.name))
             var unreadable: [String] = []
             for name in names {
                 do {
-                    if let first = try client.config(name).addresses.first { addresses[name] = first }
+                    let config = try client.config(name)
+                    if let first = config.addresses.first { addresses[name] = first }
+                    if activeNames.contains(name) { activeConfigs[name] = config }
                 } catch { unreadable.append(name) }
             }
             let note = unreadable.isEmpty ? nil
                 : "Configuration illisible : " + unreadable.joined(separator: ", ")
             return MenuSnapshot(rows: rows(names: names, addresses: addresses, status: status),
-                                setup: .ok, error: note)
+                                setup: .ok, error: note, activeConfigs: activeConfigs)
         } catch {
             return MenuSnapshot(rows: [], setup: setup(for: error), error: errorText(for: error))
         }
