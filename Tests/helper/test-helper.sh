@@ -215,7 +215,9 @@ clear_active() { rm -f "$RUN/$1.name" "$RUN/$2.sock"; }
 run export a
 expect_out "$GOOD_CONF" "export prints the full conf, private key included"
 run export missing; expect_code 1 "export of unknown tunnel fails"
-run export h1; expect_code 1 "export refuses a conf failing the whitelist"
+run export h1
+expect_out "$(cat "$CONF/h1.conf")" "export prints a conf failing the whitelist, so it can be fixed"
+run_stdin "$ROOT/bad.in" replace h1; expect_code 1 "  but replace still validates on save"
 run_sudo export a < /dev/null; expect_code 1 "export refuses when SUDO_USER is set"
 if [ -z "$OUT" ]; then ok "  sudo export prints nothing"; else fail "  sudo export prints nothing" "out=[$OUT]"; fi
 if printf '%s' "$ERR" | grep -q 'sudo'; then ok "  sudo refusal is explained"; else fail "  sudo refusal is explained" "err=[$ERR]"; fi

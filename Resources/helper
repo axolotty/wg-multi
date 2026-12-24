@@ -350,12 +350,13 @@ cmd_import() {
   ln "$CONF_TMP" "$f" 2>/dev/null || die 1 "le tunnel « $1 » existe déjà"
 }
 
-# export NAME: the full configuration, private keys included.
+# export NAME: the full configuration, private keys included. No whitelist
+# check, so that the editor can open a hand-placed file and fix it; replace
+# validates on save, and up/down refuse it meanwhile.
 cmd_export() {
   local f line
   refuse_sudo export
   f="$(require_conf "$1")"
-  check_conf "$f"
   while IFS= read -r line || [ -n "$line" ]; do
     printf '%s\n' "$line"
   done < "$f"
