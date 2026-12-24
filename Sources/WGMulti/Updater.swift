@@ -124,12 +124,12 @@ final class Updater: ObservableObject {
         }
     }
 
-    /// Opens the new app once this one has quit; false if that cannot start.
-    /// The path is an argument, never shell text.
+    /// Opens the new app once this process has exited; false if that cannot start.
     private static func relaunch(_ app: URL) -> Bool {
         let p = Process()
         p.executableURL = URL(fileURLWithPath: "/bin/sh")
-        p.arguments = ["-c", "sleep 1; /usr/bin/open \"$0\"", app.path]
+        p.arguments = Relaunch.shellArguments(appPath: app.path,
+                                              pid: ProcessInfo.processInfo.processIdentifier)
         do { try p.run() } catch { return false }
         NSApp.terminate(nil)
         return true

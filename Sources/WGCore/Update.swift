@@ -67,6 +67,19 @@ public enum UpdatePolicy {
     }
 }
 
+/// Reopens the app once the running copy has quit.
+public enum Relaunch {
+    /// `$0` is the app path and `$1` the PID to wait for (at most 10 s). Both
+    /// are arguments: nothing is ever put into the script text.
+    public static let script =
+        #"i=0; while /bin/kill -0 "$1" 2>/dev/null; do [ "$i" -ge 50 ] && exit 1; i=$((i+1)); sleep 0.2; done; /usr/bin/open "$0""#
+
+    /// Arguments for /bin/sh.
+    public static func shellArguments(appPath: String, pid: Int32) -> [String] {
+        ["-c", script, appPath, String(pid)]
+    }
+}
+
 public enum UpdateError: Error, Equatable {
     case invalidResponse, notPublished, invalidVersion, missingAsset, badURL
 }

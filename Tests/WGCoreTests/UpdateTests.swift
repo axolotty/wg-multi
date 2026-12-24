@@ -232,3 +232,22 @@ private func signed(_ data: Data, by key: Curve25519.Signing.PrivateKey) -> Stri
     #expect(BundleRejection.notNewer.message.contains("pas plus récente"))
 }
 
+// MARK: Relaunch
+
+@Test func relaunchPassesPathAndPidAsArguments() {
+    let path = #"/Ap ps/x"$(touch y)'`z`.app"#
+    let args = Relaunch.shellArguments(appPath: path, pid: 4242)
+    #expect(args == ["-c", Relaunch.script, path, "4242"])
+    #expect(!Relaunch.script.contains("Ap ps"))
+    #expect(!Relaunch.script.contains("4242"))
+}
+
+@Test func relaunchScriptWaitsThenOpensWithTimeout() {
+    let s = Relaunch.script
+    #expect(s.contains(#"/bin/kill -0 "$1""#))
+    #expect(s.contains(#"/usr/bin/open "$0""#))
+    #expect(s.contains("-ge 50"))  // 50 × 0.2 s = 10 s
+    let waitAt = s.range(of: "/bin/kill")!.lowerBound
+    let openAt = s.range(of: "/usr/bin/open")!.lowerBound
+    #expect(waitAt < openAt)
+}
