@@ -1,0 +1,62 @@
+import Foundation
+import Testing
+@testable import WGCore
+
+private let sample = "[Interface]\nPrivateKey = k\nAddress = 10.0.0.2/32\n"
+private let helper = "/usr/local/libexec/wg-multi/helper"
+
+@Test func importCommandExactOutput() throws {
+    let s = try Importer.importCommand(name: "home", content: Data(sample.utf8), helperPath: helper)
+    let b64 = Data(sample.utf8).base64EncodedString()
+    let want = "do shell script \"/usr/bin/printf %s '\(b64)' | /usr/bin/base64 -D | '\(helper)' import 'home'\" with administrator privileges"
+    #expect(s == want)
+}
+
+@Test func importCommandRoundTrip() throws {
+    let s = try Importer.importCommand(name: "a-b", content: Data(sample.utf8), helperPath: helper)
+    let parts = s.components(separatedBy: "'")
+    let decoded = try #require(Data(base64Encoded: parts[1]))
+    #expect(decoded == Data(sample.utf8))
+}
+
+@Test func importRejectsBadName() {
+    for n in ["", "../x", "a b", ".hidden", "0123456789abcdef"] {
+        #expect(throws: ImportError.invalidName) {
+            try Importer.importCommand(name: n, content: Data(sample.utf8), helperPath: helper)
+        }
+    }
+}
+
+@Test func importRejectsOversized() {
+    let big = Data(sample.utf8) + Data(repeating: 0x23, count: 65536)
+    #expect(throws: ImportError.tooLarge) {
+        try Importer.importCommand(name: "x", content: big, helperPath: helper)
+    }
+}
+
+@Test func importRejectsNonUTF8() {
+    #expect(throws: ImportError.notUTF8) {
+        try Importer.importCommand(name: "x", content: Data([0xff, 0xfe, 0x00]), helperPath: helper)
+    }
+}
+
+@Test func importRejectsForbiddenKey() {
+    let bad = sample + "PostUp = id\n"
+    #expect(throws: ImportError.invalidConfig(.forbiddenKey("PostUp", line: 4))) {
+        try Importer.importCommand(name: "x", content: Data(bad.utf8), helperPath: helper)
+    }
+}
+
+@Test func importMessagesInFrench() {
+    #expect(ImportError.invalidConfig(.forbiddenKey("PostUp", line: 4)).message == "Clé interdite : PostUp (ligne 4)")
+    #expect(ImportError.invalidConfig(.unknownSection("Foo", line: 2)).message == "Section interdite : [Foo] (ligne 2)")
+    #expect(ImportError.invalidConfig(.malformedLine(3)).message == "Ligne 3 illisible.")
+    #expect(ImportError.invalidConfig(.keyOutsideSection(1)).message == "Ligne 1 : clé hors d'une section.")
+    #expect(ImportError.tooLarge.message == "Fichier trop volumineux (65536 octets maximum).")
+}
+
+@Test func baseNameStripsConf() {
+    #expect(Importer.tunnelName(fromFileName: "home.conf") == "home")
+    #expect(Importer.tunnelName(fromFileName: "a.b.conf") == "a.b")
+    #expect(Importer.tunnelName(fromFileName: "plain") == "plain")
+}
