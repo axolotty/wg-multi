@@ -303,6 +303,60 @@ final class TunnelStore: ObservableObject {
         guard !busy, !model.saving else { return }
         model.existing = tunnels.map(\.name)
         guard model.problem == nil else { return }
+        if touchIDEnabled {
+            saveSigned(model, controller: controller)
+        } else {
+            savePassword(model, controller: controller)
+        }
+    }
+
+    /// Rename then replace, each signed, after one Touch ID prompt. Falls back
+    /// to `savePassword` for what is left when the user asks for it.
+    private func saveSigned(_ model: EditorModel, controller: EditorWindowController) {
+        let (oldName, newName) = (model.oldName, model.name)
+        let content = Data(model.text.utf8)
+        var ops: [SignedCommand] = []
+        do {
+            try Importer.validate(name: newName, content: content)
+            if newName != oldName { ops.append(try .rename(from: oldName, to: newName)) }
+            if content != model.original { ops.append(try .replace(newName, content: content)) }
+        } catch {
+            model.saveError = Self.stagingMessage(error) ?? "Enregistrement impossible."
+            return
+        }
+        guard !ops.isEmpty else {
+            controller.close()
+            return
+        }
+        beginAction()
+        busy = true
+        model.saving = true
+        Task {
+            let flow = await runSigned(ops, reason: "modifier « \(oldName) »",
+                                       title: "Enregistrement impossible « \(oldName) »", stopOnFailure: true)
+            var done: [SignedOpResult] = [], password = false
+            switch flow {
+            case .disabled: password = true
+            case .cancelled: break
+            case .done(let r), .abandoned(let r): done = r
+            case .password(let r): done = r; password = true
+            }
+            if !done.isEmpty { await refresh() }
+            busy = false
+            model.saving = false
+            if ops[0].verb == .rename, case .ok? = done.first { controller.renamed(to: newName) }
+            model.existing = tunnels.map(\.name)
+            if case .failed(let msg)? = done.last {
+                model.saveError = msg.isEmpty ? "Enregistrement impossible." : msg
+            } else if done.count == ops.count {
+                controller.close()
+            } else if password {
+                savePassword(model, controller: controller)
+            }
+        }
+    }
+
+    private func savePassword(_ model: EditorModel, controller: EditorWindowController) {
         // The new content goes to root as a private file read with the user's
         // rights, never on a command line; the folder is removed once done.
         let staging: ConfStaging
