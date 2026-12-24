@@ -37,6 +37,41 @@ public enum Importer {
         if existing.contains(name) { throw ImportError.alreadyExists(name) }
     }
 
+    /// A valid tunnel name for `raw`, distinct from `taken` (compared without case:
+    /// the configs folder is on a case-insensitive volume). A valid free name is kept.
+    /// Otherwise: accents folded (é → e), other characters → "-", runs of "-" collapsed,
+    /// leading dots and dashes and trailing dashes trimmed, 15 characters at most,
+    /// "tunnel" when nothing is left; a taken name gets "-2", "-3"… within 15 characters.
+    public static func suggestedName(for raw: String, taken: Set<String>) -> String {
+        let used = Set(taken.map { $0.lowercased() })
+        let base = isValidTunnelName(raw) ? raw : sanitized(raw)
+        if !used.contains(base.lowercased()) { return base }
+        var n = 2
+        while true {
+            let suffix = "-\(n)"
+            var stem = String(base.prefix(15 - suffix.count))
+            while stem.hasSuffix("-") { stem.removeLast() }
+            let candidate = (stem.isEmpty ? "tunnel" : stem) + suffix
+            if !used.contains(candidate.lowercased()) { return candidate }
+            n += 1
+        }
+    }
+
+    private static func sanitized(_ raw: String) -> String {
+        let allowed = Set("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_=+.-".unicodeScalars)
+        let folded = raw.folding(options: [.diacriticInsensitive, .widthInsensitive], locale: nil)
+        var out = ""
+        for scalar in folded.unicodeScalars {
+            let c: Character = allowed.contains(scalar) ? Character(scalar) : "-"
+            if c == "-" && out.hasSuffix("-") { continue }
+            out.append(c)
+        }
+        while let f = out.first, f == "." || f == "-" { out.removeFirst() }
+        out = String(out.prefix(15))
+        while out.hasSuffix("-") { out.removeLast() }
+        return out.isEmpty ? "tunnel" : out
+    }
+
     public static func importCommand(
         name: String, content: Data, helperPath: String = "/usr/local/libexec/wg-multi/helper"
     ) throws -> String {

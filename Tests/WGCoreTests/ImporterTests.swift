@@ -76,3 +76,63 @@ private let helper = "/usr/local/libexec/wg-multi/helper"
     #expect(ImportError.alreadyExists("home").message == "Un tunnel « home » existe déjà : renomme le fichier avant de l'importer.")
     #expect(throws: Never.self) { try Importer.checkNotExisting(name: "new", existing: ["home"]) }
 }
+
+// MARK: Suggested names
+
+@Test func suggestedNameKeepsValidFreeName() {
+    #expect(Importer.suggestedName(for: "home", taken: []) == "home")
+    #expect(Importer.suggestedName(for: "a--b-", taken: []) == "a--b-")
+}
+
+@Test func suggestedNameReplacesInvalidCharacters() {
+    #expect(Importer.suggestedName(for: "Mac full", taken: []) == "Mac-full")
+    #expect(Importer.suggestedName(for: "a  /  b", taken: []) == "a-b")
+    #expect(Importer.suggestedName(for: "Mac full (2)", taken: []) == "Mac-full-2")
+}
+
+@Test func suggestedNameFoldsAccents() {
+    #expect(Importer.suggestedName(for: "été", taken: []) == "ete")
+    #expect(Importer.suggestedName(for: "Café Paris", taken: []) == "Cafe-Paris")
+}
+
+@Test func suggestedNameTrimsLeadingDotsAndDashes() {
+    #expect(Importer.suggestedName(for: ".hidden", taken: []) == "hidden")
+    #expect(Importer.suggestedName(for: "- .x", taken: []) == "x")
+    #expect(Importer.suggestedName(for: "../x", taken: []) == "x")
+}
+
+@Test func suggestedNameTruncatesTo15() {
+    let s = Importer.suggestedName(for: "abcdefghijklmnopqrst", taken: [])
+    #expect(s == "abcdefghijklmno")
+    // A cut that ends on a dash drops it.
+    #expect(Importer.suggestedName(for: "abcdefghijklmn opq", taken: []) == "abcdefghijklmn")
+}
+
+@Test func suggestedNameFallsBackToTunnel() {
+    #expect(Importer.suggestedName(for: "", taken: []) == "tunnel")
+    #expect(Importer.suggestedName(for: "日本", taken: []) == "tunnel")
+    #expect(Importer.suggestedName(for: "...", taken: []) == "tunnel")
+    #expect(Importer.suggestedName(for: "", taken: ["tunnel"]) == "tunnel-2")
+}
+
+@Test func suggestedNameAvoidsTakenNames() {
+    #expect(Importer.suggestedName(for: "Mac", taken: ["Mac"]) == "Mac-2")
+    #expect(Importer.suggestedName(for: "Mac", taken: ["Mac", "Mac-2", "Mac-3"]) == "Mac-4")
+    // Config files live on a case-insensitive volume.
+    #expect(Importer.suggestedName(for: "Mac", taken: ["mac"]) == "Mac-2")
+}
+
+@Test func suggestedNameSuffixStaysWithin15() {
+    let s = Importer.suggestedName(for: "abcdefghijklmno", taken: ["abcdefghijklmno"])
+    #expect(s == "abcdefghijklm-2")
+    var taken: Set<String> = ["abcdefghijklmno"]
+    for i in 2...9 { taken.insert("abcdefghijklm-\(i)") }
+    #expect(Importer.suggestedName(for: "abcdefghijklmno", taken: taken) == "abcdefghijkl-10")
+}
+
+@Test func suggestedNameAlwaysValid() {
+    for raw in ["", "x", "a b c", "été", ".hidden", "😀", "a/b\\c", String(repeating: "z", count: 40), "-", "+=_."] {
+        let s = Importer.suggestedName(for: raw, taken: [])
+        #expect(isValidTunnelName(s), "\(raw) -> \(s)")
+    }
+}
