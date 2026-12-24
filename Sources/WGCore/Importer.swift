@@ -188,6 +188,11 @@ public enum Importer {
         }
     }
 
+    /// Short text for the menu's error line; the details go in the alert.
+    public static func failureSummary(count: Int) -> String {
+        count == 1 ? "1 import en échec (détails dans l'alerte)" : "\(count) imports en échec (détails dans l'alerte)"
+    }
+
     /// Reads the batch command's output; other lines are ignored.
     public static func parseBatchOutput(_ out: String) -> [ImportOutcome] {
         out.components(separatedBy: .newlines).compactMap { line in

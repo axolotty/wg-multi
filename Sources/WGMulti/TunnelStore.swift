@@ -68,9 +68,10 @@ final class TunnelStore: ObservableObject {
     }
 
     /// A user action failed: kept in the menu and shown at once in an alert.
-    func fail(_ message: String, title: String = "Action impossible") {
-        actionError = message
-        lastError = message
+    /// `menuMessage` replaces a long message in the menu (the alert keeps it all).
+    func fail(_ message: String, title: String = "Action impossible", menuMessage: String? = nil) {
+        actionError = menuMessage ?? message
+        lastError = menuMessage ?? message
         present(title: title, lines: [message], buttons: ["OK"])
     }
 
@@ -306,7 +307,8 @@ final class TunnelStore: ObservableObject {
         if failures.isEmpty {
             inform(summary, title: "Import terminé")
         } else {
-            fail(([summary, "Échecs :"] + failures).joined(separator: "\n"), title: "Import incomplet")
+            fail(([summary, "Échecs :"] + failures).joined(separator: "\n"), title: "Import incomplet",
+                 menuMessage: Importer.failureSummary(count: failures.count))
         }
     }
 

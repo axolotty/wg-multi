@@ -289,3 +289,8 @@ private func bigConfig(_ bytes: Int) -> String {
     let huge = "/" + String(repeating: "h", count: Importer.maxScriptBytes)
     #expect(throws: ImportError.batchTooLarge) { try Importer.fitBatch([item("a")], helperPath: huge) }
 }
+
+@Test func failureSummaryForMenu() {
+    #expect(Importer.failureSummary(count: 1) == "1 import en échec (détails dans l'alerte)")
+    #expect(Importer.failureSummary(count: 2) == "2 imports en échec (détails dans l'alerte)")
+}
