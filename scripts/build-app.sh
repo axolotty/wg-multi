@@ -12,7 +12,7 @@
 # Output: build/WG-multi.app and build/WG-multi-VERSION.zip (the build
 # directory can be moved with WGM_BUILD_DIR, an absolute path, for tests).
 # The bundle holds Contents/MacOS/WGMulti, Contents/Info.plist (from
-# Resources/Info.plist) and Contents/Resources/{helper, install.sh, tools/,
+# Resources/Info.plist) and Contents/Resources/{AppIcon.icns, helper, install.sh, tools/,
 # licenses/}. Tools are copied, never linked: the installer requires
 # regular files with a link count of 1.
 #
@@ -66,7 +66,7 @@ for t in swift codesign ditto; do
   command -v "$t" >/dev/null 2>&1 || die "missing tool: $t"
 done
 [ -x /usr/libexec/PlistBuddy ] || die "missing tool: /usr/libexec/PlistBuddy"
-for f in "$RES/Info.plist" "$RES/helper" "$RES/install.sh"; do
+for f in "$RES/Info.plist" "$RES/AppIcon.icns" "$RES/helper" "$RES/install.sh"; do
   [ -f "$f" ] || die "missing resource: $f"
 done
 [ -d "$RES/licenses" ] || die "missing resource: $RES/licenses"
@@ -98,6 +98,7 @@ C="$APP/Contents"
 mkdir -p "$C/MacOS" "$C/Resources/tools" "$C/Resources/licenses"
 cp "$BIN/WGMulti" "$C/MacOS/WGMulti"
 cp "$RES/Info.plist" "$C/Info.plist"
+cp "$RES/AppIcon.icns" "$C/Resources/AppIcon.icns"
 cp "$RES/helper" "$C/Resources/helper"
 cp "$RES/install.sh" "$C/Resources/install.sh"
 for t in $TOOLS; do
@@ -107,7 +108,7 @@ done
 cp "$RES"/licenses/* "$C/Resources/licenses/"
 [ ! -f "$tools_dir/SOURCES.txt" ] || cp "$tools_dir/SOURCES.txt" "$C/Resources/licenses/SOURCES.txt"
 chmod 755 "$C/MacOS/WGMulti" "$C/Resources/helper" "$C/Resources/install.sh" "$C/Resources/tools"/*
-chmod 644 "$C/Info.plist" "$C/Resources/licenses"/*
+chmod 644 "$C/Info.plist" "$C/Resources/AppIcon.icns" "$C/Resources/licenses"/*
 
 /usr/libexec/PlistBuddy \
   -c "Set :CFBundleShortVersionString $version" \

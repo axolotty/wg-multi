@@ -102,6 +102,8 @@ expect "Info.plist display name" [ "$(plist CFBundleDisplayName)" = WG-multi ]
 expect "Info.plist executable" [ "$(plist CFBundleExecutable)" = WGMulti ]
 expect "Info.plist LSUIElement true" [ "$(plist LSUIElement)" = true ]
 expect "Info.plist minimum system 14.0" [ "$(plist LSMinimumSystemVersion)" = 14.0 ]
+expect "Info.plist icon file AppIcon" [ "$(plist CFBundleIconFile)" = AppIcon ]
+expect "app icon copied" cmp -s "$REPO/Resources/AppIcon.icns" "$C/Resources/AppIcon.icns"
 expect "template Info.plist untouched" \
   [ "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$REPO/Resources/Info.plist")" = 0.0.0 ]
 expect "helper copied" cmp -s "$C/Resources/helper" "$REPO/Resources/helper"
