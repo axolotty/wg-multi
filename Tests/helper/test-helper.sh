@@ -1,0 +1,237 @@
+#!/bin/bash
+# Self-contained tests for Resources/helper.
+# Builds a fake install (helper copy + logging wg/wg-quick) in a temp dir
+# and runs the helper in test mode as the current user.
+set -u
+
+HERE="$(cd -P "$(dirname "$0")" && pwd -P)"
+SRC_HELPER="$HERE/../../Resources/helper"
+FAILS=0
+[ -f "$SRC_HELPER" ] || { echo "FAIL - helper not found: $SRC_HELPER"; exit 1; }
+
+ROOT="$(mktemp -d "${TMPDIR:-/tmp}/wgm-test.XXXXXX")" || exit 1
+ROOT="$(cd -P "$ROOT" && pwd -P)"
+trap 'chmod -R u+w "$ROOT" 2>/dev/null; rm -rf "$ROOT"' EXIT
+
+BASE="$ROOT/base"
+CONF="$ROOT/conf"
+RUN="$ROOT/run"
+LOG="$ROOT/calls.log"
+FIX="$ROOT/fixtures"
+mkdir -p "$BASE/bin" "$CONF" "$RUN" "$FIX"
+chmod 755 "$BASE" "$BASE/bin" "$RUN"
+chmod 700 "$CONF"
+: > "$LOG"
+
+cp "$SRC_HELPER" "$BASE/helper"
+chmod 755 "$BASE/helper"
+
+cat > "$BASE/bin/wg-quick" <<EOF
+#!/bin/sh
+echo "wg-quick \$*" >> "$LOG"
+EOF
+cat > "$BASE/bin/wg" <<EOF
+#!/bin/sh
+echo "wg \$*" >> "$LOG"
+if [ "\$1" = show ] && [ "\$3" = transfer ] && [ -f "$FIX/\$2.transfer" ]; then
+  cat "$FIX/\$2.transfer"
+  exit 0
+fi
+exit 1
+EOF
+chmod 755 "$BASE/bin/wg-quick" "$BASE/bin/wg"
+
+# The trust check walks every parent up to /; make sure our temp chain passes.
+d="$ROOT"
+while :; do
+  set -- $(stat -f '%u %Lp' "$d")
+  if [ "$1" != 0 ] && [ "$1" != "$(id -u)" ]; then echo "temp chain not trusted: $d"; exit 1; fi
+  if [ $(( 8#$2 & 8#022 )) -ne 0 ]; then echo "temp chain writable: $d"; exit 1; fi
+  [ "$d" = / ] && break
+  d="$(dirname "$d")"
+done
+
+OUT=""; ERR=""; CODE=0
+run() {
+  OUT="$(env -u SUDO_USER WGM_TEST=1 WGM_BASE="$BASE" WGM_CONF_DIR="$CONF" \
+    WGM_RUN_DIR="$RUN" WGM_TRUSTED_UID="$(id -u)" "$BASE/helper" "$@" 2>"$ROOT/err")"
+  CODE=$?
+  ERR="$(cat "$ROOT/err")"
+}
+run_stdin() { # run_stdin FILE args...
+  local input="$1"; shift
+  run "$@" < "$input"
+}
+
+ok() { echo "ok   - $1"; }
+fail() { echo "FAIL - $1"; [ -n "${2:-}" ] && echo "       $2"; FAILS=$((FAILS + 1)); }
+expect_code() { # expect_code WANT DESC
+  if [ "$CODE" = "$1" ]; then ok "$2"; else fail "$2" "code=$CODE want=$1 out=[$OUT] err=[$ERR]"; fi
+}
+expect_out() { # expect_out WANT DESC
+  if [ "$CODE" = 0 ] && [ "$OUT" = "$1" ]; then ok "$2"; else fail "$2" "code=$CODE out=[$OUT] want=[$1] err=[$ERR]"; fi
+}
+expect_no_wgquick() {
+  if grep -q '^wg-quick' "$LOG"; then fail "$1" "$(cat "$LOG")"; else ok "$1"; fi
+}
+
+GOOD_CONF='[Interface]
+PrivateKey = cHJpdmF0ZQ==
+Address = 10.0.0.2/32
+DNS = 10.0.0.1
+
+[Peer]
+PublicKey = cHVibGlj
+  presharedkey=c2VjcmV0 # psk
+AllowedIPs = 0.0.0.0/0
+Endpoint = vpn.example.com:51820'
+
+write_conf() { printf '%s\n' "$2" > "$CONF/$1.conf"; chmod 600 "$CONF/$1.conf"; }
+
+# --- list -------------------------------------------------------------------
+for n in b a C Z_1; do write_conf "$n" "$GOOD_CONF"; done
+write_conf "bad name" "$GOOD_CONF"
+: > "$CONF/notes.txt"
+run list
+expect_out "$(printf 'C\nZ_1\na\nb')" "list prints valid names sorted"
+
+# --- show -------------------------------------------------------------------
+run show a
+if [ "$CODE" = 0 ] && ! printf '%s' "$OUT" | grep -qi 'privatekey\|presharedkey\|cHJpdmF0ZQ\|c2VjcmV0' \
+  && printf '%s' "$OUT" | grep -q 'PublicKey = cHVibGlj' && printf '%s' "$OUT" | grep -q 'Address = 10.0.0.2/32'; then
+  ok "show masks private and preshared keys"
+else
+  fail "show masks private and preshared keys" "code=$CODE out=[$OUT]"
+fi
+run show missing
+expect_code 1 "show of unknown tunnel fails"
+
+# --- usage / names ----------------------------------------------------------
+for name in '../x' 'a b' 'abcdefghijklmnop' '' 'a/b' 'é'; do
+  run show "$name"; expect_code 2 "show rejects name [$name]"
+  run up "$name"; expect_code 2 "up rejects name [$name]"
+done
+run show a extra;  expect_code 2 "show rejects extra args"
+run up a extra;    expect_code 2 "up rejects extra args"
+run down a extra;  expect_code 2 "down rejects extra args"
+run import a extra; expect_code 2 "import rejects extra args"
+run list extra;    expect_code 2 "list rejects extra args"
+run status extra;  expect_code 2 "status rejects extra args"
+run version extra; expect_code 2 "version rejects extra args"
+run show;          expect_code 2 "show requires a name"
+run;               expect_code 2 "no subcommand"
+run frobnicate;    expect_code 2 "unknown subcommand"
+expect_no_wgquick "no wg-quick call on usage errors"
+
+# --- up / down --------------------------------------------------------------
+: > "$LOG"
+run up a
+if [ "$CODE" = 0 ] && grep -qx "wg-quick up $CONF/a.conf" "$LOG"; then ok "up calls wg-quick with full path"
+else fail "up calls wg-quick with full path" "code=$CODE err=[$ERR] log=[$(cat "$LOG")]"; fi
+: > "$LOG"
+run down a
+if [ "$CODE" = 0 ] && grep -qx "wg-quick down $CONF/a.conf" "$LOG"; then ok "down calls wg-quick with full path"
+else fail "down calls wg-quick with full path" "code=$CODE err=[$ERR] log=[$(cat "$LOG")]"; fi
+: > "$LOG"
+run up missing; expect_code 1 "up of unknown tunnel fails"
+
+# --- whitelist on up / down -------------------------------------------------
+i=0
+for bad in 'PostUp = touch /tmp/x' 'postup=touch /tmp/x' '  POSTUP   =   x' 'SaveConfig = true' 'PreDown = x'; do
+  i=$((i + 1))
+  write_conf "h$i" "$(printf '[Interface]\nPrivateKey = k\n%s\n' "$bad")"
+  : > "$LOG"
+  run up "h$i"; expect_code 1 "up refuses [$bad]"
+  expect_no_wgquick "  no wg-quick for [$bad]"
+  run down "h$i"; expect_code 1 "down refuses [$bad]"
+done
+write_conf hp "$(printf '[interface ]\nPrivateKey = k\n')"
+run up hp; expect_code 1 "up refuses padded section header"
+write_conf hs "$(printf '[Interface]\nPrivateKey = k\n[Foo]\nBar = 1\n')"
+run up hs; expect_code 1 "up refuses unknown section"
+write_conf hk "$(printf '[Peer]\nAddress = 10.0.0.1/32\n')"
+run up hk; expect_code 1 "up refuses Interface key in Peer section"
+write_conf ho "$(printf 'PrivateKey = k\n[Interface]\n')"
+run up ho; expect_code 1 "up refuses key outside section"
+write_conf hm "$(printf '[Interface]\nPrivateKey\n')"
+run up hm; expect_code 1 "up refuses line without ="
+write_conf hc "$(printf '[INTERFACE]\n  privatekey = k # PostUp = x\nmtu=1420\n[peer]\nPUBLICKEY = p\n')"
+: > "$LOG"
+run up hc; expect_code 0 "up accepts mixed case keys, sections and comments"
+run up h1
+if printf '%s' "$ERR" | grep -q 'PostUp' && printf '%s' "$ERR" | grep -q 'ligne 3'; then ok "refusal names key and line"
+else fail "refusal names key and line" "err=[$ERR]"; fi
+
+# --- import -----------------------------------------------------------------
+printf '%s\n' "$GOOD_CONF" > "$ROOT/good.in"
+printf '[Interface]\nPrivateKey = k\n  postup = touch /tmp/x\n' > "$ROOT/bad.in"
+run_stdin "$ROOT/good.in" import newtun
+if [ "$CODE" = 0 ] && cmp -s "$ROOT/good.in" "$CONF/newtun.conf" \
+  && [ "$(stat -f '%Lp' "$CONF/newtun.conf")" = 600 ]; then ok "import writes conf with mode 600"
+else fail "import writes conf with mode 600" "code=$CODE err=[$ERR]"; fi
+run_stdin "$ROOT/good.in" import newtun; expect_code 1 "import refuses existing file"
+run_stdin "$ROOT/bad.in" import badtun; expect_code 1 "import refuses postup"
+if [ -e "$CONF/badtun.conf" ]; then fail "refused import leaves no file"; else ok "refused import leaves no file"; fi
+OUT="$(env SUDO_USER=x WGM_TEST=1 WGM_BASE="$BASE" WGM_CONF_DIR="$CONF" WGM_RUN_DIR="$RUN" \
+  WGM_TRUSTED_UID="$(id -u)" "$BASE/helper" import sudotun < "$ROOT/good.in" 2>/dev/null)"; CODE=$?
+expect_code 1 "import refuses when SUDO_USER is set"
+if [ -e "$CONF/sudotun.conf" ]; then fail "sudo import leaves no file"; else ok "sudo import leaves no file"; fi
+run_stdin "$ROOT/good.in" import '../x'; expect_code 2 "import rejects invalid name"
+if ls "$CONF"/.import* >/dev/null 2>&1; then fail "no temp files left in conf dir"; else ok "no temp files left in conf dir"; fi
+
+# --- status -----------------------------------------------------------------
+printf 'utun5\n' > "$RUN/work.name"
+printf 'utun7\n' > "$RUN/home.name"
+printf 'evil;rm\n' > "$RUN/bogus.name"
+printf 'cGVlcjE=\t100\t1000\ncGVlcjI=\t200\t2000\n' > "$FIX/utun5.transfer"
+printf 'cGVlcjM=\t5\t7\n' > "$FIX/utun7.transfer"
+: > "$LOG"
+run status
+expect_out "$(printf 'home\tutun7\t5\t7\nwork\tutun5\t300\t3000')" "status sums transfer over peers"
+if grep -q 'evil' "$LOG"; then fail "status skips invalid interface names"; else ok "status skips invalid interface names"; fi
+
+# --- version ----------------------------------------------------------------
+run version
+SHA="$(shasum -a 256 "$BASE/helper" | awk '{print $1}')"
+if [ "$CODE" = 0 ] && printf '%s' "$OUT" | grep -Eq "^[^[:space:]]+	$SHA\$"; then ok "version prints VERSION<TAB>sha256"
+else fail "version prints VERSION<TAB>sha256" "code=$CODE out=[$OUT] sha=$SHA"; fi
+
+# --- trust check ------------------------------------------------------------
+trust_case() { # trust_case PATH MODE DESC
+  local old; old="$(stat -f '%Lp' "$1")"
+  chmod "$2" "$1"
+  : > "$LOG"
+  run up a; expect_code 3 "$3"
+  expect_no_wgquick "  no wg-quick when $3"
+  run list; expect_code 3 "  list also blocked when $3"
+  chmod "$old" "$1"
+}
+trust_case "$CONF" 770 "conf dir g+w -> 3"
+trust_case "$CONF" 703 "conf dir o+w -> 3"
+trust_case "$BASE/bin" 775 "bin dir g+w -> 3"
+trust_case "$BASE/bin/wg-quick" 757 "bin file o+w -> 3"
+trust_case "$BASE/helper" 775 "helper g+w -> 3"
+trust_case "$BASE" 775 "base dir g+w -> 3"
+trust_case "$ROOT" 770 "parent of conf dir g+w -> 3"
+
+OUT="$(env -u SUDO_USER WGM_TEST=1 WGM_BASE="$BASE" WGM_CONF_DIR="$CONF" WGM_RUN_DIR="$RUN" \
+  WGM_TRUSTED_UID=12345 "$BASE/helper" list 2>/dev/null)"; CODE=$?
+expect_code 3 "owner not trusted uid -> 3"
+
+ln -s /tmp "$BASE/bin/badlink"
+run list; expect_code 3 "bin symlink to sticky world-writable dir -> 3"
+rm "$BASE/bin/badlink"
+run list; expect_code 0 "trust restored after cleanup"
+
+# Overrides must be ignored without WGM_TEST=1: real paths do not exist here.
+OUT="$(env -u WGM_TEST -u SUDO_USER WGM_BASE="$BASE" WGM_CONF_DIR="$CONF" WGM_RUN_DIR="$RUN" \
+  WGM_TRUSTED_UID="$(id -u)" "$BASE/helper" list 2>/dev/null)"; CODE=$?
+if [ -e /usr/local/libexec/wg-multi/helper ]; then
+  echo "skip - overrides ignored without WGM_TEST (real install present)"
+else
+  expect_code 3 "overrides ignored without WGM_TEST=1"
+fi
+
+echo
+if [ "$FAILS" -ne 0 ]; then echo "$FAILS FAILED"; exit 1; fi
+echo "ALL OK"
