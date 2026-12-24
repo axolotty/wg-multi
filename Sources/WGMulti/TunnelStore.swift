@@ -236,8 +236,8 @@ final class TunnelStore: ObservableObject {
         busy = true
         Task {
             let (found, unread) = await Task.detached { Self.gatherConfs(urls) }.value
-            let plan: BatchPlan
-            do { plan = try Self.planBatch(found, existing: existing) } catch {
+            let plan: ImportPlan
+            do { plan = try Importer.plan(found.map(ImportCandidate.init(file:)), existing: existing) } catch {
                 busy = false
                 fail((error as? ImportError)?.message ?? "Import impossible.", title: "Import impossible")
                 return
@@ -354,42 +354,6 @@ final class TunnelStore: ObservableObject {
             }
         }
         return (confs, skipped)
-    }
-
-    private struct BatchPlan {
-        var items: [ImportItem] = []
-        var renamed: [(from: String, to: String)] = []
-        var skipped: [SkippedFile] = []
-    }
-
-    /// Names each valid file (free among existing tunnels and the batch); invalid ones
-    /// are skipped, and so are the last ones when the admin command would be too large.
-    private nonisolated static func planBatch(_ confs: [CollectedConf], existing: Set<String>) throws -> BatchPlan {
-        var plan = BatchPlan()
-        var taken = existing
-        for c in confs {
-            let wanted = Importer.tunnelName(fromFileName: c.fileName)
-            let name = Importer.suggestedName(for: wanted, taken: taken)
-            do { try Importer.validate(name: name, content: c.content) } catch {
-                plan.skipped.append(SkippedFile(path: c.path, reason: (error as? ImportError)?.message ?? "Fichier invalide."))
-                continue
-            }
-            guard plan.items.count < Importer.maxBatch else {
-                plan.skipped.append(SkippedFile(path: c.path, reason: ImportError.tooManyItems.message))
-                continue
-            }
-            taken.insert(name)
-            plan.items.append(ImportItem(originalName: c.path, name: name, content: c.content))
-            if name != wanted { plan.renamed.append((c.path, name)) }
-        }
-        let fit = try Importer.fitBatch(plan.items)
-        let dropped = Set(fit.overflow.map(\.originalName))
-        plan.items = fit.kept
-        plan.renamed.removeAll { dropped.contains($0.from) }
-        plan.skipped += fit.overflow.map {
-            SkippedFile(path: $0.originalName, reason: ImportError.batchTooLarge.message)
-        }
-        return plan
     }
 
     /// The configs folder is root 700: the Finder cannot list it, so explain instead.
