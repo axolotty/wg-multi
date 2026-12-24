@@ -2,7 +2,6 @@ import Foundation
 
 public indirect enum ImportError: Error, Equatable {
     case invalidName, tooLarge, notUTF8
-    case alreadyExists(String)
     case invalidConfig(ConfigError)
     case emptyBatch, tooManyItems, batchTooLarge
     case duplicateName(String)
@@ -13,7 +12,6 @@ public indirect enum ImportError: Error, Equatable {
         switch self {
         case .invalidName:
             return "Nom invalide : lettres, chiffres et _=+.- uniquement, 15 caractères maximum, sans point au début."
-        case .alreadyExists(let n): return "Un tunnel « \(n) » existe déjà : renomme le fichier avant de l'importer."
         case .tooLarge: return "Fichier trop volumineux (\(Importer.maxBytes) octets maximum)."
         case .notUTF8: return "Fichier illisible (texte UTF-8 attendu)."
         case .emptyBatch: return "Aucune configuration à importer."
@@ -52,18 +50,13 @@ public enum ImportOutcome: Equatable, Sendable {
     case failed(String, reason: String)
 }
 
-/// Builds the AppleScript that imports a validated config through an administrator prompt.
+/// Builds the AppleScript that imports validated configs through one administrator prompt.
 /// The app reads the file itself; root only receives the content on stdin.
 public enum Importer {
     public static let maxBytes = 65536
 
     public static func tunnelName(fromFileName file: String) -> String {
         file.suffix(5).lowercased() == ".conf" ? String(file.dropLast(5)) : file
-    }
-
-    /// Pure check: the helper refuses an existing name, so refuse before any admin prompt.
-    public static func checkNotExisting(name: String, existing: [String]) throws {
-        if existing.contains(name) { throw ImportError.alreadyExists(name) }
     }
 
     /// A valid tunnel name for `raw`, distinct from `taken` (compared without case:
@@ -101,14 +94,6 @@ public enum Importer {
         return out.isEmpty ? "tunnel" : out
     }
 
-    public static func importCommand(
-        name: String, content: Data, helperPath: String = "/usr/local/libexec/wg-multi/helper"
-    ) throws -> String {
-        try validate(name: name, content: content)
-        let command = "/usr/bin/printf %s \(Installer.shellQuoted(content.base64EncodedString()))"
-            + " | /usr/bin/base64 -D | \(Installer.shellQuoted(helperPath)) import \(Installer.shellQuoted(name))"
-        return "do shell script \"\(Installer.appleScriptEscaped(command))\" with administrator privileges"
-    }
 
     /// Name, size, UTF-8 and whitelist checks, as the helper will do them.
     public static func validate(name: String, content: Data) throws {

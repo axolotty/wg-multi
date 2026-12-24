@@ -5,45 +5,31 @@ import Testing
 private let sample = "[Interface]\nPrivateKey = k\nAddress = 10.0.0.2/32\n"
 private let helper = "/usr/local/libexec/wg-multi/helper"
 
-@Test func importCommandExactOutput() throws {
-    let s = try Importer.importCommand(name: "home", content: Data(sample.utf8), helperPath: helper)
-    let b64 = Data(sample.utf8).base64EncodedString()
-    let want = "do shell script \"/usr/bin/printf %s '\(b64)' | /usr/bin/base64 -D | '\(helper)' import 'home'\" with administrator privileges"
-    #expect(s == want)
-}
-
-@Test func importCommandRoundTrip() throws {
-    let s = try Importer.importCommand(name: "a-b", content: Data(sample.utf8), helperPath: helper)
-    let parts = s.components(separatedBy: "'")
-    let decoded = try #require(Data(base64Encoded: parts[1]))
-    #expect(decoded == Data(sample.utf8))
-}
-
-@Test func importRejectsBadName() {
+@Test func validateRejectsBadName() {
     for n in ["", "../x", "a b", ".hidden", "0123456789abcdef"] {
         #expect(throws: ImportError.invalidName) {
-            try Importer.importCommand(name: n, content: Data(sample.utf8), helperPath: helper)
+            try Importer.validate(name: n, content: Data(sample.utf8))
         }
     }
 }
 
-@Test func importRejectsOversized() {
+@Test func validateRejectsOversized() {
     let big = Data(sample.utf8) + Data(repeating: 0x23, count: 65536)
     #expect(throws: ImportError.tooLarge) {
-        try Importer.importCommand(name: "x", content: big, helperPath: helper)
+        try Importer.validate(name: "x", content: big)
     }
 }
 
-@Test func importRejectsNonUTF8() {
+@Test func validateRejectsNonUTF8() {
     #expect(throws: ImportError.notUTF8) {
-        try Importer.importCommand(name: "x", content: Data([0xff, 0xfe, 0x00]), helperPath: helper)
+        try Importer.validate(name: "x", content: Data([0xff, 0xfe, 0x00]))
     }
 }
 
-@Test func importRejectsForbiddenKey() {
+@Test func validateRejectsForbiddenKey() {
     let bad = sample + "PostUp = id\n"
     #expect(throws: ImportError.invalidConfig(.forbiddenKey("PostUp", line: 4))) {
-        try Importer.importCommand(name: "x", content: Data(bad.utf8), helperPath: helper)
+        try Importer.validate(name: "x", content: Data(bad.utf8))
     }
 }
 
@@ -67,14 +53,6 @@ private let helper = "/usr/local/libexec/wg-multi/helper"
     #expect(Importer.tunnelName(fromFileName: "a.conf.CONF") == "a.conf")
     #expect(Importer.tunnelName(fromFileName: ".conf") == "")
     #expect(Importer.tunnelName(fromFileName: "homeconf") == "homeconf")
-}
-
-@Test func existingNameRefused() {
-    #expect(throws: ImportError.alreadyExists("home")) {
-        try Importer.checkNotExisting(name: "home", existing: ["work", "home"])
-    }
-    #expect(ImportError.alreadyExists("home").message == "Un tunnel « home » existe déjà : renomme le fichier avant de l'importer.")
-    #expect(throws: Never.self) { try Importer.checkNotExisting(name: "new", existing: ["home"]) }
 }
 
 // MARK: Suggested names
