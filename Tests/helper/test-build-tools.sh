@@ -152,6 +152,54 @@ printf '#!/bin/sh\n' > "$ROOT/script"
 fn check_deps "$ROOT/script"
 expect_fail "check_deps rejects a file that is not Mach-O"
 
+# --- build environments -----------------------------------------------------
+# Hostile values inherited from the caller must not reach the builds.
+HOSTILE_C="CC=/evil/cc CFLAGS=-DEVIL CPPFLAGS=-I/evil LDFLAGS=-L/evil MAKEFLAGS=-j99
+  CPATH=/evil LIBRARY_PATH=/evil PKG_CONFIG_PATH=/evil SDKROOT=/evil"
+HOSTILE_GO="GOFLAGS=-mod=mod GONOSUMDB=* GONOSUMCHECK=1 GOPRIVATE=* GOINSECURE=*
+  GONOPROXY=* GOSUMDB=off GOPROXY=http://evil GOTOOLCHAIN=auto GOMODCACHE=/evil
+  GOPATH=/evil GOCACHE=/evil GOWORK=/evil/go.work GOENV=/evil/env"
+W="$ROOT/w"
+envfn() { # envfn FUNCTION ARGS...: like fn, with the hostile environment
+  # shellcheck disable=SC2086
+  OUT="$(env PATH="/evil/bin:$PATH" $HOSTILE_C $HOSTILE_GO \
+    /bin/bash -c '. "$1"; shift; "$@"' _ "$SCRIPT" "$@" 2>&1)"
+  CODE=$?
+}
+has_line() { printf '%s\n' "$OUT" | grep -qxF -- "$1"; }
+lacks_var() { ! printf '%s\n' "$OUT" | grep -q "^$1="; }
+
+envfn c_env "$W" /usr/bin/env
+expect_code 0 "c_env runs the command"
+expect "c_env: minimal PATH" has_line "PATH=/usr/bin:/bin:/usr/sbin:/sbin"
+expect "c_env: HOME in the work dir" has_line "HOME=$W/home"
+expect "c_env: TMPDIR in the work dir" has_line "TMPDIR=$W/tmp"
+expect "c_env: deployment target 14.0" has_line "MACOSX_DEPLOYMENT_TARGET=14.0"
+for v in CC CFLAGS CPPFLAGS LDFLAGS MAKEFLAGS CPATH LIBRARY_PATH PKG_CONFIG_PATH SDKROOT \
+  GOFLAGS GOPROXY; do
+  expect "c_env: $v not inherited" lacks_var "$v"
+done
+
+envfn go_env "$W" /opt/go/bin /usr/bin/env
+expect_code 0 "go_env runs the command"
+expect "go_env: PATH is the Go dir then the system dirs" \
+  has_line "PATH=/opt/go/bin:/usr/bin:/bin:/usr/sbin:/sbin"
+expect "go_env: HOME in the work dir" has_line "HOME=$W/home"
+expect "go_env: GOMODCACHE in the work dir" has_line "GOMODCACHE=$W/gomod"
+expect "go_env: GOPATH in the work dir" has_line "GOPATH=$W/gopath"
+expect "go_env: GOCACHE in the work dir" has_line "GOCACHE=$W/gocache"
+expect "go_env: GOFLAGS readonly and trimpath" has_line "GOFLAGS=-mod=readonly -trimpath"
+expect "go_env: checksum database" has_line "GOSUMDB=sum.golang.org"
+expect "go_env: official proxy" has_line "GOPROXY=https://proxy.golang.org"
+expect "go_env: local toolchain only" has_line "GOTOOLCHAIN=local"
+expect "go_env: no workspace" has_line "GOWORK=off"
+expect "go_env: no go env file" has_line "GOENV=off"
+for v in GONOSUMDB GONOSUMCHECK GOPRIVATE GOINSECURE GONOPROXY \
+  CC CFLAGS CPPFLAGS LDFLAGS MAKEFLAGS CPATH LIBRARY_PATH PKG_CONFIG_PATH SDKROOT; do
+  expect "go_env: $v not inherited" lacks_var "$v"
+done
+expect "go_env: hostile values gone" sh -c '! printf %s "$1" | grep -q evil' _ "$OUT"
+
 # --- command line -----------------------------------------------------------
 cli
 expect_code 2 "no argument -> 2"
