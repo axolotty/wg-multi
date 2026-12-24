@@ -126,6 +126,60 @@ check_trust() {
   check_path "$CONF_DIR" > /dev/null || exit 3
 }
 
+# Trim ASCII whitespace; result in REPLY (no subshell).
+trim() {
+  REPLY="${1#"${1%%[![:space:]]*}"}"
+  REPLY="${REPLY%"${REPLY##*[![:space:]]}"}"
+}
+
+lower() { printf '%s' "$1" | tr '[:upper:]' '[:lower:]'; }
+
+conf_path() { printf '%s/%s.conf' "$CONF_DIR" "$1"; }
+
+# Existing, trusted configuration file for NAME; prints its path.
+require_conf() {
+  local f
+  f="$(conf_path "$1")"
+  if [ ! -e "$f" ] && [ ! -L "$f" ]; then
+    die 1 "tunnel introuvable : $1"
+  fi
+  check_path "$f" > /dev/null || exit 3
+  printf '%s\n' "$f"
+}
+
+cmd_list() {
+  local f n
+  for f in "$CONF_DIR"/*.conf; do
+    [ -f "$f" ] || continue
+    n="$(basename "$f" .conf)"
+    if valid_name "$n"; then
+      printf '%s\n' "$n"
+    fi
+  done | sort
+}
+
+# Print the configuration without comments, blank lines and secret keys.
+cmd_show() {
+  local f line key
+  f="$(require_conf "$1")"
+  while IFS= read -r line || [ -n "$line" ]; do
+    line="${line%%#*}"
+    trim "$line"
+    line="$REPLY"
+    [ -n "$line" ] || continue
+    case "$line" in
+      *=*)
+        trim "${line%%=*}"
+        key="$(lower "$REPLY")"
+        case "$key" in
+          privatekey | presharedkey) continue ;;
+        esac
+        ;;
+    esac
+    printf '%s\n' "$line"
+  done < "$f"
+}
+
 main() {
   [ $# -ge 1 ] || usage
   local cmd="$1"
@@ -142,6 +196,8 @@ main() {
   check_trust
 
   case "$cmd" in
+    list) cmd_list ;;
+    show) cmd_show "$1" ;;
     *) die 1 "sous-commande non disponible : $cmd" ;;
   esac
 }

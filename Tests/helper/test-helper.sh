@@ -77,6 +77,7 @@ expect_no_wgquick() {
 
 GOOD_CONF='[Interface]
 PrivateKey = cHJpdmF0ZQ==
+# PrivateKey = b2xka2V5
 Address = 10.0.0.2/32
 DNS = 10.0.0.1
 
@@ -97,7 +98,7 @@ expect_out "$(printf 'C\nZ_1\na\nb')" "list prints valid names sorted"
 
 # --- show -------------------------------------------------------------------
 run show a
-if [ "$CODE" = 0 ] && ! printf '%s' "$OUT" | grep -qi 'privatekey\|presharedkey\|cHJpdmF0ZQ\|c2VjcmV0' \
+if [ "$CODE" = 0 ] && ! printf '%s' "$OUT" | grep -qi 'privatekey\|presharedkey\|cHJpdmF0ZQ\|c2VjcmV0\|b2xka2V5' \
   && printf '%s' "$OUT" | grep -q 'PublicKey = cHVibGlj' && printf '%s' "$OUT" | grep -q 'Address = 10.0.0.2/32'; then
   ok "show masks private and preshared keys"
 else
