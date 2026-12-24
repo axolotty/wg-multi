@@ -2,12 +2,14 @@ import Foundation
 
 public enum ImportError: Error, Equatable {
     case invalidName, tooLarge, notUTF8
+    case alreadyExists(String)
     case invalidConfig(ConfigError)
 
     public var message: String {
         switch self {
         case .invalidName:
             return "Nom invalide : lettres, chiffres et _=+.- uniquement, 15 caractères maximum, sans point au début."
+        case .alreadyExists(let n): return "Un tunnel « \(n) » existe déjà : renomme le fichier avant de l'importer."
         case .tooLarge: return "Fichier trop volumineux (\(Importer.maxBytes) octets maximum)."
         case .notUTF8: return "Fichier illisible (texte UTF-8 attendu)."
         case .invalidConfig(let e):
@@ -28,6 +30,11 @@ public enum Importer {
 
     public static func tunnelName(fromFileName file: String) -> String {
         file.hasSuffix(".conf") ? String(file.dropLast(5)) : file
+    }
+
+    /// Pure check: the helper refuses an existing name, so refuse before any admin prompt.
+    public static func checkNotExisting(name: String, existing: [String]) throws {
+        if existing.contains(name) { throw ImportError.alreadyExists(name) }
     }
 
     public static func importCommand(

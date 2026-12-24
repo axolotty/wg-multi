@@ -60,3 +60,11 @@ private let helper = "/usr/local/libexec/wg-multi/helper"
     #expect(Importer.tunnelName(fromFileName: "a.b.conf") == "a.b")
     #expect(Importer.tunnelName(fromFileName: "plain") == "plain")
 }
+
+@Test func existingNameRefused() {
+    #expect(throws: ImportError.alreadyExists("home")) {
+        try Importer.checkNotExisting(name: "home", existing: ["work", "home"])
+    }
+    #expect(ImportError.alreadyExists("home").message == "Un tunnel « home » existe déjà : renomme le fichier avant de l'importer.")
+    #expect(throws: Never.self) { try Importer.checkNotExisting(name: "new", existing: ["home"]) }
+}
