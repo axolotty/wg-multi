@@ -58,7 +58,42 @@ public enum HelperError: Error, Equatable {
     case failed(String)
 }
 
-public final class HelperClient: Sendable {
+/// Failures of the Touch ID path (`challenge`, `signed`).
+public enum SignedError: Error, Equatable, Sendable {
+    case notInstalled
+    /// sudo asks for a password: the installed sudoers rule predates Touch ID.
+    case helperOutdated
+    case untrustedInstall
+    /// The helper holds no enrolled key.
+    case notEnrolled
+    /// The helper's enrolled key does not match the app's.
+    case signatureRefused
+    /// The helper's own message (e.g. « le tunnel « x » existe déjà »).
+    case failed(String)
+
+    public var message: String {
+        switch self {
+        case .notInstalled: return "L'assistant n'est pas installé."
+        case .helperOutdated:
+            return "L'assistant installé ne connaît pas Touch ID : mets-le à jour avec « Mettre à jour l'assistant… »."
+        case .untrustedInstall: return "Installation non fiable : réinstalle l'assistant."
+        case .notEnrolled: return "Touch ID n'est pas activé dans l'assistant."
+        case .signatureRefused:
+            return "L'assistant refuse la signature Touch ID : sa clé ne correspond plus à celle de l'app."
+        case .failed(let m): return m.isEmpty ? "Action impossible." : m
+        }
+    }
+}
+
+/// The helper calls of the Touch ID path, separate so that flows can be tested.
+public protocol SignedHelper: Sendable {
+    /// A fresh single-use nonce (64 lowercase hex digits).
+    func challenge() throws -> String
+    /// Runs `command` authorized by `signature`; returns the helper's stdout.
+    func signed(_ command: SignedCommand, signature: Data) throws -> String
+}
+
+public final class HelperClient: SignedHelper, Sendable {
     private let runner: CommandRunner
     private let helperPath: String
     private let fileExists: @Sendable (String) -> Bool
@@ -78,6 +113,30 @@ public final class HelperClient: Sendable {
         if r.err.contains("a password is required") { throw HelperError.notInstalled }
         if r.status == 3 { throw HelperError.untrustedInstall }
         throw HelperError.failed(r.err.trimmingCharacters(in: .whitespacesAndNewlines))
+    }
+
+    /// sudo -n with the payload on stdin; errors as SignedError.
+    private func callSigned(_ args: [String], stdin: Data?) throws -> String {
+        guard fileExists(helperPath) else { throw SignedError.notInstalled }
+        let r = runner.run("/usr/bin/sudo", ["-n", helperPath] + args, stdin: stdin)
+        if r.status == 0 { return r.out }
+        if r.err.contains("a password is required") { throw SignedError.helperOutdated }
+        if r.status == 3 { throw SignedError.untrustedInstall }
+        if r.err.contains("Touch ID n'est pas activé") { throw SignedError.notEnrolled }
+        if r.err.contains("signature refusée") { throw SignedError.signatureRefused }
+        throw SignedError.failed(ConfEditor.adminErrorMessage(r.err))
+    }
+
+    public func challenge() throws -> String {
+        let nonce = try callSigned(["challenge"], stdin: nil).trimmingCharacters(in: .newlines)
+        guard nonce.range(of: "^[0-9a-f]{64}$", options: .regularExpression) != nil else {
+            throw SignedError.failed("Réponse du helper illisible")
+        }
+        return nonce
+    }
+
+    public func signed(_ command: SignedCommand, signature: Data) throws -> String {
+        try callSigned(command.helperArguments, stdin: command.stdinPayload(signature: signature))
     }
 
     private func checked(_ name: String) throws {

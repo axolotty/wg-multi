@@ -116,3 +116,64 @@ private func make(_ r: FakeRunner, installed: Bool = true) -> HelperClient {
     r.result = (0, "oops\n", "")
     #expect(throws: HelperError.self) { _ = try make(r).version() }
 }
+
+// MARK: Touch ID
+
+private let goodNonce = String(repeating: "0f", count: 32)
+
+@Test func challengeReturnsTheNonce() throws {
+    let r = FakeRunner()
+    r.result = (0, goodNonce + "\n", "")
+    #expect(try make(r).challenge() == goodNonce)
+    #expect(r.calls[0].exe == "/usr/bin/sudo")
+    #expect(r.calls[0].args == ["-n", helper, "challenge"])
+}
+
+@Test func challengeRefusesAMalformedNonce() {
+    let r = FakeRunner()
+    r.result = (0, "ABC\n", "")
+    #expect(throws: SignedError.failed("Réponse du helper illisible")) { try make(r).challenge() }
+}
+
+@Test func signedSendsSignatureAndContentOnStdinOnly() throws {
+    let r = FakeRunner()
+    r.result = (0, "done\n", "")
+    let content = Data("[Interface]\nPrivateKey = k\n".utf8)
+    let sig = Data([1, 2, 3, 250])
+    let cmd = try SignedCommand.replace("wg0", content: content)
+    #expect(try make(r).signed(cmd, signature: sig) == "done\n")
+    #expect(r.calls[0].exe == "/usr/bin/sudo")
+    #expect(r.calls[0].args == ["-n", helper, "signed", "replace", "wg0"])
+    #expect(r.calls[0].stdin == Data((sig.base64EncodedString() + "\n").utf8) + content)
+    #expect(!r.calls[0].args.contains(sig.base64EncodedString()))
+}
+
+@Test func signedErrorsAreMapped() throws {
+    let r = FakeRunner()
+    let cmd = try SignedCommand.delete("wg0")
+    #expect(throws: SignedError.notInstalled) { try make(r, installed: false).signed(cmd, signature: Data([1])) }
+    #expect(throws: SignedError.notInstalled) { try make(r, installed: false).challenge() }
+    #expect(r.calls.isEmpty)
+    // A helper installed before Touch ID: sudoers lacks challenge and signed.
+    r.result = (1, "", "sudo: a password is required\n")
+    #expect(throws: SignedError.helperOutdated) { try make(r).challenge() }
+    #expect(throws: SignedError.helperOutdated) { try make(r).signed(cmd, signature: Data([1])) }
+    r.result = (3, "", "wg-multi : installation non fiable : x\n")
+    #expect(throws: SignedError.untrustedInstall) { try make(r).challenge() }
+    r.result = (1, "", "wg-multi : Touch ID n'est pas activé\n")
+    #expect(throws: SignedError.notEnrolled) { try make(r).challenge() }
+    r.result = (1, "", "wg-multi : signature refusée\n")
+    #expect(throws: SignedError.signatureRefused) { try make(r).signed(cmd, signature: Data([1])) }
+    r.result = (1, "", "wg-multi : le tunnel « wg0 » est actif : désactivez-le d'abord\n")
+    #expect(throws: SignedError.failed("le tunnel « wg0 » est actif : désactivez-le d'abord")) {
+        try make(r).signed(cmd, signature: Data([1]))
+    }
+}
+
+@Test func signedErrorMessagesAreFrench() {
+    for e in [SignedError.notInstalled, .helperOutdated, .untrustedInstall, .notEnrolled, .signatureRefused] {
+        #expect(!e.message.isEmpty)
+    }
+    #expect(SignedError.failed("x").message == "x")
+    #expect(SignedError.failed("").message == "Action impossible.")
+}
