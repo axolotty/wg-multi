@@ -16,6 +16,24 @@ struct MenuView: View {
                 Button(row.label) { store.toggle(row.name) }
                     .disabled(store.busy)
             }
+            if store.setup == .ok && !store.tunnels.isEmpty {
+                Menu("Gérer les tunnels") {
+                    ForEach(store.tunnels) { row in
+                        Menu(row.active ? row.name + " (actif)" : row.name) {
+                            Button("Modifier…") { store.edit(row.name) }
+                                .disabled(store.busy || row.active)
+                            Button("Exporter…") { store.export(row.name) }
+                                .disabled(store.busy)
+                            Button("Supprimer…") { store.delete(row.name) }
+                                .disabled(store.busy || row.active)
+                            if row.active {
+                                Divider()
+                                Text("Désactive le tunnel pour le modifier").disabled(true)
+                            }
+                        }
+                    }
+                }
+            }
             switch store.setup {
             case .ok:
                 if store.helperOutdated {

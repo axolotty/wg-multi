@@ -217,6 +217,170 @@ final class TunnelStore: ObservableObject {
         }
     }
 
+    // MARK: Edit, export, delete
+
+    private var editor: EditorWindowController?
+
+    private enum AdminResult {
+        case ok(String)
+        case cancelled
+        case failed(String)
+    }
+
+    /// Runs an administrator AppleScript. The output (an exported config) is never logged.
+    private func runAdmin(_ script: String) async -> AdminResult {
+        let result = await Task.detached {
+            ProcessRunner().run("/usr/bin/osascript", ["-e", script], stdin: nil)
+        }.value
+        if result.status == 0 { return .ok(result.out) }
+        // -128: the user cancelled the password prompt, not an error.
+        if result.err.contains("(-128)") { return .cancelled }
+        return .failed(ConfEditor.adminErrorMessage(result.err))
+    }
+
+    /// Reads a tunnel's full config through the administrator prompt; nil on cancel or error.
+    private func exportText(_ name: String, title: String) async -> String? {
+        let script: String
+        do { script = try ConfEditor.exportCommand(name: name) } catch {
+            fail(ImportError.invalidName.message, title: title)
+            return nil
+        }
+        switch await runAdmin(script) {
+        case .ok(let out): return ConfEditor.exportedText(osascriptOutput: out)
+        case .cancelled: return nil
+        case .failed(let msg):
+            fail(msg.isEmpty ? "Lecture de la configuration impossible." : msg, title: title)
+            return nil
+        }
+    }
+
+    private func inactiveRow(_ name: String) -> TunnelRow? {
+        tunnels.first { $0.name == name && !$0.active }
+    }
+
+    func edit(_ name: String) {
+        if let editor {
+            editor.show()
+            return
+        }
+        guard !busy, setup == .ok, inactiveRow(name) != nil else { return }
+        beginAction()
+        busy = true
+        Task {
+            let text = await exportText(name, title: "Modification impossible « \(name) »")
+            busy = false
+            guard let text else { return }
+            let model = EditorModel(name: name, text: text, existing: tunnels.map(\.name))
+            let controller = EditorWindowController(model: model)
+            model.onCancel = { [weak controller] in controller?.close() }
+            // The store lives as long as the app.
+            model.onSave = { [weak controller] m in
+                guard let controller else { return }
+                self.save(m, controller: controller)
+            }
+            controller.onClose = { self.editor = nil }
+            editor = controller
+            controller.show()
+        }
+    }
+
+    private func save(_ model: EditorModel, controller: EditorWindowController) {
+        guard !busy, !model.saving else { return }
+        model.existing = tunnels.map(\.name)
+        guard model.problem == nil else { return }
+        let script: String?
+        do {
+            script = try ConfEditor.saveCommand(oldName: model.oldName, newName: model.name,
+                                                original: model.original, content: Data(model.text.utf8))
+        } catch {
+            model.saveError = (error as? ImportError)?.message ?? "Enregistrement impossible."
+            return
+        }
+        guard let script else {
+            controller.close()
+            return
+        }
+        beginAction()
+        busy = true
+        model.saving = true
+        let (oldName, newName) = (model.oldName, model.name)
+        Task {
+            let result = await runAdmin(script)
+            await refresh()
+            busy = false
+            model.saving = false
+            switch result {
+            case .ok:
+                controller.close()
+            case .cancelled:
+                break
+            case .failed(let msg):
+                // The rename may have succeeded before the replace failed.
+                let names = Set(tunnels.map(\.name))
+                if oldName != newName && names.contains(newName) && !names.contains(oldName) {
+                    model.renamed(to: newName)
+                }
+                model.existing = tunnels.map(\.name)
+                model.saveError = msg.isEmpty ? "Enregistrement impossible." : msg
+            }
+        }
+    }
+
+    /// Writes the full config to a file of the user's choice, mode 600.
+    func export(_ name: String) {
+        guard !busy, setup == .ok, tunnels.contains(where: { $0.name == name }) else { return }
+        beginAction()
+        busy = true
+        Task {
+            let title = "Export impossible « \(name) »"
+            let text = await exportText(name, title: title)
+            busy = false
+            guard let text else { return }
+            NSApp.activate(ignoringOtherApps: true)
+            let panel = NSSavePanel()
+            panel.nameFieldStringValue = name + ".conf"
+            panel.allowedContentTypes = [UTType(filenameExtension: "conf")].compactMap { $0 }
+            panel.message = "Le fichier contiendra la clé privée du tunnel."
+            guard panel.runModal() == .OK, let url = panel.url else { return }
+            do { try PrivateFile.write(Data(text.utf8), to: url) } catch {
+                let reason = (error as? PrivateFileError)?.message ?? error.localizedDescription
+                fail("Écriture de \(url.lastPathComponent) impossible : \(reason).", title: title)
+                return
+            }
+            inform("\(url.lastPathComponent) contient la clé privée du tunnel : garde-le en lieu sûr "
+                + "(lisible par toi seul) et ne le partage pas.", title: "Configuration exportée")
+        }
+    }
+
+    func delete(_ name: String) {
+        guard !busy, setup == .ok, inactiveRow(name) != nil else { return }
+        beginAction()
+        let alert = NSAlert()
+        alert.alertStyle = .warning
+        alert.messageText = "Supprimer « \(name) » ?"
+        alert.informativeText = "La configuration sera effacée définitivement. "
+            + "Pour la garder, utilise d'abord « Exporter… »."
+        let delete = alert.addButton(withTitle: "Supprimer")
+        delete.hasDestructiveAction = true
+        alert.addButton(withTitle: "Annuler")
+        NSApp.activate(ignoringOtherApps: true)
+        guard alert.runModal() == .alertFirstButtonReturn else { return }
+        let script: String
+        do { script = try ConfEditor.deleteCommand(name: name) } catch {
+            fail(ImportError.invalidName.message, title: "Suppression impossible « \(name) »")
+            return
+        }
+        busy = true
+        Task {
+            let result = await runAdmin(script)
+            await refresh()
+            busy = false
+            if case .failed(let msg) = result {
+                fail(msg.isEmpty ? "Suppression échouée." : msg, title: "Suppression impossible « \(name) »")
+            }
+        }
+    }
+
     // MARK: Import, folder, login item
 
     /// Choose .conf files or ZIP archives, validate them with user rights, then
