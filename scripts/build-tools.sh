@@ -44,7 +44,7 @@ lock_lines() {
 
 # lock_check FILE: succeeds if FILE is a well-formed lock file with exactly
 # one bash tarball, one wireguard-tools and one wireguard-go entry, and bash
-# patches numbered 001, 002, ... in order.
+# patches numbered 001, 002, ... in order, at least one.
 lock_check() {
   local file="$1" kind name ver pin url mirror extra
   local tarballs=0 patches=0 tools=0 gos=0 bad=0 want
@@ -83,6 +83,7 @@ lock_check() {
 $(lock_lines "$file")
 EOF
   [ "$tarballs" = 1 ] || { warn "want exactly one bash tarball, found $tarballs"; bad=1; }
+  [ "$patches" -ge 1 ] || { warn "want at least one bash patch (001), found none"; bad=1; }
   [ "$tools" = 1 ] || { warn "want exactly one wireguard-tools entry, found $tools"; bad=1; }
   [ "$gos" = 1 ] || { warn "want exactly one wireguard-go entry, found $gos"; bad=1; }
   return "$bad"
