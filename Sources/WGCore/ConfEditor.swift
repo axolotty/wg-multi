@@ -2,7 +2,7 @@ import Foundation
 
 /// Builds the AppleScripts that export, save (rename and/or replace) and delete a
 /// tunnel through an administrator prompt. Names are checked and shell-quoted; the
-/// content only travels as base64.
+/// content only travels as a private staged file (see ConfStaging).
 public enum ConfEditor {
     public static let defaultHelper = "/usr/local/libexec/wg-multi/helper"
 
