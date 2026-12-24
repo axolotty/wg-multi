@@ -1,6 +1,6 @@
 // Draws the WG-multi app icon and writes Resources/AppIcon.icns.
 // Usage: swift scripts/make-icon.swift OUT.icns
-// The motif is original: three parallel tunnels, each with a moving dot.
+// "WG" over "Multi", hand-drawn strokes on a red rounded square.
 import AppKit
 
 let args = CommandLine.arguments
@@ -21,21 +21,51 @@ func draw(size px: Int) -> Data {
     // Rounded square on the standard macOS grid: 824 pt body inside a 1024 canvas.
     let body = NSRect(x: 100 * s, y: 100 * s, width: 824 * s, height: 824 * s)
     let shape = NSBezierPath(roundedRect: body, xRadius: 185 * s, yRadius: 185 * s)
-    NSGradient(starting: NSColor(srgbRed: 0.10, green: 0.42, blue: 0.62, alpha: 1),
-               ending: NSColor(srgbRed: 0.05, green: 0.17, blue: 0.33, alpha: 1))!
+    NSGradient(starting: NSColor(srgbRed: 0.72, green: 0.16, blue: 0.18, alpha: 1),
+               ending: NSColor(srgbRed: 0.40, green: 0.06, blue: 0.09, alpha: 1))!
         .draw(in: shape, angle: -90)
 
-    // Three tunnels: light capsules with a bright dot at different positions.
-    let dots: [CGFloat] = [0.70, 0.30, 0.55]
-    for (i, t) in dots.enumerated() {
-        let y = (702 - CGFloat(i) * 190) * s
-        let lane = NSRect(x: 230 * s, y: y - 45 * s, width: 564 * s, height: 90 * s)
-        NSColor(white: 1, alpha: 0.22).setFill()
-        NSBezierPath(roundedRect: lane, xRadius: 45 * s, yRadius: 45 * s).fill()
-        let cx = lane.minX + 45 * s + t * (lane.width - 90 * s)
-        NSColor(srgbRed: 0.55, green: 0.95, blue: 0.85, alpha: 1).setFill()
-        NSBezierPath(ovalIn: NSRect(x: cx - 34 * s, y: y - 34 * s, width: 68 * s, height: 68 * s)).fill()
+    // Lettering drawn as stroked paths (no font, so no font licence applies).
+    func stroke(_ width: CGFloat, _ color: NSColor, _ build: (NSBezierPath) -> Void) {
+        let path = NSBezierPath()
+        path.lineWidth = width * s
+        path.lineCapStyle = .round
+        path.lineJoinStyle = .round
+        build(path)
+        color.setStroke()
+        path.stroke()
     }
+    func p(_ x: CGFloat, _ y: CGFloat) -> NSPoint { NSPoint(x: x * s, y: y * s) }
+
+    // "WG"
+    stroke(62, .white) { w in
+        w.move(to: p(222, 745)); w.line(to: p(284, 535)); w.line(to: p(342, 695))
+        w.line(to: p(400, 535)); w.line(to: p(462, 745))
+    }
+    stroke(62, .white) { g in
+        g.appendArc(withCenter: p(683, 640), radius: 105 * s, startAngle: 40, endAngle: 0, clockwise: false)
+        g.line(to: p(700, 640))
+    }
+
+    // "Multi"
+    let soft = NSColor(srgbRed: 0.97, green: 0.90, blue: 0.90, alpha: 1)
+    stroke(34, soft) { m in
+        m.move(to: p(300, 245)); m.line(to: p(300, 375)); m.line(to: p(360, 290))
+        m.line(to: p(420, 375)); m.line(to: p(420, 245))
+    }
+    stroke(34, soft) { u in
+        u.move(to: p(465, 340)); u.line(to: p(465, 285))
+        u.appendArc(withCenter: p(505, 285), radius: 40 * s, startAngle: 180, endAngle: 0, clockwise: false)
+        u.line(to: p(545, 340)); u.move(to: p(545, 285)); u.line(to: p(545, 245))
+    }
+    stroke(34, soft) { l in l.move(to: p(592, 385)); l.line(to: p(592, 245)) }
+    stroke(34, soft) { t in
+        t.move(to: p(655, 375)); t.line(to: p(655, 245))
+        t.move(to: p(630, 340)); t.line(to: p(685, 340))
+    }
+    stroke(34, soft) { i in i.move(to: p(735, 340)); i.line(to: p(735, 245)) }
+    soft.setFill()
+    NSBezierPath(ovalIn: NSRect(x: 715 * s, y: 367 * s, width: 40 * s, height: 40 * s)).fill()
     NSGraphicsContext.restoreGraphicsState()
     return rep.representation(using: .png, properties: [:])!
 }
