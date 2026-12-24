@@ -242,55 +242,63 @@ final class TunnelStore: ObservableObject {
                 fail((error as? ImportError)?.message ?? "Import impossible.", title: "Import impossible")
                 return
             }
-            let skipped = unread + plan.skipped
-            guard !plan.items.isEmpty else {
-                busy = false
-                let lines = skipped.isEmpty ? ["Aucune configuration .conf trouvée."]
-                    : Importer.capped(skipped.map { "\($0.path) : \($0.reason)" })
-                present(title: "Import impossible", lines: lines, buttons: ["OK"])
-                return
-            }
-            if !plan.renamed.isEmpty || !skipped.isEmpty {
-                var lines: [String] = []
-                if !plan.renamed.isEmpty {
-                    lines.append("Noms corrigés :")
-                    lines += plan.renamed.map { "  \($0.from) → \($0.to)" }
-                }
-                if !skipped.isEmpty {
-                    if !lines.isEmpty { lines.append("") }
-                    lines.append("Fichiers ignorés :")
-                    lines += skipped.map { "  \($0.path) : \($0.reason)" }
-                }
-                let go = present(title: "Importer \(Self.tunnelCount(plan.items.count)) ?",
-                                 lines: Importer.capped(lines), buttons: ["Importer", "Annuler"])
-                guard go else {
-                    busy = false
-                    return
-                }
-            }
-            let script: String
-            do { script = try Importer.batchCommand(items: plan.items) } catch {
-                busy = false
-                fail((error as? ImportError)?.message ?? "Import impossible.", title: "Import impossible")
-                return
-            }
-            let result = await Task.detached {
-                ProcessRunner().run("/usr/bin/osascript", ["-e", script], stdin: nil)
-            }.value
-            await refresh()
-            busy = false
-            // -128: the user cancelled the password prompt, not an error.
-            if result.status != 0 {
-                if result.err.contains("(-128)") { return }
-                let msg = result.err.trimmingCharacters(in: .whitespacesAndNewlines)
-                fail(msg.isEmpty ? "Import échoué." : msg, title: "Import impossible")
-                return
-            }
-            reportBatch(plan.items, outcomes: Importer.parseBatchOutput(result.out))
+            await runImport(plan, unread: unread, skippedTitle: "Fichiers ignorés :",
+                            nothingFound: "Aucune configuration .conf trouvée.")
         }
     }
 
-    private func reportBatch(_ items: [ImportItem], outcomes: [ImportOutcome]) {
+    /// Confirms renames and skipped items, then imports the plan through one admin
+    /// prompt and reports. `note` is added to the summary. Clears `busy`.
+    private func runImport(_ plan: ImportPlan, unread: [SkippedFile], skippedTitle: String,
+                           nothingFound: String, note: String? = nil) async {
+        let skipped = unread + plan.skipped
+        guard !plan.items.isEmpty else {
+            busy = false
+            let lines = skipped.isEmpty ? [nothingFound]
+                : Importer.capped(skipped.map { "\($0.path) : \($0.reason)" })
+            present(title: "Import impossible", lines: lines, buttons: ["OK"])
+            return
+        }
+        if !plan.renamed.isEmpty || !skipped.isEmpty {
+            var lines: [String] = []
+            if !plan.renamed.isEmpty {
+                lines.append("Noms corrigés :")
+                lines += plan.renamed.map { "  \($0.from) → \($0.to)" }
+            }
+            if !skipped.isEmpty {
+                if !lines.isEmpty { lines.append("") }
+                lines.append(skippedTitle)
+                lines += skipped.map { "  \($0.path) : \($0.reason)" }
+            }
+            let go = present(title: "Importer \(Self.tunnelCount(plan.items.count)) ?",
+                             lines: Importer.capped(lines), buttons: ["Importer", "Annuler"])
+            guard go else {
+                busy = false
+                return
+            }
+        }
+        let script: String
+        do { script = try Importer.batchCommand(items: plan.items) } catch {
+            busy = false
+            fail((error as? ImportError)?.message ?? "Import impossible.", title: "Import impossible")
+            return
+        }
+        let result = await Task.detached {
+            ProcessRunner().run("/usr/bin/osascript", ["-e", script], stdin: nil)
+        }.value
+        await refresh()
+        busy = false
+        // -128: the user cancelled the password prompt, not an error.
+        if result.status != 0 {
+            if result.err.contains("(-128)") { return }
+            let msg = result.err.trimmingCharacters(in: .whitespacesAndNewlines)
+            fail(msg.isEmpty ? "Import échoué." : msg, title: "Import impossible")
+            return
+        }
+        reportBatch(plan.items, outcomes: Importer.parseBatchOutput(result.out), note: note)
+    }
+
+    private func reportBatch(_ items: [ImportItem], outcomes: [ImportOutcome], note: String? = nil) {
         var imported = Set<String>(), reasons: [String: String] = [:]
         for o in outcomes {
             switch o {
@@ -303,7 +311,8 @@ final class TunnelStore: ObservableObject {
             let reason = reasons[it.name].flatMap { $0.isEmpty ? nil : $0 } ?? "échec sans message"
             return "\(it.name) : \(reason)"
         }
-        let summary = done == 1 ? "1 tunnel importé." : "\(done) tunnels importés."
+        var summary = done == 1 ? "1 tunnel importé." : "\(done) tunnels importés."
+        if let note, done > 0 { summary += "\n" + note }
         if failures.isEmpty {
             inform(summary, title: "Import terminé")
         } else {
