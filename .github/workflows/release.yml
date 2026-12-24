@@ -1,0 +1,137 @@
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions: {}
+
+jobs:
+  release:
+    # macos-26 is arm64; Xcode 26.6 ships Swift 6.3 (Swift Testing).
+    runs-on: macos-26
+    timeout-minutes: 60
+    permissions:
+      contents: write
+    env:
+      TAG: ${{ github.ref_name }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Select Xcode
+        run: sudo xcode-select -s /Applications/Xcode_26.6.app/Contents/Developer
+
+      # wireguard-go needs Go >= 1.23.1. No cache: build-tools.sh fetches and
+      # verifies the Go modules in a fresh module cache.
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: '1.26.12'
+          cache: false
+
+      - name: Read version from tag
+        run: |
+          VERSION="${TAG#v}"
+          if [[ ! "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::tag $TAG is not vMAJOR.MINOR.PATCH"
+            exit 1
+          fi
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+
+      - name: Show toolchain
+        run: |
+          swift --version
+          go version
+
+      - name: Swift tests
+        run: swift test
+
+      - name: Script tests
+        run: |
+          /bin/bash Tests/helper/test-helper.sh
+          /bin/bash Tests/helper/test-install.sh
+          /bin/bash Tests/helper/test-build-tools.sh
+          /bin/bash Tests/helper/test-sign-update.sh
+          /bin/bash Tests/helper/test-build-app.sh
+
+      - name: Build tools and app
+        run: |
+          scripts/build-app.sh "$VERSION"
+          plist=build/WG-multi.app/Contents/Info.plist
+          short="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$plist")"
+          build="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$plist")"
+          if [ "$short" != "$VERSION" ] || [ "$build" != "$VERSION" ]; then
+            echo "::error::app version $short ($build) does not match tag $TAG"
+            exit 1
+          fi
+          for t in bash wg wg-quick wireguard-go; do
+            [ -f "build/WG-multi.app/Contents/Resources/tools/$t" ] || { echo "::error::missing tool $t"; exit 1; }
+          done
+          test -f "build/WG-multi-$VERSION.zip"
+
+      - name: Sign update
+        env:
+          WGM_SIGNING_KEY: ${{ secrets.WGM_SIGNING_KEY }}
+        run: |
+          zip="build/WG-multi-$VERSION.zip"
+          out="$(swift scripts/sign-update.swift "$zip")"
+          printf '%s\n' "$out"
+          want="$(sed -n 's/.*publicKeyBase64 = "\([^"]*\)".*/\1/p' Sources/WGMulti/UpdateKey.swift)"
+          got="$(printf '%s\n' "$out" | sed -n 's/^public key: //p')"
+          if [ -z "$want" ] || [ "$got" != "$want" ]; then
+            rm -f "$zip.sig"
+            echo "::error::the signing key does not match Sources/WGMulti/UpdateKey.swift"
+            exit 1
+          fi
+
+      - name: Checksums
+        run: |
+          cd build
+          shasum -a 256 "WG-multi-$VERSION.zip" "WG-multi-$VERSION.zip.sig" > SHA256SUMS
+          cat SHA256SUMS
+
+      # GPL: the sources of bash (with its patches) and wireguard-tools, as
+      # pinned in tools.lock and checked again here.
+      - name: Source tarballs
+        run: |
+          . scripts/build-tools.sh
+          lock_check "$LOCK" || exit 1
+          src="$PWD/build/sources"
+          rm -rf "$src"
+          mkdir -p "$src"
+
+          read -r bver bpin burl <<< "$(lock_get "$LOCK" tarball bash)"
+          fetch "$burl" "$src/bash-$bver.tar.gz" || exit 1
+          verify_sha256 "$src/bash-$bver.tar.gz" "$bpin" || exit 1
+
+          pdir="bash-$bver-patches"
+          mkdir "$src/$pdir"
+          while read -r pver ppin purl; do
+            f="$src/$pdir/${purl##*/}"
+            fetch "$purl" "$f" || exit 1
+            verify_sha256 "$f" "$ppin" || exit 1
+          done < <(lock_lines "$LOCK" | awk '$1=="patch" && $2=="bash" {print $3, $4, $5}')
+          COPYFILE_DISABLE=1 tar -czf "$src/$pdir.tar.gz" -C "$src" "$pdir"
+          rm -rf "${src:?}/$pdir"
+
+          read -r wtag wpin _ <<< "$(lock_get "$LOCK" git wireguard-tools)"
+          clone_pinned wireguard-tools "$src/wireguard-tools"
+          git -C "$src/wireguard-tools" archive --format=tar.gz \
+            --prefix="wireguard-tools-$wtag/" -o "$src/wireguard-tools-$wtag.tar.gz" "$wpin"
+          rm -rf "${src:?}/wireguard-tools"
+          ls -l "$src"
+
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          gh release create "$TAG" --verify-tag --generate-notes --title "WG-multi $VERSION" \
+            "build/WG-multi-$VERSION.zip" \
+            "build/WG-multi-$VERSION.zip.sig" \
+            build/SHA256SUMS \
+            build/sources/*.tar.gz
