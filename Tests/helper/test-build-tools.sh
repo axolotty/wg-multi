@@ -1,0 +1,162 @@
+#!/bin/bash
+# Offline tests for scripts/build-tools.sh and scripts/tools.lock.
+# No network: checks the lock file, the sha256 and commit checks, the
+# otool -L dependency check and the argument handling.
+set -u
+
+HERE="$(cd -P "$(dirname "$0")" && pwd -P)"
+SCRIPT="$HERE/../../scripts/build-tools.sh"
+LOCK="$HERE/../../scripts/tools.lock"
+FAILS=0
+[ -f "$SCRIPT" ] || { echo "FAIL - build-tools.sh not found: $SCRIPT"; exit 1; }
+[ -f "$LOCK" ] || { echo "FAIL - tools.lock not found: $LOCK"; exit 1; }
+
+ROOT="$(mktemp -d "${TMPDIR:-/tmp}/wgm-build-tools.XXXXXX")" || exit 1
+ROOT="$(cd -P "$ROOT" && pwd -P)"
+trap 'rm -rf "$ROOT"' EXIT
+
+ok() { echo "ok   - $1"; }
+fail() { echo "FAIL - $1"; [ -n "${2:-}" ] && echo "       $2"; FAILS=$((FAILS + 1)); }
+expect() { # expect DESC test-args...
+  local desc="$1"; shift
+  if "$@"; then ok "$desc"; else fail "$desc"; fi
+}
+
+OUT=""; CODE=0
+fn() { # fn FUNCTION ARGS...: call a function of the sourced script
+  OUT="$(/bin/bash -c '. "$1"; shift; "$@"' _ "$SCRIPT" "$@" 2>&1)"
+  CODE=$?
+}
+cli() { # cli ARGS...: run the script
+  OUT="$(/bin/bash "$SCRIPT" "$@" 2>&1)"
+  CODE=$?
+}
+expect_code() { # expect_code WANT DESC
+  if [ "$CODE" = "$1" ]; then ok "$2"; else fail "$2" "code=$CODE want=$1 out=[$OUT]"; fi
+}
+expect_fail() { # expect_fail DESC (any non-zero code)
+  if [ "$CODE" != 0 ]; then ok "$1"; else fail "$1" "code=0 out=[$OUT]"; fi
+}
+
+# --- tools.lock -------------------------------------------------------------
+fn lock_check "$LOCK"
+expect_code 0 "tools.lock passes lock_check"
+
+entries() { grep -v '^[[:space:]]*#' "$LOCK" | grep -v '^[[:space:]]*$'; }
+has_entry() { # has_entry KIND NAME VERSION PIN
+  entries | awk -v k="$1" -v n="$2" -v v="$3" -v p="$4" \
+    '$1==k && $2==n && $3==v && $4==p {f=1} END {exit !f}'
+}
+expect "lock: bash 5.3 tarball pinned" has_entry tarball bash 5.3 \
+  0d5cd86965f869a26cf64f4b71be7b96f90a3ba8b3d74e27e8e9d9d5550f31ba
+expect "lock: wireguard-tools tag and commit pinned" has_entry git wireguard-tools \
+  v1.0.20260223 49ce333da02056ae7b22ee2aeb6afe8aaed79b19
+expect "lock: wireguard-go tag and commit pinned" has_entry git wireguard-go \
+  0.0.20250522 f333402bd9cbe0f3eeb02507bd14e23d7d639280
+expect "lock: bash tarball from ftp.gnu.org over https" \
+  [ "$(entries | awk '$1=="tarball"{print $5}')" = https://ftp.gnu.org/gnu/bash/bash-5.3.tar.gz ]
+
+patches_ok() { # 001..N in order, 64-hex sha256, official URLs
+  entries | awk '$1=="patch" {
+      n++; want=sprintf("%03d", n)
+      if ($2!="bash" || $3!=want || $4 !~ /^[0-9a-f]+$/ || length($4)!=64) bad=1
+      if ($5!="https://ftp.gnu.org/gnu/bash/bash-5.3-patches/bash53-" want) bad=1
+    } END { exit (bad || n==0) }'
+}
+expect "lock: bash patches numbered from 001 with sha256 and official URL" patches_ok
+expect "lock: bash patch level is 20" [ "$(entries | awk '$1=="patch"' | wc -l | tr -d ' ')" = 20 ]
+expect "lock: every hash is 64 hex, every commit 40 hex" sh -c '
+  grep -v "^[[:space:]]*#" "$1" | grep -v "^[[:space:]]*$" | awk "
+    \$1==\"tarball\" || \$1==\"patch\" { if (\$4 !~ /^[0-9a-f]+\$/ || length(\$4)!=64) bad=1; next }
+    \$1==\"git\" { if (\$4 !~ /^[0-9a-f]+\$/ || length(\$4)!=40) bad=1; next }
+    { bad=1 } END { exit bad }"' _ "$LOCK"
+
+# lock_check rejects malformed files.
+bad_lock() { # bad_lock DESC SED-EXPR
+  sed "$2" "$LOCK" > "$ROOT/bad.lock"
+  fn lock_check "$ROOT/bad.lock"
+  expect_fail "lock_check rejects $1"
+}
+bad_lock "a short sha256" 's/^\(tarball .* \)0d5cd86965f869a2/\10d5cd86965f869a/'
+bad_lock "an uppercase sha256" 's/0d5cd86965f869a26cf6/0D5CD86965F869A26CF6/'
+bad_lock "a 39-hex commit" 's/49ce333da02056ae7b22ee2aeb6afe8aaed79b19/49ce333da02056ae7b22ee2aeb6afe8aaed79b1/'
+bad_lock "an http URL" 's#https://ftp.gnu.org/gnu/bash/bash-5.3.tar.gz#http://ftp.gnu.org/gnu/bash/bash-5.3.tar.gz#'
+bad_lock "an unknown kind" 's/^tarball /zip /'
+bad_lock "a missing patch" '/^patch bash 005 /d'
+bad_lock "a missing wireguard-go" '/^git wireguard-go /d'
+bad_lock "an extra field" 's/^\(tarball .*\)$/\1 extra/'
+
+# --- sha256 verification ----------------------------------------------------
+F="$ROOT/blob"
+printf 'pinned source\n' > "$F"
+GOOD="$(shasum -a 256 "$F" | cut -d' ' -f1)"
+fn verify_sha256 "$F" "$GOOD"
+expect_code 0 "verify_sha256 accepts the right file"
+printf 'pinned sourcf\n' > "$F"
+fn verify_sha256 "$F" "$GOOD"
+expect_fail "verify_sha256 rejects an altered file"
+fn verify_sha256 "$ROOT/missing" "$GOOD"
+expect_fail "verify_sha256 rejects a missing file"
+fn verify_sha256 "$F" ""
+expect_fail "verify_sha256 rejects an empty expected hash"
+
+# --- commit verification ----------------------------------------------------
+REPO="$ROOT/repo"
+mkdir "$REPO"
+git -C "$REPO" init -q
+printf 'x\n' > "$REPO/f"
+git -C "$REPO" add f
+git -C "$REPO" -c user.name=t -c user.email=t@t commit -q -m t
+HEAD_SHA="$(git -C "$REPO" rev-parse HEAD)"
+fn verify_commit "$REPO" "$HEAD_SHA"
+expect_code 0 "verify_commit accepts the pinned commit"
+fn verify_commit "$REPO" 0000000000000000000000000000000000000000
+expect_fail "verify_commit rejects another commit"
+fn verify_commit "$REPO" "${HEAD_SHA%????}"
+expect_fail "verify_commit rejects an abbreviated commit"
+
+# --- otool -L dependency check ----------------------------------------------
+printf 'int main(void){return 0;}\n' > "$ROOT/main.c"
+printf 'int wgm_dep(void){return 1;}\n' > "$ROOT/dep.c"
+printf 'int wgm_dep(void);\nint main(void){return wgm_dep()-1;}\n' > "$ROOT/uses.c"
+mkdir "$ROOT/lib"
+cc -o "$ROOT/clean" "$ROOT/main.c"
+cc -dynamiclib -install_name "$ROOT/lib/libwgmdep.dylib" -o "$ROOT/lib/libwgmdep.dylib" "$ROOT/dep.c"
+cc -o "$ROOT/dirty" "$ROOT/uses.c" -L"$ROOT/lib" -lwgmdep
+expect "dirty test binary does link the test dylib" sh -c 'otool -L "$1" | grep -q libwgmdep' _ "$ROOT/dirty"
+
+fn check_deps "$ROOT/clean"
+expect_code 0 "check_deps accepts a binary linked only to libSystem"
+fn check_deps "$ROOT/dirty"
+expect_fail "check_deps rejects a binary linked to a dylib outside /usr/lib and /System"
+expect "check_deps names the offending dylib" sh -c 'printf %s "$1" | grep -q libwgmdep' _ "$OUT"
+printf '#!/bin/sh\n' > "$ROOT/script"
+fn check_deps "$ROOT/script"
+expect_fail "check_deps rejects a file that is not Mach-O"
+
+# --- command line -----------------------------------------------------------
+cli
+expect_code 2 "no argument -> 2"
+cli --skip-go
+expect_code 2 "--skip-go without OUT_DIR -> 2"
+cli --bogus "$ROOT/o"
+expect_code 2 "unknown option -> 2"
+cli "$ROOT/o1" "$ROOT/o2"
+expect_code 2 "two OUT_DIRs -> 2"
+
+mkdir "$ROOT/full"
+printf x > "$ROOT/full/old"
+cli --skip-go "$ROOT/full"
+expect_fail "non-empty OUT_DIR refused"
+expect "non-empty OUT_DIR left untouched" [ "$(ls -A "$ROOT/full")" = old ]
+
+# Without go on PATH and without --skip-go: stop before any download.
+OUT="$(env PATH=/usr/bin:/bin /bin/bash "$SCRIPT" "$ROOT/nogo" 2>&1)"; CODE=$?
+expect_fail "no go on PATH -> failure"
+expect "no go on PATH: message names Go and --skip-go" \
+  sh -c 'printf %s "$1" | grep -q "Go" && printf %s "$1" | grep -q -- "--skip-go"' _ "$OUT"
+expect "no go on PATH: OUT_DIR not created" [ ! -e "$ROOT/nogo" ]
+
+echo
+if [ "$FAILS" -ne 0 ]; then echo "$FAILS FAILED"; exit 1; fi
+echo "ALL OK"
