@@ -111,16 +111,9 @@ public enum Importer {
 
     public static let maxBatch = 64
 
-    /// One administrator prompt for the whole batch. Each item is imported in turn;
-    /// a failure does not stop the others. Each prints "OK NAME" or
-    /// "FAIL NAME REASON" (helper message on one line); read it with `parseBatchOutput`.
-    /// Every item is validated first; then `stage` writes each content to a private
-    /// file and returns its path, which root reads through `reader` (as the user).
-    /// No content is ever on a command line.
-    public static func batchCommand(
-        items: [ImportItem], reader: ConfReader, helperPath: String = "/usr/local/libexec/wg-multi/helper",
-        stage: (Data) throws -> String
-    ) throws -> String {
+    /// The batch rules: 1 to `maxBatch` items, each valid, no two names equal
+    /// without case. Both the password and the Touch ID paths apply them first.
+    public static func check(items: [ImportItem]) throws {
         guard !items.isEmpty else { throw ImportError.emptyBatch }
         guard items.count <= maxBatch else { throw ImportError.tooManyItems }
         var seen = Set<String>()
@@ -131,6 +124,29 @@ public enum Importer {
             // Config files live on a case-insensitive volume.
             guard seen.insert(it.name.lowercased()).inserted else { throw ImportError.duplicateName(it.name) }
         }
+    }
+
+    /// Outcomes of the Touch ID path, one per result, matched to `items` in order.
+    public static func outcomes(items: [ImportItem], results: [SignedOpResult]) -> [ImportOutcome] {
+        zip(items, results).map { it, r in
+            switch r {
+            case .ok: return .imported(it.name)
+            case .failed(let msg): return .failed(it.name, reason: msg)
+            }
+        }
+    }
+
+    /// One administrator prompt for the whole batch. Each item is imported in turn;
+    /// a failure does not stop the others. Each prints "OK NAME" or
+    /// "FAIL NAME REASON" (helper message on one line); read it with `parseBatchOutput`.
+    /// Every item is validated first; then `stage` writes each content to a private
+    /// file and returns its path, which root reads through `reader` (as the user).
+    /// No content is ever on a command line.
+    public static func batchCommand(
+        items: [ImportItem], reader: ConfReader, helperPath: String = "/usr/local/libexec/wg-multi/helper",
+        stage: (Data) throws -> String
+    ) throws -> String {
+        try check(items: items)
         let helper = Installer.shellQuoted(helperPath)
         var steps: [String] = []
         for it in items {

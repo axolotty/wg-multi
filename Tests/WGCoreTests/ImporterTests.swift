@@ -285,3 +285,30 @@ private func expectedStep(_ name: String, _ file: String) -> String {
     #expect(Importer.capped(fifteen + ["l16", "l17", "l18"]) == fifteen + ["… et 3 autres"])
     #expect(Importer.capped(["a", "b", "c"], limit: 2) == ["a", "b", "… et 1 autre"])
 }
+
+// MARK: Touch ID path
+
+@Test func checkAppliesTheBatchRules() throws {
+    let good = "[Interface]\nPrivateKey = k\n"
+    let a = ImportItem(originalName: "a.conf", name: "a", content: Data(good.utf8))
+    try Importer.check(items: [a])
+    #expect(throws: ImportError.emptyBatch) { try Importer.check(items: []) }
+    #expect(throws: ImportError.duplicateName("A")) {
+        try Importer.check(items: [a, ImportItem(originalName: "A.conf", name: "A", content: Data(good.utf8))])
+    }
+    #expect(throws: ImportError.item("b.conf", .emptyConfig)) {
+        try Importer.check(items: [a, ImportItem(originalName: "b.conf", name: "b", content: Data("[Interface]\n".utf8))])
+    }
+    #expect(throws: ImportError.tooManyItems) {
+        try Importer.check(items: (0...Importer.maxBatch).map {
+            ImportItem(originalName: "\($0)", name: "t\($0)", content: Data(good.utf8))
+        })
+    }
+}
+
+@Test func signedResultsBecomeOutcomes() {
+    let items = ["a", "b", "c"].map { ImportItem(originalName: $0 + ".conf", name: $0, content: Data()) }
+    #expect(Importer.outcomes(items: items, results: [.ok(""), .failed("existe déjà")]) == [
+        .imported("a"), .failed("b", reason: "existe déjà"),
+    ])
+}
