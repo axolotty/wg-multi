@@ -96,3 +96,22 @@ AllowedIPs = ::/0
         try WGConfig.parse("[Interface]\nAddress\n")
     }
 }
+
+@Test func rejectsUppercasePostUp() {
+    #expect(throws: ConfigError.forbiddenKey("POSTUP", line: 2)) {
+        try WGConfig.parse("[Interface]\nPOSTUP = x\n")
+    }
+}
+
+@Test(arguments: ["PreUp", "PreDown", "PostDown"])
+func rejectsOtherHooks(key: String) {
+    #expect(throws: ConfigError.forbiddenKey(key, line: 2)) {
+        try WGConfig.parse("[Interface]\n\(key) = x\n")
+    }
+}
+
+@Test func rejectsPostUpInPeer() {
+    #expect(throws: ConfigError.forbiddenKey("PostUp", line: 2)) {
+        try WGConfig.parse("[Peer]\nPostUp = x\n")
+    }
+}
