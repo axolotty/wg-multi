@@ -1,0 +1,193 @@
+import CryptoKit
+import Foundation
+import Testing
+@testable import WGCore
+
+// MARK: SemVer
+
+@Test func semVerParsesWithAndWithoutPrefix() {
+    #expect(SemVer("v1.2.3") == SemVer(major: 1, minor: 2, patch: 3))
+    #expect(SemVer("1.2.3") == SemVer(major: 1, minor: 2, patch: 3))
+    #expect(SemVer("0.10.0")?.description == "0.10.0")
+}
+
+@Test(arguments: ["", "v", "1", "1.2", "1.2.3.4", "1.2.3-beta", "1.2.3+b1", "v1.2.3-rc.1",
+                  "+1.2.3", "-1.2.3", "1.+2.3", "1.-2.3", "1.2.a", "a.b.c", "V1.2.3", "vv1.2.3",
+                  " 1.2.3", "1.2.3 ", "1..3", "01.2.3", "1.2.03", "1.2.٣", "99999999999999999999.0.0"])
+func semVerRejects(_ s: String) {
+    #expect(SemVer(s) == nil)
+}
+
+@Test func semVerOrdersNumerically() {
+    let v = { (s: String) in SemVer(s)! }
+    #expect(v("1.2.3") < v("1.2.4"))
+    #expect(v("1.2.9") < v("1.10.0"))
+    #expect(v("1.99.99") < v("2.0.0"))
+    #expect(!(v("1.2.3") < v("1.2.3")))
+}
+
+@Test func updateOfferedOnlyWhenNewer() {
+    let current = SemVer("0.2.0")!
+    #expect(UpdatePolicy.isOffered(latest: SemVer("0.2.1")!, current: current))
+    #expect(UpdatePolicy.isOffered(latest: SemVer("1.0.0")!, current: current))
+    #expect(!UpdatePolicy.isOffered(latest: SemVer("0.2.0")!, current: current))
+    #expect(!UpdatePolicy.isOffered(latest: SemVer("0.1.9")!, current: current))
+}
+
+// MARK: ReleaseInfo
+
+private let dl = "https://github.com/axolotty/wg-multi/releases/download"
+
+private func releaseJSON(tag: String = "v0.2.0", draft: Bool = false, prerelease: Bool = false,
+                         assets: [(String, String)]? = nil) -> Data {
+    let list = assets ?? [
+        ("WG-multi-0.2.0.zip", "\(dl)/v0.2.0/WG-multi-0.2.0.zip"),
+        ("WG-multi-0.2.0.zip.sig", "\(dl)/v0.2.0/WG-multi-0.2.0.zip.sig"),
+    ]
+    let obj: [String: Any] = [
+        "tag_name": tag, "draft": draft, "prerelease": prerelease,
+        "assets": list.map { ["name": $0.0, "browser_download_url": $0.1] },
+    ]
+    return try! JSONSerialization.data(withJSONObject: obj)
+}
+
+@Test func releaseParsesRealGitHubResponse() throws {
+    let r = try ReleaseInfo.parse(json: Data(ReleaseFixture.latest.utf8))
+    #expect(r.version == SemVer("7.0.1"))
+    #expect(r.zipURL.absoluteString == "\(dl)/v7.0.1/WG-multi-7.0.1.zip")
+    #expect(r.sigURL.absoluteString == "\(dl)/v7.0.1/WG-multi-7.0.1.zip.sig")
+}
+
+@Test func releaseParsesMinimal() throws {
+    let r = try ReleaseInfo.parse(json: releaseJSON())
+    #expect(r.version == SemVer("0.2.0"))
+    #expect(r.zipURL.lastPathComponent == "WG-multi-0.2.0.zip")
+    #expect(r.sigURL.lastPathComponent == "WG-multi-0.2.0.zip.sig")
+}
+
+@Test func releaseRejectsDraftAndPrerelease() {
+    #expect(throws: UpdateError.notPublished) { try ReleaseInfo.parse(json: releaseJSON(draft: true)) }
+    #expect(throws: UpdateError.notPublished) { try ReleaseInfo.parse(json: releaseJSON(prerelease: true)) }
+}
+
+@Test func releaseRejectsBadJSONAndTag() {
+    #expect(throws: UpdateError.invalidResponse) { try ReleaseInfo.parse(json: Data("nope".utf8)) }
+    #expect(throws: UpdateError.invalidResponse) { try ReleaseInfo.parse(json: Data("{}".utf8)) }
+    #expect(throws: UpdateError.invalidVersion) { try ReleaseInfo.parse(json: releaseJSON(tag: "v0.2.0-rc1")) }
+    #expect(throws: UpdateError.invalidVersion) { try ReleaseInfo.parse(json: releaseJSON(tag: "latest")) }
+}
+
+@Test func releaseRejectsWrongAssetNames() {
+    // Version in the asset names differs from the tag.
+    let mismatched = releaseJSON(tag: "v0.2.1")
+    #expect(throws: UpdateError.missingAsset) { try ReleaseInfo.parse(json: mismatched) }
+    let renamed = releaseJSON(assets: [
+        ("WG-multi-0.2.0-arm64.zip", "\(dl)/v0.2.0/WG-multi-0.2.0-arm64.zip"),
+        ("WG-multi-0.2.0.zip.sig", "\(dl)/v0.2.0/WG-multi-0.2.0.zip.sig"),
+    ])
+    #expect(throws: UpdateError.missingAsset) { try ReleaseInfo.parse(json: renamed) }
+    let noSig = releaseJSON(assets: [("WG-multi-0.2.0.zip", "\(dl)/v0.2.0/WG-multi-0.2.0.zip")])
+    #expect(throws: UpdateError.missingAsset) { try ReleaseInfo.parse(json: noSig) }
+    let twice = releaseJSON(assets: [
+        ("WG-multi-0.2.0.zip", "\(dl)/v0.2.0/WG-multi-0.2.0.zip"),
+        ("WG-multi-0.2.0.zip", "\(dl)/v0.2.0/WG-multi-0.2.0.zip"),
+        ("WG-multi-0.2.0.zip.sig", "\(dl)/v0.2.0/WG-multi-0.2.0.zip.sig"),
+    ])
+    #expect(throws: UpdateError.missingAsset) { try ReleaseInfo.parse(json: twice) }
+}
+
+@Test(arguments: [
+    "http://github.com/axolotty/wg-multi/releases/download/v0.2.0/WG-multi-0.2.0.zip",
+    "https://evil.example/axolotty/wg-multi/releases/download/v0.2.0/WG-multi-0.2.0.zip",
+    "https://github.com.evil.example/axolotty/wg-multi/releases/download/v0.2.0/WG-multi-0.2.0.zip",
+    "https://objects.githubusercontent.com/axolotty/wg-multi/releases/download/v0.2.0/WG-multi-0.2.0.zip",
+    "https://github.com/someone/wg-multi/releases/download/v0.2.0/WG-multi-0.2.0.zip",
+    "https://github.com/axolotty/other/releases/download/v0.2.0/WG-multi-0.2.0.zip",
+    "https://github.com/axolotty/wg-multi/releases/download/v0.1.0/WG-multi-0.2.0.zip",
+    "https://github.com/axolotty/wg-multi/releases/download/v0.2.0/../x/WG-multi-0.2.0.zip",
+    "https://user@github.com/axolotty/wg-multi/releases/download/v0.2.0/WG-multi-0.2.0.zip",
+    "https://github.com:8443/axolotty/wg-multi/releases/download/v0.2.0/WG-multi-0.2.0.zip",
+    "https://github.com/axolotty/wg-multi/releases/download/v0.2.0/WG-multi-0.2.0.zip?x=1",
+    "not a url",
+])
+func releaseRejectsForeignURL(_ url: String) {
+    let json = releaseJSON(assets: [
+        ("WG-multi-0.2.0.zip", url),
+        ("WG-multi-0.2.0.zip.sig", "\(dl)/v0.2.0/WG-multi-0.2.0.zip.sig"),
+    ])
+    #expect(throws: UpdateError.badURL) { try ReleaseInfo.parse(json: json) }
+}
+
+// MARK: UpdateVerifier
+
+private let zip = Data("PK\u{3}\u{4} pretend zip bytes".utf8)
+
+private func signed(_ data: Data, by key: Curve25519.Signing.PrivateKey) -> String {
+    try! key.signature(for: data).base64EncodedString() + "\n"
+}
+
+@Test func verifierAcceptsValidSignature() {
+    let key = Curve25519.Signing.PrivateKey()
+    let pub = key.publicKey.rawRepresentation.base64EncodedString()
+    #expect(UpdateVerifier.verify(data: zip, signatureBase64: signed(zip, by: key), publicKeyBase64: pub))
+}
+
+@Test func verifierRejectsAlteredDataOrSignature() {
+    let key = Curve25519.Signing.PrivateKey()
+    let pub = key.publicKey.rawRepresentation.base64EncodedString()
+    let sig = signed(zip, by: key)
+    var altered = zip
+    altered[altered.count - 1] ^= 1
+    #expect(!UpdateVerifier.verify(data: altered, signatureBase64: sig, publicKeyBase64: pub))
+    var raw = Data(base64Encoded: sig.trimmingCharacters(in: .whitespacesAndNewlines))!
+    raw[0] ^= 1
+    #expect(!UpdateVerifier.verify(data: zip, signatureBase64: raw.base64EncodedString(), publicKeyBase64: pub))
+}
+
+@Test func verifierRejectsOtherKey() {
+    let key = Curve25519.Signing.PrivateKey()
+    let other = Curve25519.Signing.PrivateKey().publicKey.rawRepresentation.base64EncodedString()
+    #expect(!UpdateVerifier.verify(data: zip, signatureBase64: signed(zip, by: key), publicKeyBase64: other))
+}
+
+@Test func verifierRejectsGarbage() {
+    let key = Curve25519.Signing.PrivateKey()
+    let pub = key.publicKey.rawRepresentation.base64EncodedString()
+    let sig = signed(zip, by: key)
+    #expect(!UpdateVerifier.verify(data: zip, signatureBase64: "", publicKeyBase64: pub))
+    #expect(!UpdateVerifier.verify(data: zip, signatureBase64: "@@not base64@@", publicKeyBase64: pub))
+    #expect(!UpdateVerifier.verify(data: zip, signatureBase64: "AAAA", publicKeyBase64: pub))
+    #expect(!UpdateVerifier.verify(data: zip, signatureBase64: sig, publicKeyBase64: "AAAA"))
+    #expect(!UpdateVerifier.verify(data: zip, signatureBase64: sig, publicKeyBase64: "@@"))
+}
+
+@Test func verifierAcceptsSignUpdateFormat() {
+    // sign-update.swift writes base64 + "\n"; the project key itself must decode.
+    let key = Curve25519.Signing.PrivateKey()
+    let pub = key.publicKey.rawRepresentation.base64EncodedString()
+    #expect(UpdateVerifier.verify(data: zip, signatureBase64: "  " + signed(zip, by: key) + "\r\n",
+                                  publicKeyBase64: pub + "\n"))
+}
+
+// MARK: FileDigest
+
+@Test func digestListsDifferingAndMissing() throws {
+    let dir = FileManager.default.temporaryDirectory
+        .appendingPathComponent("wgm-digest-\(UUID().uuidString)")
+    try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+    defer { try? FileManager.default.removeItem(at: dir) }
+    func file(_ name: String, _ text: String) throws -> String {
+        let url = dir.appendingPathComponent(name)
+        try Data(text.utf8).write(to: url)
+        return url.path
+    }
+    let bundled = ["helper": try file("b-helper", "h2"), "wg": try file("b-wg", "w"),
+                   "bash": try file("b-bash", "b"), "wg-quick": try file("b-q", "q")]
+    let installed = ["helper": try file("i-helper", "h1"), "wg": try file("i-wg", "w"),
+                     "wg-quick": dir.appendingPathComponent("absent").path]
+    #expect(FileDigest.differing(installed: installed, bundled: bundled) == ["bash", "helper", "wg-quick"])
+    #expect(FileDigest.differing(installed: ["wg": bundled["wg"]!], bundled: ["wg": bundled["wg"]!]) == [])
+    #expect(FileDigest.sha256(path: bundled["wg"]!)
+            == "50e721e49c013f00c62cf59f2163542a9d8df02464efeb615d31051b0fddc326")
+    #expect(FileDigest.sha256(path: dir.path) == nil)
+}
