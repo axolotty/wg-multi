@@ -320,7 +320,7 @@ final class TunnelStore: ObservableObject {
                 // The rename may have succeeded before the replace failed.
                 let names = Set(tunnels.map(\.name))
                 if oldName != newName && names.contains(newName) && !names.contains(oldName) {
-                    model.renamed(to: newName)
+                    controller.renamed(to: newName)
                 }
                 model.existing = tunnels.map(\.name)
                 model.saveError = msg.isEmpty ? "Enregistrement impossible." : msg

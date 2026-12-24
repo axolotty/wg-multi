@@ -138,11 +138,19 @@ final class EditorWindowController: NSObject, NSWindowDelegate {
                           styleMask: [.titled, .closable, .resizable, .miniaturizable],
                           backing: .buffered, defer: false)
         super.init()
-        window.title = "Modifier « \(model.name) »"
+        window.title = Self.title(model.oldName)
         window.isReleasedWhenClosed = false
         window.contentViewController = NSHostingController(rootView: EditorView(model: model))
         window.delegate = self
         window.center()
+    }
+
+    private static func title(_ name: String) -> String { "Modifier « \(name) »" }
+
+    /// After a rename that went through while the replace failed.
+    func renamed(to name: String) {
+        model.renamed(to: name)
+        window.title = Self.title(name)
     }
 
     func show() {
