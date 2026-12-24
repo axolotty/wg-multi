@@ -76,13 +76,14 @@ enum TouchIDKey {
     }
 
     /// One Touch ID prompt for a whole user action (`reason`, e.g. « importer 4
-    /// tunnels »): the context is evaluated once for signing, then every signature
-    /// of the action uses it without asking again.
+    /// tunnels »): the context is evaluated once for signing, then made
+    /// non-interactive, so every signature of the action uses that match and
+    /// none can show a second prompt (it fails instead). No reuse of an earlier
+    /// unlock: each action needs its own fingerprint.
     static func authorize(reason: String) async -> Result<SecureEnclaveSigner, TouchIDError> {
         // Changed fingerprints: the key cannot sign any more; say so before asking.
         if fingerprintsChanged() { return .failure(.invalidated) }
         let context = LAContext()
-        context.touchIDAuthenticationAllowableReuseDuration = 60
         context.localizedFallbackTitle = "Utiliser le mot de passe"
         context.localizedReason = reason
         do {
@@ -91,6 +92,7 @@ enum TouchIDKey {
         } catch {
             return .failure(classify(error, keyError: false))
         }
+        context.interactionNotAllowed = true
         let blob: Data
         do { blob = try Data(contentsOf: fileURL) } catch {
             return .failure(.failed("Lecture de la clé Touch ID impossible : \(error.localizedDescription)."))
