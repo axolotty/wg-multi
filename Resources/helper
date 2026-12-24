@@ -50,7 +50,7 @@ die() { # die CODE MESSAGE
 }
 
 usage() {
-  die 2 "usage : helper list | status | version | show NOM | up NOM | down NOM | import NOM | export NOM | replace NOM | rename ANCIEN NOUVEAU | delete NOM | enroll | unenroll"
+  die 2 "usage : helper list | status | version | show NOM | up NOM | down NOM | import NOM | export NOM | replace NOM | rename ANCIEN NOUVEAU | delete NOM | enroll | unenroll | challenge"
 }
 
 # wg-quick's own name rule, plus no leading dot (no ".", ".." or hidden file).
@@ -464,12 +464,47 @@ cmd_unenroll() {
   rm -f "$STATE_DIR/nonce" || die 1 "suppression du défi impossible"
 }
 
+# The enrolled key must be a plain, trusted file.
+require_key() {
+  if [ ! -e "$KEY_FILE" ] && [ ! -L "$KEY_FILE" ]; then
+    die 1 "Touch ID n'est pas activé"
+  fi
+  [ ! -L "$KEY_FILE" ] || untrusted "$KEY_FILE est un lien symbolique"
+  check_path "$KEY_FILE" > /dev/null || exit 3
+}
+
+# Root-only directory holding the pending challenge and the scratch files of
+# signed commands. Created if missing, then trusted like the others.
+prepare_state() {
+  if [ ! -e "$STATE_DIR" ] && [ ! -L "$STATE_DIR" ]; then
+    mkdir -m 700 "$STATE_DIR" 2>/dev/null || [ -d "$STATE_DIR" ] || die 1 "création impossible : $STATE_DIR"
+  fi
+  [ ! -L "$STATE_DIR" ] || untrusted "$STATE_DIR est un lien symbolique"
+  [ -d "$STATE_DIR" ] || untrusted "$STATE_DIR n'est pas un dossier"
+  check_path "$STATE_DIR" > /dev/null || exit 3
+}
+
+# challenge: new single-use nonce (32 random bytes, hex), stored with its
+# creation time as "NONCE EPOCH" in STATE_DIR/nonce; replaces any previous one.
+cmd_challenge() {
+  local nonce
+  require_key
+  prepare_state
+  nonce="$(run_sys /usr/bin/openssl rand -hex 32)" || die 1 "génération du défi impossible"
+  [[ $nonce =~ ^[0-9a-f]{64}$ ]] || die 1 "génération du défi impossible"
+  WORK_DIR="$(mktemp -d "$STATE_DIR/.challenge.XXXXXX")" || die 1 "dossier temporaire impossible à créer"
+  printf '%s %s\n' "$nonce" "$(date +%s)" > "$WORK_DIR/nonce"
+  chmod 600 "$WORK_DIR/nonce"
+  mv -f "$WORK_DIR/nonce" "$STATE_DIR/nonce" || die 1 "enregistrement du défi impossible"
+  printf '%s\n' "$nonce"
+}
+
 main() {
   [ $# -ge 1 ] || usage
   local cmd="$1"
   shift
   case "$cmd" in
-    list | status | version | enroll | unenroll) [ $# -eq 0 ] || usage ;;
+    list | status | version | enroll | unenroll | challenge) [ $# -eq 0 ] || usage ;;
     show | up | down | import | export | replace | delete)
       [ $# -eq 1 ] || usage
       check_name "$1"
@@ -494,6 +529,7 @@ main() {
     import | export | replace | rename | delete) cmd_admin "$cmd" "$@" ;;
     enroll) cmd_enroll ;;
     unenroll) cmd_unenroll ;;
+    challenge) cmd_challenge ;;
     *) die 1 "sous-commande non disponible : $cmd" ;;
   esac
 }

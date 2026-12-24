@@ -387,6 +387,36 @@ run unenroll
 if [ "$CODE" = 0 ] && no_pem; then ok "unenroll removes the key"; else fail "unenroll removes the key" "code=$CODE err=[$ERR]"; fi
 run unenroll; expect_code 0 "unenroll without a key is a no-op"
 
+# --- Touch ID: challenge ----------------------------------------------------
+NONCE_FILE="$STATE/nonce"
+run_sudo challenge < /dev/null; expect_code 1 "challenge refused when not enrolled"
+if [ ! -e "$NONCE_FILE" ]; then ok "  no nonce stored"; else fail "  no nonce stored"; fi
+run_stdin "$KEYS/k1.pub" enroll; expect_code 0 "enroll k1 again"
+run_sudo challenge < /dev/null
+N1="$OUT"
+if [ "$CODE" = 0 ] && [[ $N1 =~ ^[0-9a-f]{64}$ ]]; then ok "challenge prints a 32-byte hex nonce"
+else fail "challenge prints a 32-byte hex nonce" "code=$CODE out=[$OUT] err=[$ERR]"; fi
+if [ -d "$STATE" ] && [ "$(stat -f '%Lp' "$STATE")" = 700 ]; then ok "  state dir created with mode 700"
+else fail "  state dir created with mode 700"; fi
+now="$(date +%s)"
+sn=""; st=""; read -r sn st < "$NONCE_FILE" 2>/dev/null
+if [ "$sn" = "$N1" ] && [[ $st =~ ^[0-9]+$ ]] && [ $((now - st)) -ge 0 ] && [ $((now - st)) -le 5 ] \
+  && [ "$(stat -f '%Lp' "$NONCE_FILE")" = 600 ]; then ok "  nonce stored with its time, mode 600"
+else fail "  nonce stored with its time, mode 600" "$(cat "$NONCE_FILE")"; fi
+run challenge; N2="$OUT"
+if [ "$CODE" = 0 ] && [ "$N2" != "$N1" ] && [ "$(cut -d' ' -f1 "$NONCE_FILE")" = "$N2" ] \
+  && [ "$(ls -A "$STATE")" = nonce ]; then ok "a new challenge replaces the old one"
+else fail "a new challenge replaces the old one" "code=$CODE $(ls -A "$STATE")"; fi
+run challenge extra; expect_code 2 "challenge rejects extra args"
+chmod 770 "$STATE"; run challenge; expect_code 3 "challenge refuses a g+w state dir"; chmod 700 "$STATE"
+chmod 660 "$PEM"; run challenge; expect_code 3 "challenge refuses a g+w key file"; chmod 600 "$PEM"
+mv "$PEM" "$ROOT/k1.pem"; ln -s "$ROOT/k1.pem" "$PEM"
+run challenge; expect_code 3 "challenge refuses a symlinked key file"
+rm -f "$PEM"; mv "$ROOT/k1.pem" "$PEM"
+mv "$STATE" "$ROOT/state.real"; ln -s /tmp "$STATE"
+run challenge; expect_code 3 "challenge refuses a state dir linked to /tmp"
+rm -f "$STATE"; mv "$ROOT/state.real" "$STATE"
+
 # --- status -----------------------------------------------------------------
 printf 'utun5\n' > "$RUN/work.name"
 printf 'utun7\n' > "$RUN/home.name"
