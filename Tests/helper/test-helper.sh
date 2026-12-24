@@ -112,7 +112,7 @@ if printf '%s' "$OUT" | grep -q 'U0VDUkVU'; then fail "show never leaks a spaced
 rm -f "$CONF/sp.conf"
 
 # --- usage / names ----------------------------------------------------------
-for name in '../x' 'a b' 'abcdefghijklmnop' '' 'a/b' 'é'; do
+for name in '../x' 'a b' 'abcdefghijklmnop' '' 'a/b' 'é' '.' '..' '.hidden'; do
   run show "$name"; expect_code 2 "show rejects name [$name]"
   run up "$name"; expect_code 2 "up rejects name [$name]"
 done
@@ -182,6 +182,7 @@ OUT="$(env SUDO_USER=x WGM_TEST=1 WGM_BASE="$BASE" WGM_CONF_DIR="$CONF" WGM_RUN_
 expect_code 1 "import refuses when SUDO_USER is set"
 if [ -e "$CONF/sudotun.conf" ]; then fail "sudo import leaves no file"; else ok "sudo import leaves no file"; fi
 run_stdin "$ROOT/good.in" import '../x'; expect_code 2 "import rejects invalid name"
+run_stdin "$ROOT/good.in" import '.hidden'; expect_code 2 "import rejects name starting with a dot"
 { printf '[Interface]\n'; head -c 70000 /dev/zero | tr '\0' '#'; printf '\n'; } > "$ROOT/big.in"
 run_stdin "$ROOT/big.in" import bigtun; expect_code 1 "import refuses input over 64 KiB"
 if [ -e "$CONF/bigtun.conf" ]; then fail "oversized import leaves no file"; else ok "oversized import leaves no file"; fi

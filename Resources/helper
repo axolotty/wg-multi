@@ -49,10 +49,11 @@ usage() {
   die 2 "usage : helper list | status | version | show NOM | up NOM | down NOM | import NOM"
 }
 
-valid_name() { [[ $1 =~ $NAME_RE ]]; }
+# wg-quick's own name rule, plus no leading dot (no ".", ".." or hidden file).
+valid_name() { [[ $1 =~ $NAME_RE && $1 != .* ]]; }
 
 check_name() {
-  valid_name "$1" || die 2 "nom de tunnel invalide : « $1 » (attendu : 1 à 15 caractères parmi a-z A-Z 0-9 _ = + . -)"
+  valid_name "$1" || die 2 "nom de tunnel invalide : « $1 » (attendu : 1 à 15 caractères parmi a-z A-Z 0-9 _ = + . -, sans point initial)"
 }
 
 untrusted() { die 3 "installation non fiable : $*"; }
