@@ -106,6 +106,10 @@ else
 fi
 run show missing
 expect_code 1 "show of unknown tunnel fails"
+write_conf sp "$(printf '[Interface]\nPrivate Key = U0VDUkVU\nAddress = 10.0.0.3/32\n')"
+run show sp; expect_code 1 "show refuses a conf failing the whitelist"
+if printf '%s' "$OUT" | grep -q 'U0VDUkVU'; then fail "show never leaks a spaced private key"; else ok "show never leaks a spaced private key"; fi
+rm -f "$CONF/sp.conf"
 
 # --- usage / names ----------------------------------------------------------
 for name in '../x' 'a b' 'abcdefghijklmnop' '' 'a/b' 'é'; do

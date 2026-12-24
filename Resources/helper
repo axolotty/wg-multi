@@ -162,9 +162,12 @@ cmd_list() {
 }
 
 # Print the configuration without comments, blank lines and secret keys.
+# The whitelist is checked first; the key test then ignores all whitespace,
+# like wg's own config parser, as a second line of defense.
 cmd_show() {
   local f line key
   f="$(require_conf "$1")"
+  check_conf "$f"
   while IFS= read -r line || [ -n "$line" ]; do
     line="${line%%#*}"
     trim "$line"
@@ -172,8 +175,8 @@ cmd_show() {
     [ -n "$line" ] || continue
     case "$line" in
       *=*)
-        trim "${line%%=*}"
-        key="$(lower "$REPLY")"
+        key="${line%%=*}"
+        key="$(lower "${key//[[:space:]]/}")"
         case "$key" in
           privatekey | presharedkey) continue ;;
         esac
