@@ -20,6 +20,7 @@ VERSION="1"
 BASE="/usr/local/libexec/wg-multi"
 CONF_DIR="/etc/wireguard"
 RUN_DIR="/var/run/wireguard"
+STATE_DIR="/var/run/wg-multi"
 TRUSTED_UID=0
 
 # Test mode: overrides are honored only for a non-root caller. sudo resets
@@ -28,12 +29,15 @@ if [ "${WGM_TEST:-}" = 1 ] && [ "$EUID" -ne 0 ]; then
   BASE="${WGM_BASE:-$BASE}"
   CONF_DIR="${WGM_CONF_DIR:-$CONF_DIR}"
   RUN_DIR="${WGM_RUN_DIR:-$RUN_DIR}"
+  STATE_DIR="${WGM_STATE_DIR:-$STATE_DIR}"
   TRUSTED_UID="${WGM_TRUSTED_UID:-$TRUSTED_UID}"
 fi
 # The helper itself only uses system tools: bin/ is not trusted until
 # check_trust has passed, so it is never on the helper's own PATH.
 export PATH="/usr/bin:/bin:/usr/sbin:/sbin"
 TOOLS_PATH="$BASE/bin:$PATH"
+# Touch ID public key, stored by enroll. A dot-file: list only shows *.conf.
+KEY_FILE="$CONF_DIR/.touchid.pem"
 
 SELF="$0"
 NAME_RE='^[a-zA-Z0-9_=+.-]{1,15}$'
@@ -46,7 +50,7 @@ die() { # die CODE MESSAGE
 }
 
 usage() {
-  die 2 "usage : helper list | status | version | show NOM | up NOM | down NOM | import NOM | export NOM | replace NOM | rename ANCIEN NOUVEAU | delete NOM"
+  die 2 "usage : helper list | status | version | show NOM | up NOM | down NOM | import NOM | export NOM | replace NOM | rename ANCIEN NOUVEAU | delete NOM | enroll | unenroll"
 }
 
 # wg-quick's own name rule, plus no leading dot (no ".", ".." or hidden file).
@@ -324,15 +328,20 @@ refuse_active() { # refuse_active NAME
   die 1 "le tunnel « $1 » est actif : désactivez-le d'abord"
 }
 
-# Read a configuration from stdin into a mode 600 temp file in CONF_DIR,
-# checked against the whitelist; its path is left in CONF_TMP.
+# Temp files: CONF_TMP (a configuration being written) and WORK_DIR (a
+# root-only scratch directory), both removed on exit.
 CONF_MAX=65536
 CONF_TMP=""
-cleanup_tmp() { if [ -n "$CONF_TMP" ]; then rm -f "$CONF_TMP"; fi; }
+WORK_DIR=""
+cleanup() {
+  if [ -n "$CONF_TMP" ]; then rm -f "$CONF_TMP"; fi
+  if [ -n "$WORK_DIR" ]; then rm -rf "$WORK_DIR"; fi
+}
 
+# Read a configuration from stdin into a mode 600 temp file in CONF_DIR,
+# checked against the whitelist; its path is left in CONF_TMP.
 read_conf_stdin() {
   local size
-  trap cleanup_tmp EXIT
   CONF_TMP="$(mktemp "$CONF_DIR/.import.XXXXXX")" || die 1 "fichier temporaire impossible à créer"
   head -c $((CONF_MAX + 1)) > "$CONF_TMP"
   size="$(stat -f '%z' "$CONF_TMP")"
@@ -425,12 +434,42 @@ cmd_admin() { # cmd_admin CMD ARGS...
   run_admin "$@"
 }
 
+# System tools (openssl, base64) run with an empty environment, so that
+# variables such as OPENSSL_CONF cannot reach them.
+run_sys() { /usr/bin/env -i PATH="$PATH" "$@"; }
+
+# enroll: PEM public key on stdin (P-256 only), stored as KEY_FILE in its
+# canonical form, mode 600. Run through an administrator prompt.
+KEY_MAX=4096
+cmd_enroll() {
+  local size text
+  refuse_sudo enroll
+  WORK_DIR="$(mktemp -d "$CONF_DIR/.touchid.XXXXXX")" || die 1 "dossier temporaire impossible à créer"
+  head -c $((KEY_MAX + 1)) > "$WORK_DIR/in"
+  size="$(stat -f '%z' "$WORK_DIR/in")"
+  [ "$size" -le "$KEY_MAX" ] || die 1 "clé publique trop volumineuse (max $KEY_MAX octets)"
+  run_sys /usr/bin/openssl pkey -pubin -in "$WORK_DIR/in" -pubout -out "$WORK_DIR/key.pem" 2>/dev/null \
+    || die 1 "clé publique illisible (PEM attendu)"
+  text="$(run_sys /usr/bin/openssl pkey -pubin -in "$WORK_DIR/key.pem" -noout -text 2>/dev/null)" \
+    || die 1 "clé publique illisible (PEM attendu)"
+  grep -qx 'ASN1 OID: prime256v1' <<< "$text" || die 1 "clé publique refusée : P-256 attendue"
+  chmod 600 "$WORK_DIR/key.pem"
+  mv -f "$WORK_DIR/key.pem" "$KEY_FILE" || die 1 "enregistrement de la clé impossible"
+}
+
+# unenroll: forget the key and any pending challenge.
+cmd_unenroll() {
+  refuse_sudo unenroll
+  rm -f "$KEY_FILE" || die 1 "suppression de la clé impossible"
+  rm -f "$STATE_DIR/nonce" || die 1 "suppression du défi impossible"
+}
+
 main() {
   [ $# -ge 1 ] || usage
   local cmd="$1"
   shift
   case "$cmd" in
-    list | status | version) [ $# -eq 0 ] || usage ;;
+    list | status | version | enroll | unenroll) [ $# -eq 0 ] || usage ;;
     show | up | down | import | export | replace | delete)
       [ $# -eq 1 ] || usage
       check_name "$1"
@@ -444,6 +483,7 @@ main() {
   esac
 
   check_trust
+  trap cleanup EXIT
 
   case "$cmd" in
     list) cmd_list ;;
@@ -452,6 +492,8 @@ main() {
     status) cmd_status ;;
     version) cmd_version ;;
     import | export | replace | rename | delete) cmd_admin "$cmd" "$@" ;;
+    enroll) cmd_enroll ;;
+    unenroll) cmd_unenroll ;;
     *) die 1 "sous-commande non disponible : $cmd" ;;
   esac
 }

@@ -16,6 +16,7 @@ trap 'chmod -R u+w "$ROOT" 2>/dev/null; rm -rf "$ROOT"' EXIT
 BASE="$ROOT/base"
 CONF="$ROOT/conf"
 RUN="$ROOT/run"
+STATE="$ROOT/state"
 LOG="$ROOT/calls.log"
 FIX="$ROOT/fixtures"
 mkdir -p "$BASE/bin" "$CONF" "$RUN" "$FIX"
@@ -54,7 +55,7 @@ done
 OUT=""; ERR=""; CODE=0
 run() {
   OUT="$(env -u SUDO_USER WGM_TEST=1 WGM_BASE="$BASE" WGM_CONF_DIR="$CONF" \
-    WGM_RUN_DIR="$RUN" WGM_TRUSTED_UID="$(id -u)" "$BASE/helper" "$@" 2>"$ROOT/err")"
+    WGM_RUN_DIR="$RUN" WGM_STATE_DIR="$STATE" WGM_TRUSTED_UID="$(id -u)" "$BASE/helper" "$@" 2>"$ROOT/err")"
   CODE=$?
   ERR="$(cat "$ROOT/err")"
 }
@@ -210,7 +211,7 @@ done
 # --- admin commands: export / replace / rename / delete ---------------------
 run_sudo() { # run_sudo args... (stdin inherited)
   OUT="$(env SUDO_USER=x WGM_TEST=1 WGM_BASE="$BASE" WGM_CONF_DIR="$CONF" WGM_RUN_DIR="$RUN" \
-    WGM_TRUSTED_UID="$(id -u)" "$BASE/helper" "$@" 2>"$ROOT/err")"
+    WGM_STATE_DIR="$STATE" WGM_TRUSTED_UID="$(id -u)" "$BASE/helper" "$@" 2>"$ROOT/err")"
   CODE=$?
   ERR="$(cat "$ROOT/err")"
 }
@@ -338,6 +339,53 @@ run delete '../x'; expect_code 2 "delete rejects invalid name"
 run delete a extra; expect_code 2 "delete rejects extra args"
 run export a extra; expect_code 2 "export rejects extra args"
 if ls "$CONF"/.import* >/dev/null 2>&1; then fail "no temp files left after admin commands"; else ok "no temp files left after admin commands"; fi
+
+# --- Touch ID: enroll / unenroll --------------------------------------------
+OSSL=/usr/bin/openssl
+KEYS="$ROOT/keys"
+mkdir -p "$KEYS"
+for k in k1 k2; do
+  $OSSL ecparam -name prime256v1 -genkey -noout -out "$KEYS/$k.key" 2>/dev/null
+  $OSSL ec -in "$KEYS/$k.key" -pubout -out "$KEYS/$k.pub" 2>/dev/null
+done
+$OSSL ecparam -name secp384r1 -genkey -noout -out "$KEYS/p384.key" 2>/dev/null
+$OSSL ec -in "$KEYS/p384.key" -pubout -out "$KEYS/p384.pub" 2>/dev/null
+$OSSL genrsa -out "$KEYS/rsa.key" 2048 2>/dev/null
+$OSSL rsa -in "$KEYS/rsa.key" -pubout -out "$KEYS/rsa.pub" 2>/dev/null
+printf 'not a key\n' > "$KEYS/garbage.pub"
+: > "$KEYS/empty.pub"
+{ cat "$KEYS/k1.pub"; head -c 5000 /dev/zero | tr '\0' '#'; } > "$KEYS/big.pub"
+PEM="$CONF/.touchid.pem"
+LIST_BEFORE="$(env -u SUDO_USER WGM_TEST=1 WGM_BASE="$BASE" WGM_CONF_DIR="$CONF" WGM_RUN_DIR="$RUN" \
+  WGM_TRUSTED_UID="$(id -u)" "$BASE/helper" list 2>/dev/null)"
+no_pem() { [ ! -e "$PEM" ] && [ ! -L "$PEM" ]; }
+no_pem_tmp() { ! ls "$CONF"/.touchid.?* 2>/dev/null | grep -qv '/\.touchid\.pem$'; }
+
+for kind in rsa p384 garbage empty big k1.key; do
+  case "$kind" in *.key) f="$KEYS/$kind" ;; *) f="$KEYS/$kind.pub" ;; esac
+  run_stdin "$f" enroll; expect_code 1 "enroll refuses $kind key"
+  if no_pem; then ok "  $kind enroll stores nothing"; else fail "  $kind enroll stores nothing"; fi
+done
+run_sudo enroll < "$KEYS/k1.pub"; expect_code 1 "enroll refuses when SUDO_USER is set"
+if no_pem; then ok "  sudo enroll stores nothing"; else fail "  sudo enroll stores nothing"; fi
+run_stdin "$KEYS/k1.pub" enroll extra; expect_code 2 "enroll rejects extra args"
+run_stdin "$KEYS/k1.pub" enroll
+if [ "$CODE" = 0 ] && [ -f "$PEM" ] && [ "$(stat -f '%Lp' "$PEM")" = 600 ] \
+  && [ "$($OSSL pkey -pubin -in "$PEM" -pubout 2>/dev/null)" = "$($OSSL pkey -pubin -in "$KEYS/k1.pub" -pubout)" ]; then
+  ok "enroll stores the P-256 public key with mode 600"
+else fail "enroll stores the P-256 public key with mode 600" "code=$CODE err=[$ERR]"; fi
+if no_pem_tmp; then ok "  no enroll temp files left"; else fail "  no enroll temp files left" "$(ls -a "$CONF")"; fi
+cp "$PEM" "$ROOT/k1.stored"
+run_stdin "$KEYS/rsa.pub" enroll; expect_code 1 "re-enroll with a bad key fails"
+if cmp -s "$PEM" "$ROOT/k1.stored"; then ok "  and keeps the enrolled key"; else fail "  and keeps the enrolled key"; fi
+run list
+expect_out "$LIST_BEFORE" "list does not show the enrolled key"
+run_sudo unenroll < /dev/null; expect_code 1 "unenroll refuses when SUDO_USER is set"
+if [ -f "$PEM" ]; then ok "  sudo unenroll keeps the key"; else fail "  sudo unenroll keeps the key"; fi
+run unenroll extra; expect_code 2 "unenroll rejects extra args"
+run unenroll
+if [ "$CODE" = 0 ] && no_pem; then ok "unenroll removes the key"; else fail "unenroll removes the key" "code=$CODE err=[$ERR]"; fi
+run unenroll; expect_code 0 "unenroll without a key is a no-op"
 
 # --- status -----------------------------------------------------------------
 printf 'utun5\n' > "$RUN/work.name"
