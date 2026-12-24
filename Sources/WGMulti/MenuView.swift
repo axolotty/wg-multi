@@ -29,6 +29,7 @@ struct MenuView: View {
             Divider()
             Button("Importer une configuration…") { store.importConfig() }
                 .disabled(store.busy || store.setup != .ok)
+            Button("Ouvrir le dossier des configs") { store.showConfigFolderInfo() }
             Divider()
             Button("Quitter") { NSApplication.shared.terminate(nil) }
         }

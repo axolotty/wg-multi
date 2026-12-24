@@ -203,4 +203,14 @@ final class TunnelStore: ObservableObject {
             busy = false
         }
     }
+
+    /// The configs folder is root 700: the Finder cannot list it, so explain instead.
+    func showConfigFolderInfo() {
+        let open = present(
+            title: "Dossier des configurations",
+            lines: ["Les configurations sont dans /etc/wireguard, lisible uniquement par l'administrateur.",
+                    "Le Finder ne peut pas l'afficher : utilise « Importer une configuration… » pour en ajouter."],
+            buttons: ["Ouvrir /etc dans le Finder", "OK"])
+        if open { NSWorkspace.shared.open(URL(fileURLWithPath: "/etc")) }
+    }
 }
