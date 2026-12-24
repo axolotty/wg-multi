@@ -228,8 +228,23 @@ final class TunnelStore: ObservableObject {
         await Task.detached { AdminScript.run(script, runner: ProcessRunner()) }.value
     }
 
-    /// Reads a tunnel's full config through the administrator prompt; nil on cancel or error.
-    private func exportText(_ name: String, title: String) async -> String? {
+    /// Reads a tunnel's full config through Touch ID or the administrator prompt;
+    /// nil on cancel or error. `reason` completes the Touch ID prompt.
+    private func exportText(_ name: String, title: String, reason: String) async -> String? {
+        if let op = try? SignedCommand.export(name) {
+            switch await runSigned([op], reason: reason, title: title) {
+            case .disabled, .password: break
+            case .cancelled, .abandoned: return nil
+            case .done(let results):
+                switch results.first {
+                case .ok(let out)?: return out
+                case .failed(let msg)?:
+                    fail(msg.isEmpty ? "Lecture de la configuration impossible." : msg, title: title)
+                    return nil
+                case nil: return nil
+                }
+            }
+        }
         let script: String
         do { script = try ConfEditor.exportCommand(name: name) } catch {
             fail(ImportError.invalidName.message, title: title)
@@ -262,7 +277,8 @@ final class TunnelStore: ObservableObject {
         beginAction()
         busy = true
         Task {
-            let text = await exportText(name, title: "Modification impossible « \(name) »")
+            let text = await exportText(name, title: "Modification impossible « \(name) »",
+                                        reason: "ouvrir « \(name) » pour le modifier")
             busy = false
             guard let text else { return }
             let model = EditorModel(name: name, text: text, existing: tunnels.map(\.name))
@@ -345,7 +361,7 @@ final class TunnelStore: ObservableObject {
         busy = true
         Task {
             let title = "Export impossible « \(name) »"
-            let text = await exportText(name, title: title)
+            let text = await exportText(name, title: title, reason: "exporter « \(name) »")
             busy = false
             guard let text else { return }
             NSApp.activate(ignoringOtherApps: true)
