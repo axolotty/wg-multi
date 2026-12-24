@@ -191,3 +191,44 @@ private func signed(_ data: Data, by key: Curve25519.Signing.PrivateKey) -> Stri
             == "50e721e49c013f00c62cf59f2163542a9d8df02464efeb615d31051b0fddc326")
     #expect(FileDigest.sha256(path: dir.path) == nil)
 }
+
+// MARK: Downloaded bundle checks
+
+@Test func bundleCheckAcceptsValid() throws {
+    try UpdatePolicy.checkBundle(bundleID: "io.github.axolotty.wg-multi", version: "0.2.0",
+                                 releaseVersion: SemVer("0.2.0")!, current: SemVer("0.1.0")!)
+}
+
+@Test func bundleCheckRefusesWrongBundleID() {
+    for id in ["io.github.other.wg-multi", "IO.GITHUB.AXOLOTTY.WG-MULTI", "", nil] as [String?] {
+        #expect(throws: BundleRejection.wrongBundleID) {
+            try UpdatePolicy.checkBundle(bundleID: id, version: "0.2.0",
+                                         releaseVersion: SemVer("0.2.0")!, current: SemVer("0.1.0")!)
+        }
+    }
+}
+
+@Test func bundleCheckRefusesVersionOtherThanRelease() {
+    for v in ["0.2.1", "0.1.9", "v0.2.0-rc1", "", nil] as [String?] {
+        #expect(throws: BundleRejection.versionMismatch) {
+            try UpdatePolicy.checkBundle(bundleID: "io.github.axolotty.wg-multi", version: v,
+                                         releaseVersion: SemVer("0.2.0")!, current: SemVer("0.1.0")!)
+        }
+    }
+}
+
+@Test func bundleCheckRefusesNotNewer() {
+    for current in ["0.2.0", "0.3.0"] {
+        #expect(throws: BundleRejection.notNewer) {
+            try UpdatePolicy.checkBundle(bundleID: "io.github.axolotty.wg-multi", version: "0.2.0",
+                                         releaseVersion: SemVer("0.2.0")!, current: SemVer(current)!)
+        }
+    }
+}
+
+@Test func bundleRejectionMessagesAreFrench() {
+    #expect(BundleRejection.wrongBundleID.message.contains("identifiant"))
+    #expect(BundleRejection.versionMismatch.message.contains("version"))
+    #expect(BundleRejection.notNewer.message.contains("pas plus récente"))
+}
+

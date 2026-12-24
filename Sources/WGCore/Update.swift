@@ -37,9 +37,34 @@ public struct SemVer: Comparable, Hashable, Sendable, CustomStringConvertible {
     }
 }
 
+public enum BundleRejection: Error, Equatable {
+    case wrongBundleID, versionMismatch, notNewer
+
+    public var message: String {
+        switch self {
+        case .wrongBundleID: return "Mise à jour refusée : l'identifiant de l'app téléchargée est incorrect."
+        case .versionMismatch: return "Mise à jour refusée : la version de l'app téléchargée ne correspond pas à la release."
+        case .notNewer: return "Mise à jour refusée : la version téléchargée n'est pas plus récente."
+        }
+    }
+}
+
 public enum UpdatePolicy {
+    public static let bundleID = "io.github.axolotty.wg-multi"
+
     /// An update is offered only for a strictly newer release.
     public static func isOffered(latest: SemVer, current: SemVer) -> Bool { latest > current }
+
+    /// Checks the Info.plist values of a downloaded app: our bundle id, the
+    /// release's exact version, and newer than the running app.
+    public static func checkBundle(bundleID: String?, version: String?,
+                                   releaseVersion: SemVer, current: SemVer) throws {
+        guard bundleID == Self.bundleID else { throw BundleRejection.wrongBundleID }
+        guard let text = version, let v = SemVer(text), v == releaseVersion else {
+            throw BundleRejection.versionMismatch
+        }
+        guard isOffered(latest: v, current: current) else { throw BundleRejection.notNewer }
+    }
 }
 
 public enum UpdateError: Error, Equatable {

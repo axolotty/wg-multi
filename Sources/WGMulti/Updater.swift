@@ -18,7 +18,6 @@ final class Updater: ObservableObject {
     /// Shows a short French message in the menu (set by the app).
     var report: @MainActor (String) -> Void = { _ in }
 
-    nonisolated static let bundleID = "io.github.axolotty.wg-multi"
     private static let latestURL = URL(string: "https://api.github.com/repos/axolotty/wg-multi/releases/latest")!
     private static let lastCheckKey = "lastUpdateCheck"
     private static let interval: TimeInterval = 24 * 60 * 60
@@ -140,7 +139,7 @@ final class Updater: ObservableObject {
 /// Download, checks and swap, off the main actor.
 enum UpdateInstall {
     enum UpdateFailure: Error {
-        case notWritable, download, signature, archive, bundle, codesign, replace
+        case notWritable, download, signature, archive, bundle(BundleRejection), codesign, replace
 
         var message: String {
             switch self {
@@ -149,7 +148,7 @@ enum UpdateInstall {
             case .download: return "Mise à jour impossible : téléchargement échoué."
             case .signature: return "Mise à jour refusée : signature invalide."
             case .archive: return "Mise à jour refusée : archive inattendue."
-            case .bundle: return "Mise à jour refusée : identifiant ou version de l'app incorrects."
+            case .bundle(let r): return r.message
             case .codesign: return "Mise à jour refusée : signature de code invalide."
             case .replace: return "Mise à jour impossible : remplacement de l'app échoué."
             }
@@ -218,12 +217,16 @@ enum UpdateInstall {
               values.isDirectory == true, values.isSymbolicLink != true
         else { return .failure(.archive) }
 
-        guard let info = NSDictionary(contentsOf: newApp.appendingPathComponent("Contents/Info.plist")),
-              info["CFBundleIdentifier"] as? String == Updater.bundleID,
-              let text = info["CFBundleShortVersionString"] as? String,
-              let version = SemVer(text), version == update.version,
-              UpdatePolicy.isOffered(latest: version, current: current)
-        else { return .failure(.bundle) }
+        let info = NSDictionary(contentsOf: newApp.appendingPathComponent("Contents/Info.plist"))
+        do {
+            try UpdatePolicy.checkBundle(bundleID: info?["CFBundleIdentifier"] as? String,
+                                         version: info?["CFBundleShortVersionString"] as? String,
+                                         releaseVersion: update.version, current: current)
+        } catch let r as BundleRejection {
+            return .failure(.bundle(r))
+        } catch {
+            return .failure(.bundle(.wrongBundleID))
+        }
 
         guard runner.run("/usr/bin/codesign", ["--verify", "--strict", newApp.path], stdin: nil).status == 0
         else { return .failure(.codesign) }
