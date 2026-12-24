@@ -31,3 +31,31 @@ import Testing
     staging.remove()
     #expect(!FileManager.default.fileExists(atPath: dir.path))
 }
+
+@Test func sweepRemovesOnlyOwnLeftoverFolders() throws {
+    let fm = FileManager.default
+    let base = fm.temporaryDirectory.appendingPathComponent("sweep-\(UUID().uuidString)")
+    try fm.createDirectory(at: base, withIntermediateDirectories: false)
+    defer { try? fm.removeItem(at: base) }
+    let stale = base.appendingPathComponent("wg-multi.abc123")
+    try fm.createDirectory(at: stale, withIntermediateDirectories: false)
+    try Data("k".utf8).write(to: stale.appendingPathComponent("1.conf"))
+    let target = base.appendingPathComponent("keep")
+    try fm.createDirectory(at: target, withIntermediateDirectories: false)
+    try Data("k".utf8).write(to: target.appendingPathComponent("x"))
+    try fm.createSymbolicLink(at: base.appendingPathComponent("wg-multi.link00"), withDestinationURL: target)
+    try Data("f".utf8).write(to: base.appendingPathComponent("wg-multi.file00"))
+    try fm.createDirectory(at: base.appendingPathComponent("other.abc123"), withIntermediateDirectories: false)
+
+    ConfStaging.sweep(in: base)
+
+    #expect(try fm.contentsOfDirectory(atPath: base.path).sorted()
+        == ["keep", "other.abc123", "wg-multi.file00", "wg-multi.link00"])
+    #expect(fm.fileExists(atPath: target.appendingPathComponent("x").path))
+}
+
+@Test func stagingFolderMatchesSweepPrefix() throws {
+    let staging = try ConfStaging()
+    defer { staging.remove() }
+    #expect(staging.directory.lastPathComponent.hasPrefix(ConfStaging.prefix))
+}

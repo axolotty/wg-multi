@@ -30,6 +30,8 @@ final class TunnelStore: ObservableObject {
     /// Refresh now, then every 30 s (keeps the menu-bar icon current).
     func startPolling() {
         guard polling == nil else { return }
+        // Before any staging: folders left by a crash during an admin prompt.
+        ConfStaging.sweep()
         checkInstalledFiles()
         polling = Task { [weak self] in
             while !Task.isCancelled {
