@@ -54,7 +54,7 @@ die() { # die CODE MESSAGE
 }
 
 usage() {
-  die 2 "usage : helper list | status | version | show NOM | up NOM | down NOM | import NOM | export NOM | replace NOM | rename ANCIEN NOUVEAU | delete NOM | enroll | unenroll | challenge | signed SIGNATURE COMMANDE ARGS..."
+  die 2 "usage : helper list | status | version | show NOM | up NOM | down NOM | import NOM | export NOM | replace NOM | rename ANCIEN NOUVEAU | delete NOM | enroll | unenroll | challenge | signed COMMANDE ARGS... (signature sur stdin)"
 }
 
 # wg-quick's own name rule, plus no leading dot (no ".", ".." or hidden file).
@@ -503,9 +503,14 @@ cmd_challenge() {
   printf '%s\n' "$nonce"
 }
 
-# signed SIG COMMAND ARGS...: run an admin command authorized by a Touch ID
+# signed COMMAND ARGS...: run an admin command authorized by a Touch ID
 # signature instead of an administrator prompt. Allowed through sudo: the
 # signature is the authorization. COMMAND and ARGS are checked by main.
+#
+# stdin: first line the base64 DER signature, ended by "\n" (line capped at
+# 512 bytes), then the content: the configuration for import and replace,
+# nothing for export, rename and delete (any byte there is refused). The
+# signature is never in argv, which ps shows to every user.
 #
 # The app signs, with the enrolled key (ECDSA P-256, SHA-256, DER), this
 # exact message, every line ending with "\n":
@@ -513,12 +518,12 @@ cmd_challenge() {
 #   NONCE         64 lowercase hex digits printed by challenge
 #   COMMAND       import, export, replace, rename or delete
 #   ARG           one line per argument (rename: OLD then NEW)
-#   SHA256        lowercase hex digest of the stdin content for import and
-#                 replace; of the empty string for the other commands
+#   SHA256        lowercase hex digest of the content (after the signature
+#                 line); for export, rename and delete, of the empty string
 NONCE_TTL=60
+SIGLINE_MAX=512
 cmd_signed() {
-  local sig="$1" nonce="" t="" now age content sha a
-  shift
+  local nonce="" t="" now age sig="" n size sha a
   prepare_state
   WORK_DIR="$(mktemp -d "$STATE_DIR/.signed.XXXXXX")" || die 1 "dossier temporaire impossible à créer"
   # 1. Consume the nonce first: the rename is atomic, so it serves at most
@@ -527,21 +532,30 @@ cmd_signed() {
   if [ -L "$WORK_DIR/nonce" ] || [ ! -f "$WORK_DIR/nonce" ]; then die 1 "défi invalide"; fi
   IFS=' ' read -r nonce t < "$WORK_DIR/nonce" || die 1 "défi invalide"
   [[ $nonce =~ ^[0-9a-f]{64}$ && $t =~ ^[0-9]{1,12}$ ]] || die 1 "défi invalide"
+  # Wall clock: a clock change can only make a nonce expire or look future.
   now="$(date +%s)"
   age=$((now - 10#$t))
   if [ "$age" -lt 0 ] || [ "$age" -gt "$NONCE_TTL" ]; then die 1 "défi expiré : recommencez"; fi
   require_key
-  # 2. Content: the configuration for import and replace, checked by the
-  #    same capped reader as the direct path; nothing for the others.
+  # 2. stdin, buffered in the root-only scratch dir (never in CONF_DIR before
+  #    the signature is verified), split into signature line and content.
+  head -c $((SIGLINE_MAX + CONF_MAX + 1)) > "$WORK_DIR/in"
+  head -c "$SIGLINE_MAX" "$WORK_DIR/in" > "$WORK_DIR/line"
+  IFS= read -r sig < "$WORK_DIR/line" || die 1 "signature absente ou mal formée"
+  [[ $sig =~ $SIG_RE ]] || die 1 "signature absente ou mal formée"
+  printf '%s\n' "$sig" > "$WORK_DIR/line"
+  n="$(stat -f '%z' "$WORK_DIR/line")"
+  head -c "$n" "$WORK_DIR/in" | cmp -s - "$WORK_DIR/line" || die 1 "signature absente ou mal formée"
+  tail -c +$((n + 1)) "$WORK_DIR/in" > "$WORK_DIR/content"
+  size="$(stat -f '%z' "$WORK_DIR/content")"
   case "$1" in
     import | replace)
-      read_conf_stdin
-      content="$CONF_TMP"
+      [ "$size" -le "$CONF_MAX" ] || die 1 "configuration trop volumineuse (max $CONF_MAX octets)"
       ;;
-    *) content=/dev/null ;;
+    *) [ "$size" -eq 0 ] || die 1 "aucun contenu attendu pour $1" ;;
   esac
-  # 3. Its digest.
-  sha="$(run_sys /usr/bin/shasum -a 256 < "$content")" || die 1 "calcul du sha256 impossible"
+  # 3. Digest of the content.
+  sha="$(run_sys /usr/bin/shasum -a 256 < "$WORK_DIR/content")" || die 1 "calcul du sha256 impossible"
   sha="${sha%% *}"
   [[ $sha =~ ^[0-9a-f]{64}$ ]] || die 1 "calcul du sha256 impossible"
   # 4. Canonical message.
@@ -554,7 +568,10 @@ cmd_signed() {
   printf '%s' "$sig" | run_sys /usr/bin/base64 -D > "$WORK_DIR/sig" 2>/dev/null || die 1 "signature refusée"
   run_sys /usr/bin/openssl dgst -sha256 -verify "$KEY_FILE" -signature "$WORK_DIR/sig" "$WORK_DIR/msg" \
     > /dev/null 2>&1 || die 1 "signature refusée"
-  # 6. The command itself, same code as the direct path.
+  # 6. The command itself, same code and checks as the direct path.
+  case "$1" in
+    import | replace) read_conf_stdin < "$WORK_DIR/content" ;;
+  esac
   run_admin "$@"
 }
 
@@ -574,17 +591,16 @@ main() {
       check_name "$2"
       ;;
     signed)
-      [ $# -ge 2 ] || usage
-      [[ $1 =~ $SIG_RE ]] || die 2 "signature mal formée"
-      case "$2" in
+      [ $# -ge 1 ] || usage
+      case "$1" in
         import | export | replace | delete)
-          [ $# -eq 3 ] || usage
-          check_name "$3"
+          [ $# -eq 2 ] || usage
+          check_name "$2"
           ;;
         rename)
-          [ $# -eq 4 ] || usage
+          [ $# -eq 3 ] || usage
+          check_name "$2"
           check_name "$3"
-          check_name "$4"
           ;;
         *) usage ;;
       esac

@@ -457,10 +457,15 @@ sign_with() { # sign_with KEY NONCE CONTENT CMD ARGS...: sets SIG
   $OSSL dgst -sha256 -sign "$key" -out "$ROOT/sig" "$ROOT/msg"
   SIG="$(base64 < "$ROOT/sig" | tr -d '\n')"
 }
-signed_call() { # signed_call CONTENT ARGS...: signed "$SIG" ARGS < CONTENT, as a sudo caller
+# Call form: helper signed COMMAND ARGS..., stdin = "SIG_B64\n" then content.
+sig_stdin() { # sig_stdin CONTENT: stdin for signed in $ROOT/stdin
+  { printf '%s\n' "$SIG"; cat "$1"; } > "$ROOT/stdin"
+}
+signed_call() { # signed_call CONTENT ARGS...: signed ARGS with SIG + CONTENT on stdin, as a sudo caller
   local c="$1"
   shift
-  run_sudo signed "$SIG" "$@" < "$c"
+  sig_stdin "$c"
+  run_sudo signed "$@" < "$ROOT/stdin"
 }
 snap() { (cd "$CONF" && ls -A && shasum -a 256 -- *.conf .touchid.pem) 2>&1; }
 SNAP=""
@@ -486,7 +491,8 @@ if [ "$CODE" = 0 ] && cmp -s "$ROOT/edit.in" "$CONF/srp.conf" && [ "$(stat -f '%
 fresh_nonce; sign_with "$K1" "$NONCE" "$ROOT/good.in" import sim; signed_call "$ROOT/good.in" import sim
 if [ "$CODE" = 0 ] && cmp -s "$ROOT/good.in" "$CONF/sim.conf" && [ "$(stat -f '%Lp' "$CONF/sim.conf")" = 600 ]; then
   ok "signed import"; else fail "signed import" "code=$CODE err=[$ERR]"; fi
-run challenge; NONCE="$OUT"; sign_with "$K1" "$NONCE" /dev/null export a; run signed "$SIG" export a < /dev/null
+run challenge; NONCE="$OUT"; sign_with "$K1" "$NONCE" /dev/null export a; sig_stdin /dev/null
+run signed export a < "$ROOT/stdin"
 expect_out "$GOOD_CONF" "signed export without SUDO_USER"
 
 # Refusals: each one consumes its nonce and changes nothing.
@@ -557,12 +563,54 @@ for args in "list" "status" "version" "show a" "up a" "down a" "enroll" "unenrol
   signed_call /dev/null $args; expect_code 2 "signed rejects [$args]"
 done
 expect_unchanged "usage errors"
-for bad in '' '!!!!' 'abc$def' "$(head -c 300 /dev/zero | tr '\0' 'A')"; do
-  run_sudo signed "$bad" delete tt < /dev/null; expect_code 2 "signed rejects signature [${bad:0:12}]"
+# The signature never travels in argv (ps shows root argv to every user).
+fresh_nonce; sign_with "$K1" "$NONCE" /dev/null export a; sig_stdin /dev/null
+run_sudo signed "$SIG" export a < "$ROOT/stdin"; expect_code 2 "signed rejects a signature in argv"
+if [ -z "$OUT" ]; then ok "  argv signature exports nothing"; else fail "  argv signature exports nothing"; fi
+run_sudo signed < /dev/null; expect_code 2 "signed requires a command"
+# Malformed signature line on stdin.
+A300="$(head -c 300 /dev/zero | tr '\0' 'A')"
+A600="$(head -c 600 /dev/zero | tr '\0' 'A')"
+for bad in '' '!!!!' 'abc$def' 'AAAA BBBB' "$A300" "$A600"; do
+  fresh_nonce; printf '%s\n' "$bad" > "$ROOT/stdin"
+  run_sudo signed delete tt < "$ROOT/stdin"; expect_code 1 "signed rejects signature line [${bad:0:12}]"
 done
-run_sudo signed < /dev/null; expect_code 2 "signed requires a signature and a command"
-run_sudo signed "$SIG" < /dev/null; expect_code 2 "signed requires a command"
-expect_unchanged "bad signatures"
+fresh_nonce; sign_with "$K1" "$NONCE" /dev/null delete tt; printf '%s' "$SIG" > "$ROOT/stdin"
+run_sudo signed delete tt < "$ROOT/stdin"; expect_code 1 "signed rejects a signature line without newline"
+fresh_nonce; run_sudo signed delete tt < /dev/null; expect_code 1 "signed rejects empty stdin"
+fresh_nonce; sign_with "$K1" "$NONCE" /dev/null delete tt
+printf '%s\0\n' "$SIG" > "$ROOT/stdin"; run_sudo signed delete tt < "$ROOT/stdin"
+expect_code 1 "signed rejects a NUL byte in the signature line"
+fresh_nonce; sign_with "$K1" "$NONCE" /dev/null delete tt
+printf '%s\r\n' "$SIG" > "$ROOT/stdin"; run_sudo signed delete tt < "$ROOT/stdin"
+expect_code 1 "signed rejects a CRLF signature line"
+# Content after the signature line is an error for export, rename, delete.
+fresh_nonce; sign_with "$K1" "$NONCE" /dev/null delete tt; signed_call "$ROOT/good.in" delete tt
+expect_code 1 "signed delete rejects content after the signature"
+fresh_nonce; sign_with "$K1" "$NONCE" /dev/null export a; signed_call "$ROOT/good.in" export a
+expect_code 1 "signed export rejects content after the signature"
+if [ -z "$OUT" ]; then ok "  and prints nothing"; else fail "  and prints nothing"; fi
+fresh_nonce; printf 'x' > "$ROOT/one.in"; sign_with "$K1" "$NONCE" "$ROOT/one.in" delete tt; signed_call "$ROOT/one.in" delete tt
+expect_code 1 "signed delete rejects content even when signed"
+expect_unchanged "bad signatures and stray content"
+# Before verification, import content is buffered in the state dir only.
+mkfifo "$ROOT/fifo"
+fresh_nonce; sign_with "$K1" "$NONCE" "$ROOT/good.in" import held
+env SUDO_USER=x WGM_TEST=1 WGM_BASE="$BASE" WGM_CONF_DIR="$CONF" WGM_RUN_DIR="$RUN" \
+  WGM_TRUSTED_UID="$(id -u)" "$BASE/helper" signed import held < "$ROOT/fifo" > /dev/null 2>"$ROOT/err" &
+HPID=$!
+exec 9> "$ROOT/fifo"
+printf '%s\n' "$SIG" >&9; cat "$ROOT/good.in" >&9
+sleep 2
+if ! ls "$CONF"/.import* >/dev/null 2>&1 && ls -d "$STATE"/.signed.* >/dev/null 2>&1; then
+  ok "unverified content stays in the state dir, not the conf dir"
+else fail "unverified content stays in the state dir, not the conf dir" "$(ls -A "$CONF") / $(ls -A "$STATE")"; fi
+exec 9>&-
+wait "$HPID"; CODE=$?
+if [ "$CODE" = 0 ] && cmp -s "$ROOT/good.in" "$CONF/held.conf"; then ok "  then imported once verified"
+else fail "  then imported once verified" "code=$CODE err=[$(cat "$ROOT/err")]"; fi
+rm -f "$CONF/held.conf" "$ROOT/fifo"
+SNAP="$(snap)"
 
 # Unenroll: challenge and signed fail afterwards.
 fresh_nonce; sign_with "$K1" "$NONCE" /dev/null delete tt
@@ -635,7 +683,8 @@ run list; run show a; run status; run version; run up a
 run_stdin "$ROOT/good.in" import hijack
 run export a; run_stdin "$ROOT/good.in" replace hijack; run rename hijack hijack2; run delete hijack2
 run_stdin "$KEYS/k1.pub" enroll; HJ_ENROLL="$CODE"
-run challenge; NONCE="$OUT"; sign_with "$K1" "$NONCE" /dev/null export a; run signed "$SIG" export a < /dev/null
+run challenge; NONCE="$OUT"; sign_with "$K1" "$NONCE" /dev/null export a; sig_stdin /dev/null
+run signed export a < "$ROOT/stdin"
 HJ_SIGNED="$CODE"; run unenroll
 if [ "$HJ_ENROLL" = 0 ] && [ "$HJ_SIGNED" = 0 ]; then ok "Touch ID commands work with planted tools"
 else fail "Touch ID commands work with planted tools" "enroll=$HJ_ENROLL signed=$HJ_SIGNED err=[$ERR]"; fi
