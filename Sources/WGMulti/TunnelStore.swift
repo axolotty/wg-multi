@@ -237,7 +237,7 @@ final class TunnelStore: ObservableObject {
             case .cancelled, .abandoned: return nil
             case .done(let results):
                 switch results.first {
-                case .ok(let out)?: return out
+                case .ok(let out)?: return ConfEditor.exportedText(osascriptOutput: out)
                 case .failed(let msg)?:
                     fail(msg.isEmpty ? "Lecture de la configuration impossible." : msg, title: title)
                     return nil
