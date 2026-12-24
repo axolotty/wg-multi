@@ -203,15 +203,11 @@ final class TunnelStore: ObservableObject {
             user: NSUserName(), helperSource: r.helper, toolsSource: r.tools,
             installScript: r.installScript)
         Task {
-            let result = await Task.detached {
-                ProcessRunner().run("/usr/bin/osascript", ["-e", script], stdin: nil)
-            }.value
+            let result = await runAdmin(script)
             await refresh()
             checkInstalledFiles()
             busy = false
-            // -128: the user cancelled the password prompt, not an error.
-            if result.status != 0 && !result.err.contains("(-128)") {
-                let msg = result.err.trimmingCharacters(in: .whitespacesAndNewlines)
+            if case .failed(let msg) = result {
                 fail(msg.isEmpty ? "Installation échouée." : msg, title: "Installation impossible")
             }
         }
@@ -221,21 +217,10 @@ final class TunnelStore: ObservableObject {
 
     private var editor: EditorWindowController?
 
-    private enum AdminResult {
-        case ok(String)
-        case cancelled
-        case failed(String)
-    }
-
-    /// Runs an administrator AppleScript. The output (an exported config) is never logged.
-    private func runAdmin(_ script: String) async -> AdminResult {
-        let result = await Task.detached {
-            ProcessRunner().run("/usr/bin/osascript", ["-e", script], stdin: nil)
-        }.value
-        if result.status == 0 { return .ok(result.out) }
-        // -128: the user cancelled the password prompt, not an error.
-        if result.err.contains("(-128)") { return .cancelled }
-        return .failed(ConfEditor.adminErrorMessage(result.err))
+    /// Runs an administrator AppleScript (on osascript's stdin). The output (an
+    /// exported config) is never logged.
+    private func runAdmin(_ script: String) async -> AdminOutcome {
+        await Task.detached { AdminScript.run(script, runner: ProcessRunner()) }.value
     }
 
     /// Reads a tunnel's full config through the administrator prompt; nil on cancel or error.
@@ -534,19 +519,16 @@ final class TunnelStore: ObservableObject {
             fail((error as? ImportError)?.message ?? "Import impossible.", title: "Import impossible")
             return
         }
-        let result = await Task.detached {
-            ProcessRunner().run("/usr/bin/osascript", ["-e", script], stdin: nil)
-        }.value
+        let result = await runAdmin(script)
         await refresh()
         busy = false
-        // -128: the user cancelled the password prompt, not an error.
-        if result.status != 0 {
-            if result.err.contains("(-128)") { return }
-            let msg = result.err.trimmingCharacters(in: .whitespacesAndNewlines)
+        switch result {
+        case .cancelled: return
+        case .failed(let msg):
             fail(msg.isEmpty ? "Import échoué." : msg, title: "Import impossible")
-            return
+        case .ok(let out):
+            reportBatch(plan.items, outcomes: Importer.parseBatchOutput(out), note: note)
         }
-        reportBatch(plan.items, outcomes: Importer.parseBatchOutput(result.out), note: note)
     }
 
     private func reportBatch(_ items: [ImportItem], outcomes: [ImportOutcome], note: String? = nil) {
