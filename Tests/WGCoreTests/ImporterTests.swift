@@ -121,61 +121,78 @@ private func item(_ name: String, _ text: String = sample, original: String? = n
     ImportItem(originalName: original ?? name + ".conf", name: name, content: Data(text.utf8))
 }
 
-private func expectedStep(_ name: String, _ text: String) -> String {
-    let b64 = Data(text.utf8).base64EncodedString()
-    return "if e=$(/usr/bin/printf %s '\(b64)' | /usr/bin/base64 -D | '\(helper)' import '\(name)' 2>&1 >/dev/null);"
+private let reader = try! ConfReader.asUser("val")
+
+/// Stands in for ConfStaging: records the contents, returns /stage/N.conf.
+private final class FakeStage {
+    var staged: [Data] = []
+    func stage(_ d: Data) -> String {
+        staged.append(d)
+        return "/stage/\(staged.count).conf"
+    }
+}
+
+private func batch(_ items: [ImportItem], _ stage: FakeStage = FakeStage(), helperPath: String = helper) throws -> String {
+    try Importer.batchCommand(items: items, reader: reader, helperPath: helperPath, stage: stage.stage)
+}
+
+private func expectedStep(_ name: String, _ file: String) -> String {
+    "if e=$({ /usr/bin/sudo -n -u 'val' -- /bin/cat -- '\(file)' | '\(helper)' import '\(name)' >/dev/null; } 2>&1);"
         + " then /usr/bin/printf 'OK %s\\\\n' '\(name)';"
         + " else /usr/bin/printf 'FAIL %s %s\\\\n' '\(name)' \\\"$(/usr/bin/printf %s \\\"$e\\\" | /usr/bin/tr '\\\\r\\\\n' '  ')\\\"; fi"
 }
 
 @Test func batchCommandExactOutput() throws {
     let other = sample + "MTU = 1380\n"
-    let s = try Importer.batchCommand(items: [item("home"), item("work", other)], helperPath: helper)
-    let want = "do shell script \"" + expectedStep("home", sample) + "; " + expectedStep("work", other)
-        + "; exit 0\" with administrator privileges"
+    let s = try batch([item("home"), item("work", other)])
+    let want = "do shell script \"set -o pipefail || exit 1; " + expectedStep("home", "/stage/1.conf") + "; "
+        + expectedStep("work", "/stage/2.conf") + "; exit 0\" with administrator privileges"
     #expect(s == want)
 }
 
-@Test func batchCommandCarriesEachContent() throws {
-    let other = sample + "MTU = 1380\n"
-    let s = try Importer.batchCommand(items: [item("a"), item("b", other)], helperPath: helper)
-    let b64s = s.components(separatedBy: "/usr/bin/printf %s '").dropFirst()
-        .map { String($0.prefix { $0 != "'" }) }
-    #expect(b64s.compactMap { Data(base64Encoded: $0) } == [Data(sample.utf8), Data(other.utf8)])
+@Test func batchCommandStagesContentNotInScript() throws {
+    let other = sample + "MTU = 1380\n# it's \"$(id)\" `x` \\\n"
+    let stage = FakeStage()
+    let s = try batch([item("a"), item("b", other)], stage)
+    #expect(stage.staged == [Data(sample.utf8), Data(other.utf8)])
+    for raw in [sample, other, "PrivateKey", "base64", Data(sample.utf8).base64EncodedString(), "$(id)"] {
+        #expect(!s.contains(raw), "\(raw)")
+    }
+    #expect(s.contains("/usr/bin/sudo -n -u 'val' -- /bin/cat -- '/stage/1.conf' |"))
+    #expect(s.contains("/usr/bin/sudo -n -u 'val' -- /bin/cat -- '/stage/2.conf' |"))
 }
 
-@Test func batchCommandValidatesEachItem() {
+@Test func batchCommandValidatesEachItemBeforeStaging() {
+    let stage = FakeStage()
     #expect(throws: ImportError.item("x y.conf", .invalidName)) {
-        try Importer.batchCommand(items: [item("ok"), item("x y")], helperPath: helper)
+        try batch([item("ok"), item("x y")], stage)
     }
     #expect(throws: ImportError.item("big.conf", .tooLarge)) {
         let big = ImportItem(originalName: "big.conf", name: "big",
                              content: Data(repeating: 0x23, count: Importer.maxBytes + 1))
-        try Importer.batchCommand(items: [big], helperPath: helper)
+        try batch([big], stage)
     }
     #expect(throws: ImportError.item("bin.conf", .notUTF8)) {
-        try Importer.batchCommand(
-            items: [ImportItem(originalName: "bin.conf", name: "bin", content: Data([0xff, 0xfe]))],
-            helperPath: helper)
+        try batch([ImportItem(originalName: "bin.conf", name: "bin", content: Data([0xff, 0xfe]))], stage)
     }
     #expect(throws: ImportError.item("bad.conf", .invalidConfig(.forbiddenKey("PostUp", line: 4)))) {
-        try Importer.batchCommand(items: [item("bad", sample + "PostUp = id\n")], helperPath: helper)
+        try batch([item("ok"), item("bad", sample + "PostUp = id\n")], stage)
     }
-}
-
-@Test func batchCommandRefusesDuplicateNames() {
-    #expect(throws: ImportError.duplicateName("Home")) {
-        try Importer.batchCommand(items: [item("home"), item("Home")], helperPath: helper)
-    }
+    #expect(throws: ImportError.duplicateName("Home")) { try batch([item("home"), item("Home")], stage) }
+    #expect(stage.staged.isEmpty)
 }
 
 @Test func batchCommandSizeLimits() throws {
-    #expect(throws: ImportError.emptyBatch) { try Importer.batchCommand(items: [], helperPath: helper) }
+    #expect(throws: ImportError.emptyBatch) { try batch([]) }
     let full = (1...Importer.maxBatch).map { item("t\($0)") }
-    _ = try Importer.batchCommand(items: full, helperPath: helper)
-    #expect(throws: ImportError.tooManyItems) {
-        try Importer.batchCommand(items: full + [item("extra")], helperPath: helper)
-    }
+    _ = try batch(full)
+    #expect(throws: ImportError.tooManyItems) { try batch(full + [item("extra")]) }
+}
+
+@Test func batchOverBudgetRefused() {
+    let huge = "/" + String(repeating: "h", count: Importer.maxScriptBytes)
+    #expect(throws: ImportError.batchTooLarge) { try batch([item("a")], helperPath: huge) }
+    #expect(ImportError.batchTooLarge.message == "Lot trop volumineux, à importer séparément.")
 }
 
 @Test func batchErrorMessagesInFrench() {
@@ -210,62 +227,33 @@ private func expectedStep(_ name: String, _ text: String) -> String {
         """
     try script.write(to: fake, atomically: true, encoding: .utf8)
     try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: fake.path)
-    let other = sample + "MTU = 1380\n"
-    let apple = try Importer.batchCommand(items: [item("a"), item("bad"), item("c", other)], helperPath: fake.path)
+    let other = sample + "MTU = 1380\n# it's \"$(id)\" \\\n"
+    let staging = try ConfStaging()
+    defer { staging.remove() }
+    var calls = 0
+    // The test runs as the user already: read without sudo. "gone" points at a
+    // missing file: the read fails, so the helper's success must not count.
+    let apple = try Importer.batchCommand(
+        items: [item("a"), item("bad"), item("c", other), item("gone")],
+        reader: ConfReader(prefix: "/bin/cat --"), helperPath: fake.path,
+        stage: { data in
+            calls += 1
+            return calls == 4 ? staging.directory.path + "/missing.conf" : try staging.stage(data)
+        })
     // Undo the AppleScript string literal to get the shell command back.
     let body = String(apple.dropFirst("do shell script \"".count).dropLast("\" with administrator privileges".count))
     let shell = body.replacingOccurrences(of: "\\\"", with: "\"").replacingOccurrences(of: "\\\\", with: "\\")
     let r = ProcessRunner().run("/bin/sh", ["-c", shell], stdin: nil)
     #expect(r.status == 0)
-    #expect(Importer.parseBatchOutput(r.out) == [.imported("a"), .failed("bad", reason: "suite x"), .imported("c")])
+    let out = Importer.parseBatchOutput(r.out)
+    #expect(out.prefix(3) == [.imported("a"), .failed("bad", reason: "suite x"), .imported("c")])
+    guard out.count == 4, case .failed("gone", let reason) = out[3] else {
+        Issue.record("gone: \(out)")
+        return
+    }
+    #expect(reason.contains("missing.conf"))
     #expect(try Data(contentsOf: dir.appendingPathComponent("a")) == Data(sample.utf8))
     #expect(try Data(contentsOf: dir.appendingPathComponent("c")) == Data(other.utf8))
-}
-
-// MARK: Script size budget
-
-/// A valid config of about `bytes` bytes (padded with comment lines).
-private func bigConfig(_ bytes: Int) -> String {
-    var s = sample
-    let line = "# " + String(repeating: "x", count: 97) + "\n"
-    while s.utf8.count + line.utf8.count <= bytes { s += line }
-    return s
-}
-
-@Test func fitBatchKeepsWhatFitsInOrder() throws {
-    let items = (1...20).map { item("t\($0)", bigConfig(60 * 1024)) }
-    let fit = try Importer.fitBatch(items, helperPath: helper)
-    #expect(!fit.kept.isEmpty && !fit.overflow.isEmpty)
-    #expect(fit.kept + fit.overflow == items)
-    let script = try Importer.batchCommand(items: fit.kept, helperPath: helper)
-    #expect(script.utf8.count <= Importer.maxScriptBytes)
-    // One more item would not fit.
-    let more = Importer.scriptSize(items: fit.kept + [fit.overflow[0]], helperPath: helper)
-    #expect(more > Importer.maxScriptBytes)
-}
-
-@Test func fitBatchKeepsNormalBatch() throws {
-    let items = [item("a"), item("b"), item("c")]
-    let fit = try Importer.fitBatch(items, helperPath: helper)
-    #expect(fit.kept == items)
-    #expect(fit.overflow.isEmpty)
-}
-
-@Test func scriptSizeIsExact() throws {
-    let items = [item("a"), item("b", bigConfig(5000)), item("c")]
-    #expect(Importer.scriptSize(items: items, helperPath: helper)
-        == (try Importer.batchCommand(items: items, helperPath: helper)).utf8.count)
-}
-
-@Test func batchOverBudgetRefused() {
-    let items = (1...20).map { item("t\($0)", bigConfig(60 * 1024)) }
-    #expect(throws: ImportError.batchTooLarge) { try Importer.batchCommand(items: items, helperPath: helper) }
-    #expect(ImportError.batchTooLarge.message == "Lot trop volumineux, à importer séparément.")
-}
-
-@Test func fitBatchRefusesWhenFirstItemCannotFit() {
-    let huge = "/" + String(repeating: "h", count: Importer.maxScriptBytes)
-    #expect(throws: ImportError.batchTooLarge) { try Importer.fitBatch([item("a")], helperPath: huge) }
 }
 
 @Test func failureSummaryForMenu() {

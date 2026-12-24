@@ -111,8 +111,12 @@ public enum Importer {
     /// One administrator prompt for the whole batch. Each item is imported in turn;
     /// a failure does not stop the others. Each prints "OK NAME" or
     /// "FAIL NAME REASON" (helper message on one line); read it with `parseBatchOutput`.
+    /// Every item is validated first; then `stage` writes each content to a private
+    /// file and returns its path, which root reads through `reader` (as the user).
+    /// No content is ever on a command line.
     public static func batchCommand(
-        items: [ImportItem], helperPath: String = "/usr/local/libexec/wg-multi/helper"
+        items: [ImportItem], reader: ConfReader, helperPath: String = "/usr/local/libexec/wg-multi/helper",
+        stage: (Data) throws -> String
     ) throws -> String {
         guard !items.isEmpty else { throw ImportError.emptyBatch }
         guard items.count <= maxBatch else { throw ImportError.tooManyItems }
@@ -124,57 +128,28 @@ public enum Importer {
             // Config files live on a case-insensitive volume.
             guard seen.insert(it.name.lowercased()).inserted else { throw ImportError.duplicateName(it.name) }
         }
-        let script = scriptPrefix + steps(items, helperPath: helperPath).joined(separator: stepSeparator)
-            + scriptSuffix
+        let helper = Installer.shellQuoted(helperPath)
+        var steps: [String] = []
+        for it in items {
+            let file = try stage(it.content)
+            let name = Installer.shellQuoted(it.name)
+            // pipefail (set below): a failed read must not import an empty config.
+            steps.append("if e=$({ \(reader.command(file)) | \(helper) import \(name) >/dev/null; } 2>&1);"
+                + " then /usr/bin/printf 'OK %s\\n' \(name);"
+                + " else /usr/bin/printf 'FAIL %s %s\\n' \(name)"
+                + " \"$(/usr/bin/printf %s \"$e\" | /usr/bin/tr '\\r\\n' '  ')\"; fi")
+        }
+        // Without pipefail (a /bin/sh lacking it), stop before importing anything.
+        let shell = "set -o pipefail || exit 1; " + steps.joined(separator: "; ") + "; exit 0"
+        let script = "do shell script \"\(Installer.appleScriptEscaped(shell))\" with administrator privileges"
         guard script.utf8.count <= maxScriptBytes else { throw ImportError.batchTooLarge }
         return script
     }
 
-    /// Budget for the whole AppleScript (UTF-8 bytes): osascript -e and then sh -c
-    /// get it as one argument, and ARG_MAX is 1 MiB.
+    /// Budget for the whole AppleScript (UTF-8 bytes): do shell script hands it to
+    /// sh -c as one argument, and ARG_MAX is 1 MiB. Configs are no longer in it, so
+    /// with at most `maxBatch` items only absurdly long paths could reach it.
     public static let maxScriptBytes = 512 * 1024
-
-    /// Splits `items`, in order, into the ones that fit in `maxScriptBytes` and
-    /// the rest (from the first that does not fit). Throws if none fits.
-    public static func fitBatch(
-        _ items: [ImportItem], helperPath: String = "/usr/local/libexec/wg-multi/helper"
-    ) throws -> (kept: [ImportItem], overflow: [ImportItem]) {
-        let fixed = scriptPrefix.utf8.count + scriptSuffix.utf8.count
-        var total = fixed, count = 0
-        for step in steps(items, helperPath: helperPath) {
-            let add = step.utf8.count + (count == 0 ? 0 : stepSeparator.utf8.count)
-            if total + add > maxScriptBytes { break }
-            total += add
-            count += 1
-        }
-        guard count > 0 || items.isEmpty else { throw ImportError.batchTooLarge }
-        return (Array(items.prefix(count)), Array(items.dropFirst(count)))
-    }
-
-    /// Size in UTF-8 bytes of the script `batchCommand` would build (no validation).
-    public static func scriptSize(items: [ImportItem], helperPath: String = "/usr/local/libexec/wg-multi/helper") -> Int {
-        let parts = steps(items, helperPath: helperPath)
-        return scriptPrefix.utf8.count + scriptSuffix.utf8.count
-            + parts.reduce(0) { $0 + $1.utf8.count } + max(0, parts.count - 1) * stepSeparator.utf8.count
-    }
-
-    private static let scriptPrefix = "do shell script \""
-    private static let scriptSuffix = Installer.appleScriptEscaped("; exit 0") + "\" with administrator privileges"
-    private static let stepSeparator = Installer.appleScriptEscaped("; ")
-
-    /// Each item's shell step, already escaped for the AppleScript string.
-    private static func steps(_ items: [ImportItem], helperPath: String) -> [String] {
-        let helper = Installer.shellQuoted(helperPath)
-        return items.map { it in
-            let name = Installer.shellQuoted(it.name)
-            let step = "if e=$(/usr/bin/printf %s \(Installer.shellQuoted(it.content.base64EncodedString()))"
-                + " | /usr/bin/base64 -D | \(helper) import \(name) 2>&1 >/dev/null);"
-                + " then /usr/bin/printf 'OK %s\\n' \(name);"
-                + " else /usr/bin/printf 'FAIL %s %s\\n' \(name)"
-                + " \"$(/usr/bin/printf %s \"$e\" | /usr/bin/tr '\\r\\n' '  ')\"; fi"
-            return Installer.appleScriptEscaped(step)
-        }
-    }
 
     /// At most `limit` lines, then « … et N autres », so an alert stays on screen.
     public static func capped(_ lines: [String], limit: Int = 15) -> [String] {

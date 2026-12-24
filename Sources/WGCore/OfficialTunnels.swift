@@ -76,7 +76,7 @@ public enum OfficialTunnels {
                 unread.append(SkippedFile(path: name, reason: e.message))
             }
         }
-        var plan = try Importer.plan(candidates, existing: existing)
+        var plan = Importer.plan(candidates, existing: existing)
         plan.skipped = unread + plan.skipped
         return plan
     }

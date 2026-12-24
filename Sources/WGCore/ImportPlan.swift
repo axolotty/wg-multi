@@ -36,8 +36,8 @@ public struct ImportPlan: Equatable, Sendable {
 
 extension Importer {
     /// Names each valid candidate (free among `existing` and the batch); invalid ones
-    /// are skipped, and so are the last ones when the admin command would be too large.
-    public static func plan(_ candidates: [ImportCandidate], existing: Set<String>) throws -> ImportPlan {
+    /// are skipped, and so are those beyond `maxBatch`.
+    public static func plan(_ candidates: [ImportCandidate], existing: Set<String>) -> ImportPlan {
         var plan = ImportPlan()
         var taken = existing
         for c in candidates {
@@ -54,11 +54,6 @@ extension Importer {
             plan.items.append(ImportItem(originalName: c.label, name: name, content: c.content))
             if name != c.wantedName { plan.renamed.append(.init(from: c.label, to: name)) }
         }
-        let fit = try fitBatch(plan.items)
-        let dropped = Set(fit.overflow.map(\.originalName))
-        plan.items = fit.kept
-        plan.renamed.removeAll { dropped.contains($0.from) }
-        plan.skipped += fit.overflow.map { SkippedFile(path: $0.originalName, reason: ImportError.batchTooLarge.message) }
         return plan
     }
 }

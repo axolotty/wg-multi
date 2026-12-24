@@ -385,12 +385,7 @@ final class TunnelStore: ObservableObject {
         busy = true
         Task {
             let (found, unread) = await Task.detached { Self.gatherConfs(urls) }.value
-            let plan: ImportPlan
-            do { plan = try Importer.plan(found.map(ImportCandidate.init(file:)), existing: existing) } catch {
-                busy = false
-                fail((error as? ImportError)?.message ?? "Import impossible.", title: "Import impossible")
-                return
-            }
+            let plan = Importer.plan(found.map(ImportCandidate.init(file:)), existing: existing)
             await runImport(plan, unread: unread, skippedTitle: "Fichiers ignorés :",
                             nothingFound: "Aucune configuration .conf trouvée.")
         }
@@ -513,12 +508,25 @@ final class TunnelStore: ObservableObject {
                 return
             }
         }
+        // The configs go to root as private files read with the user's rights,
+        // never on a command line.
+        let staging: ConfStaging
         let script: String
-        do { script = try Importer.batchCommand(items: plan.items) } catch {
+        do {
+            staging = try ConfStaging()
+            do {
+                script = try Importer.batchCommand(items: plan.items, reader: try ConfReader.asUser(NSUserName()),
+                                                   stage: staging.stage)
+            } catch {
+                staging.remove()
+                throw error
+            }
+        } catch {
             busy = false
-            fail((error as? ImportError)?.message ?? "Import impossible.", title: "Import impossible")
+            fail(Self.stagingMessage(error) ?? "Import impossible.", title: "Import impossible")
             return
         }
+        defer { staging.remove() }
         let result = await runAdmin(script)
         await refresh()
         busy = false
@@ -529,6 +537,13 @@ final class TunnelStore: ObservableObject {
         case .ok(let out):
             reportBatch(plan.items, outcomes: Importer.parseBatchOutput(out), note: note)
         }
+    }
+
+    /// French text for a failure while staging or building an admin command.
+    private nonisolated static func stagingMessage(_ error: Error) -> String? {
+        if let e = error as? ImportError { return e.message }
+        if let e = error as? PrivateFileError { return "Fichier temporaire impossible : \(e.message)." }
+        return nil
     }
 
     private func reportBatch(_ items: [ImportItem], outcomes: [ImportOutcome], note: String? = nil) {
