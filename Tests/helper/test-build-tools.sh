@@ -201,6 +201,40 @@ for v in GONOSUMDB GONOSUMCHECK GOPRIVATE GOINSECURE GONOPROXY \
 done
 expect "go_env: hostile values gone" sh -c '! printf %s "$1" | grep -q evil' _ "$OUT"
 
+# --- GNU mirror fallback ----------------------------------------------------
+fn gnu_mirror_url https://ftp.gnu.org/gnu/bash/bash-5.3.tar.gz
+expect "gnu_mirror_url: tarball on ftpmirror.gnu.org" \
+  [ "$CODE:$OUT" = "0:https://ftpmirror.gnu.org/bash/bash-5.3.tar.gz" ]
+fn gnu_mirror_url https://ftp.gnu.org/gnu/bash/bash-5.3-patches/bash53-001
+expect "gnu_mirror_url: patch on ftpmirror.gnu.org" \
+  [ "$CODE:$OUT" = "0:https://ftpmirror.gnu.org/bash/bash-5.3-patches/bash53-001" ]
+fn gnu_mirror_url https://git.zx2c4.com/wireguard-tools
+expect_fail "gnu_mirror_url: no mirror outside ftp.gnu.org/gnu/"
+fn gnu_mirror_url https://ftp.gnu.org/gnu.evil/x
+expect_fail "gnu_mirror_url: no mirror for a look-alike path"
+
+# fetch_gnu with a stub fetch that logs each URL and fails on the given ones.
+fetch_stub() { # fetch_stub FAILING-URLS URL DEST
+  OUT="$(/bin/bash -c '. "$1"; fails="$2"
+    fetch() { echo "GET $1"; case " $fails " in *" $1 "*) return 1 ;; esac; printf x > "$2"; }
+    fetch_gnu "$3" "$4"' _ "$SCRIPT" "$@" 2>&1)"
+  CODE=$?
+}
+U=https://ftp.gnu.org/gnu/bash/bash-5.3.tar.gz
+M=https://ftpmirror.gnu.org/bash/bash-5.3.tar.gz
+fetch_stub "" "$U" "$ROOT/g1"
+expect_code 0 "fetch_gnu: primary ok -> 0"
+expect "fetch_gnu: primary ok, mirror not tried" [ "$(printf '%s\n' "$OUT" | grep -c '^GET ')" = 1 ]
+fetch_stub "$U" "$U" "$ROOT/g2"
+expect_code 0 "fetch_gnu: primary down, mirror ok -> 0"
+expect "fetch_gnu: mirror tried after primary" \
+  [ "$(printf '%s\n' "$OUT" | grep '^GET ' | tr '\n' ' ')" = "GET $U GET $M " ]
+fetch_stub "$U $M" "$U" "$ROOT/g3"
+expect_fail "fetch_gnu: both down -> failure"
+fetch_stub "https://example.org/x" "https://example.org/x" "$ROOT/g4"
+expect_fail "fetch_gnu: no mirror for another host -> failure"
+expect "fetch_gnu: other host tried once" [ "$(printf '%s\n' "$OUT" | grep -c '^GET ')" = 1 ]
+
 # --- work dir cleanup -------------------------------------------------------
 # Go leaves its module cache read-only; the EXIT cleanup must still remove
 # the work dir and keep the script's own exit status.

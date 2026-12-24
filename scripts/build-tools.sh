@@ -216,9 +216,30 @@ arm_cleanup() {
 
 # --- build ------------------------------------------------------------------
 
-# fetch URL DEST: download over https only.
+# fetch URL DEST: download over https only (redirects included: --proto also
+# limits them). A mirror that does not answer is given up after 30 s.
 fetch() {
-  curl -fsSL --proto '=https' --tlsv1.2 --retry 3 -o "$2" "$1"
+  curl -fsSL --proto '=https' --tlsv1.2 --connect-timeout 30 --retry 3 -o "$2" "$1"
+}
+
+# gnu_mirror_url URL: the ftpmirror.gnu.org URL of a https://ftp.gnu.org/gnu/
+# URL; fails for any other URL.
+gnu_mirror_url() {
+  case "$1" in
+    https://ftp.gnu.org/gnu/?*) printf 'https://ftpmirror.gnu.org/%s\n' "${1#https://ftp.gnu.org/gnu/}" ;;
+    *) return 1 ;;
+  esac
+}
+
+# fetch_gnu URL DEST: fetch URL, else its ftpmirror.gnu.org copy. The caller
+# checks the sha256 pinned in tools.lock either way.
+fetch_gnu() {
+  local mirror
+  fetch "$1" "$2" && return 0
+  mirror="$(gnu_mirror_url "$1")" || return 1
+  warn "download failed from $1, trying $mirror"
+  rm -f "$2"
+  fetch "$mirror" "$2"
 }
 
 # logged LOG CMD...: run CMD with its output in LOG; show the end on failure.
@@ -305,12 +326,12 @@ main() {
 $(lock_get "$LOCK" tarball bash)
 EOF
   say "bash $bver: download and verify"
-  fetch "$burl" "$dl/bash.tar.gz" || die "download failed: $burl"
+  fetch_gnu "$burl" "$dl/bash.tar.gz" || die "download failed: $burl"
   verify_sha256 "$dl/bash.tar.gz" "$bpin" || die "bash tarball does not match tools.lock"
   printf 'bash %s %s sha256 %s\n' "$bver" "$burl" "$bpin" >> "$sources"
   while read -r pver ppin purl; do
     [ -n "$pver" ] || continue
-    fetch "$purl" "$dl/patch-$pver" || die "download failed: $purl"
+    fetch_gnu "$purl" "$dl/patch-$pver" || die "download failed: $purl"
     verify_sha256 "$dl/patch-$pver" "$ppin" || die "bash patch $pver does not match tools.lock"
     printf 'bash-patch %s %s sha256 %s\n' "$pver" "$purl" "$ppin" >> "$sources"
     npatch=$((npatch + 1))
