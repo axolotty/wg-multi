@@ -13,7 +13,8 @@
 # is extracted or built; any mismatch stops the build. All work happens in a
 # fresh temporary directory, never in the repository. Runs as a normal user
 # and needs the Command Line Tools (cc, make, patch, otool, codesign), curl,
-# git, and Go for wireguard-go.
+# git, and Go for wireguard-go. The builds run in a clean environment (see
+# c_env and go_env); Go modules are fetched into a fresh cache and verified.
 #
 # The functions can be sourced on their own (the build runs only when the
 # file is executed), which the offline tests use.
@@ -173,6 +174,24 @@ c_env() {
     MACOSX_DEPLOYMENT_TARGET=14.0 "$@"
 }
 
+# go_env WORK GODIR CMD...: run CMD for the Go build. GODIR (the bin
+# directory of the Go toolchain) comes first on PATH. Module and build
+# caches are fresh in WORK, so nothing cached by an earlier build is
+# trusted; modules come from the official proxy and are checked against
+# go.sum and the checksum database; go.mod is never rewritten; the local
+# toolchain is used as is, never a downloaded one; go env files and
+# workspaces are ignored.
+go_env() {
+  local work="$1" godir="$2"; shift 2
+  env -i PATH="$godir:$SYS_PATH" HOME="$work/home" TMPDIR="$work/tmp" LC_ALL=C \
+    MACOSX_DEPLOYMENT_TARGET=14.0 \
+    GOENV=off GOWORK=off GOTOOLCHAIN=local \
+    GOMODCACHE="$work/gomod" GOPATH="$work/gopath" GOCACHE="$work/gocache" \
+    GOFLAGS="-mod=readonly -trimpath" \
+    GOPROXY=https://proxy.golang.org GOSUMDB=sum.golang.org \
+    "$@"
+}
+
 # --- build ------------------------------------------------------------------
 
 # fetch URL DEST: download over https only.
@@ -244,6 +263,21 @@ main() {
   local sources="$stage/SOURCES.txt"
   printf '# Sources of the WG-multi bundled tools, verified by build-tools.sh.\n' > "$sources"
 
+  # Go: resolve the toolchain once; it is then run only through go_env with
+  # its own bin directory on PATH.
+  local godir="" gover=""
+  if [ "$skip_go" = 0 ]; then
+    local gobin goroot
+    gobin="$(command -v go)"
+    case "$gobin" in /*) ;; *) die "go must resolve to an absolute path, got: $gobin" ;; esac
+    goroot="$(go_env "$work" /var/empty "$gobin" env GOROOT)" || die "cannot query GOROOT from $gobin"
+    case "$goroot" in /*) ;; *) die "unexpected GOROOT: $goroot" ;; esac
+    godir="$goroot/bin"
+    [ -x "$godir/go" ] || die "no go binary in $godir"
+    gover="$(go_env "$work" "$godir" go version)" || die "cannot run $godir/go"
+    say "Go toolchain: $gover ($godir)"
+  fi
+
   # bash: download and verify the tarball and every patch, then build.
   local bver bpin burl pver ppin purl npatch=0
   read -r bver bpin burl <<EOF
@@ -306,8 +340,13 @@ EOF
     say "wireguard-go $tag: clone and verify"
     used="$(clone_pinned wireguard-go "$src/wireguard-go")"
     printf 'wireguard-go %s %s commit %s\n' "$tag" "$used" "$pin" >> "$sources"
-    say "wireguard-go $tag: build ($(go version))"
-    logged "$work/wireguard-go-make.log" make -C "$src/wireguard-go"
+    printf 'go-toolchain %s\n' "$gover" >> "$sources"
+    say "wireguard-go $tag: download and verify modules"
+    (cd "$src/wireguard-go" && logged "$work/go-mod-download.log" go_env "$work" "$godir" go mod download)
+    (cd "$src/wireguard-go" && logged "$work/go-mod-verify.log" go_env "$work" "$godir" go mod verify)
+    say "go mod verify: $(cat "$work/go-mod-verify.log")"
+    say "wireguard-go $tag: build"
+    logged "$work/wireguard-go-make.log" go_env "$work" "$godir" make -C "$src/wireguard-go"
     cp "$src/wireguard-go/wireguard-go" "$stage/wireguard-go"
     bins="$bins wireguard-go"
   fi
