@@ -260,6 +260,10 @@ cmd_updown() { # cmd_updown up|down NAME
 # One line per running tunnel: NAME<TAB>IFACE<TAB>RX<TAB>TX, bytes summed over
 # peers. "wg show IFACE transfer" prints one line per peer:
 # public-key<TAB>rx<TAB>tx.
+# RUN_DIR is not trust-checked: it is created by wg-quick, and the helper only
+# reads it. A forged .name file can at most make the helper query another
+# utunN interface (names must match the tunnel regex, interfaces ^utun[0-9]+$)
+# and report its counters; nothing from it reaches a shell or a file write.
 cmd_status() {
   local f name iface out pub rx tx sum_rx sum_tx
   require_tool wg
