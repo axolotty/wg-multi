@@ -96,13 +96,26 @@ jobs:
           fetch_gnu "$burl" "$src/bash-$bver.tar.gz" || exit 1
           verify_sha256 "$src/bash-$bver.tar.gz" "$bpin" || exit 1
 
+          want="$(lock_lines "$LOCK" | awk '$1=="patch" && $2=="bash"' | wc -l | tr -d ' ')"
+          if [ "$want" -lt 1 ]; then
+            echo "::error::tools.lock lists no bash patch"
+            exit 1
+          fi
           pdir="bash-$bver-patches"
           mkdir "$src/$pdir"
+          got=0
           while read -r pver ppin purl; do
             f="$src/$pdir/${purl##*/}"
             fetch_gnu "$purl" "$f" || exit 1
             verify_sha256 "$f" "$ppin" || exit 1
+            got=$((got + 1))
           done < <(lock_lines "$LOCK" | awk '$1=="patch" && $2=="bash" {print $3, $4, $5}')
+          files="$(find "$src/$pdir" -type f | wc -l | tr -d ' ')"
+          if [ "$got" != "$want" ] || [ "$files" != "$want" ]; then
+            echo "::error::bash patches: $got verified, $files files, $want in tools.lock"
+            exit 1
+          fi
+          echo "bash patches fetched and verified: $got of $want"
           COPYFILE_DISABLE=1 tar -czf "$src/$pdir.tar.gz" -C "$src" "$pdir"
           rm -rf "${src:?}/$pdir"
 
