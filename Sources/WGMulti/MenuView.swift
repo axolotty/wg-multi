@@ -18,7 +18,11 @@ struct MenuView: View {
             }
             switch store.setup {
             case .ok:
-                EmptyView()
+                if store.helperOutdated {
+                    Divider()
+                    Button("Mettre à jour l'assistant… (mot de passe administrateur)") { store.install() }
+                        .disabled(store.busy)
+                }
             case .helperMissing, .untrusted:
                 Divider()
                 Button("Installer l'assistant…") { store.install() }

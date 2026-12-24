@@ -10,6 +10,8 @@ final class TunnelStore: ObservableObject {
     @Published private(set) var lastError: String?
     @Published private(set) var setup: SetupState = .ok
     @Published private(set) var busy = false
+    /// Installed helper or tools differ from the ones in this app (sha256).
+    @Published private(set) var helperOutdated = false
 
     private let client = HelperClient(runner: ProcessRunner())
     private var polling: Task<Void, Never>?
@@ -22,6 +24,7 @@ final class TunnelStore: ObservableObject {
     /// Refresh now, then every 30 s (keeps the menu-bar icon current).
     func startPolling() {
         guard polling == nil else { return }
+        checkInstalledFiles()
         polling = Task { [weak self] in
             while !Task.isCancelled {
                 await self?.refresh()
@@ -55,6 +58,30 @@ final class TunnelStore: ObservableObject {
     func showActionError(_ message: String) {
         actionError = message
         lastError = message
+    }
+
+    static let installDir = "/usr/local/libexec/wg-multi"
+    static let toolNames = ["bash", "wg", "wg-quick", "wireguard-go"]
+
+    /// Compares the installed helper and tools with this app's copies.
+    func checkInstalledFiles() {
+        guard let r = MenuModel.installResources(resourceURL: Bundle.main.resourceURL),
+              Self.resourcesExist(r)
+        else {
+            helperOutdated = false
+            return
+        }
+        var installed = ["helper": Self.installDir + "/helper"]
+        var bundled = ["helper": r.helper]
+        for t in Self.toolNames {
+            installed[t] = Self.installDir + "/bin/" + t
+            bundled[t] = r.tools + "/" + t
+        }
+        let (i, b) = (installed, bundled)
+        Task {
+            let differing = await Task.detached { FileDigest.differing(installed: i, bundled: b) }.value
+            helperOutdated = !differing.isEmpty
+        }
     }
 
     private static func resourcesExist(_ r: InstallResources?) -> Bool {
@@ -150,6 +177,7 @@ final class TunnelStore: ObservableObject {
                 actionError = msg.isEmpty ? "Installation échouée." : msg
             }
             await refresh()
+            checkInstalledFiles()
             busy = false
         }
     }
