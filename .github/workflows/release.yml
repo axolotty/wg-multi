@@ -36,12 +36,15 @@ jobs:
           persist-credentials: false
           fetch-depth: 0
 
+      # Same rule as SemVer in Sources/WGCore/Update.swift: three parts,
+      # digits only, no leading zero, at most 9 digits each.
       - name: Read version from tag
         id: version
         run: |
           VERSION="${TAG#v}"
-          if [[ ! "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-            echo "::error::tag $TAG is not vMAJOR.MINOR.PATCH"
+          re='^(0|[1-9][0-9]{0,8})\.(0|[1-9][0-9]{0,8})\.(0|[1-9][0-9]{0,8})$'
+          if [ "v$VERSION" != "$TAG" ] || [[ ! "$VERSION" =~ $re ]]; then
+            echo "::error::tag $TAG is not vMAJOR.MINOR.PATCH (no leading zeros, at most 9 digits each)"
             exit 1
           fi
           echo "VERSION=$VERSION" >> "$GITHUB_ENV"
