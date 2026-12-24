@@ -134,7 +134,7 @@ scripts/build-app.sh X.Y.Z
 
 | Logiciel | Version | Licence |
 | --- | --- | --- |
-| bash | 5.3 + 20 patchs officiels (001 à 020) | GPL v3 |
+| bash | 5.3 + 20 patchs officiels (001 à 020) | GPL v3 ou ultérieure |
 | wireguard-tools : `wg-quick` | v1.0.20260223 | GPL-2.0 |
 | wireguard-tools : `wg` | v1.0.20260223 | GPL-2.0 OR MIT |
 | wireguard-go | 0.0.20250522 | MIT |
