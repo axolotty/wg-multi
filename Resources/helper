@@ -344,15 +344,17 @@ read_conf_stdin() {
   chmod 600 "$CONF_TMP"
 }
 
-# import NAME: configuration on stdin, for a new tunnel.
-cmd_import() {
+# Admin command implementations. They trust their caller for authorization
+# (administrator prompt, or a verified signature) and, for import and
+# replace, expect the checked configuration already in CONF_TMP.
+
+# import NAME: configuration in CONF_TMP, for a new tunnel.
+do_import() {
   local f
-  refuse_sudo import
   f="$(conf_path "$1")"
   if [ -e "$f" ] || [ -L "$f" ]; then
     die 1 "le tunnel « $1 » existe déjà"
   fi
-  read_conf_stdin
   # A hard link never replaces an existing file.
   ln "$CONF_TMP" "$f" 2>/dev/null || die 1 "le tunnel « $1 » existe déjà"
 }
@@ -360,30 +362,26 @@ cmd_import() {
 # export NAME: the full configuration, private keys included. No whitelist
 # check, so that the editor can open a hand-placed file and fix it; replace
 # validates on save, and up/down refuse it meanwhile.
-cmd_export() {
+do_export() {
   local f line
-  refuse_sudo export
   f="$(require_conf "$1")"
   while IFS= read -r line || [ -n "$line" ]; do
     printf '%s\n' "$line"
   done < "$f"
 }
 
-# replace NAME: new configuration on stdin for an existing, inactive tunnel.
-cmd_replace() {
+# replace NAME: new configuration in CONF_TMP for an existing, inactive tunnel.
+do_replace() {
   local f
-  refuse_sudo replace
   f="$(require_conf "$1")"
   refuse_active "$1"
-  read_conf_stdin
   mv -f "$CONF_TMP" "$f" || die 1 "remplacement de « $1 » impossible"
   CONF_TMP=""
 }
 
 # rename OLD NEW: OLD must exist and be inactive, NEW must not exist.
-cmd_rename() {
+do_rename() {
   local f g
-  refuse_sudo rename
   f="$(require_conf "$1")"
   refuse_active "$1"
   g="$(conf_path "$2")"
@@ -396,12 +394,35 @@ cmd_rename() {
 }
 
 # delete NAME: remove the configuration of an inactive tunnel.
-cmd_delete() {
+do_delete() {
   local f
-  refuse_sudo delete
   f="$(require_conf "$1")"
   refuse_active "$1"
   rm -f "$f" || die 1 "suppression de « $1 » impossible"
+}
+
+# run_admin CMD ARGS...: arguments already validated by main.
+run_admin() {
+  local cmd="$1"
+  shift
+  case "$cmd" in
+    import) do_import "$1" ;;
+    export) do_export "$1" ;;
+    replace) do_replace "$1" ;;
+    rename) do_rename "$1" "$2" ;;
+    delete) do_delete "$1" ;;
+    *) die 1 "sous-commande non disponible : $cmd" ;;
+  esac
+}
+
+# Direct admin path (administrator prompt): no sudo caller, configuration
+# read from stdin before the command runs.
+cmd_admin() { # cmd_admin CMD ARGS...
+  refuse_sudo "$1"
+  case "$1" in
+    import | replace) read_conf_stdin ;;
+  esac
+  run_admin "$@"
 }
 
 main() {
@@ -430,11 +451,7 @@ main() {
     up | down) cmd_updown "$cmd" "$1" ;;
     status) cmd_status ;;
     version) cmd_version ;;
-    import) cmd_import "$1" ;;
-    export) cmd_export "$1" ;;
-    replace) cmd_replace "$1" ;;
-    rename) cmd_rename "$1" "$2" ;;
-    delete) cmd_delete "$1" ;;
+    import | export | replace | rename | delete) cmd_admin "$cmd" "$@" ;;
     *) die 1 "sous-commande non disponible : $cmd" ;;
   esac
 }
