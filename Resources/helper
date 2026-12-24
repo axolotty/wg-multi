@@ -278,6 +278,30 @@ cmd_version() {
   printf '%s\t%s\n' "$VERSION" "${sum%% *}"
 }
 
+# import NAME: configuration on stdin. Not in sudoers: it is meant to be run
+# through an administrator prompt, so a sudo caller is refused.
+IMPORT_MAX=65536
+IMPORT_TMP=""
+cleanup_import() { if [ -n "$IMPORT_TMP" ]; then rm -f "$IMPORT_TMP"; fi; }
+
+cmd_import() {
+  local f size
+  [ -z "${SUDO_USER+x}" ] || die 1 "import refusé quand le helper est lancé via sudo"
+  f="$(conf_path "$1")"
+  if [ -e "$f" ] || [ -L "$f" ]; then
+    die 1 "le tunnel « $1 » existe déjà"
+  fi
+  trap cleanup_import EXIT
+  IMPORT_TMP="$(mktemp "$CONF_DIR/.import.XXXXXX")" || die 1 "fichier temporaire impossible à créer"
+  head -c $((IMPORT_MAX + 1)) > "$IMPORT_TMP"
+  size="$(stat -f '%z' "$IMPORT_TMP")"
+  [ "$size" -le "$IMPORT_MAX" ] || die 1 "configuration trop volumineuse (max $IMPORT_MAX octets)"
+  check_conf "$IMPORT_TMP"
+  chmod 600 "$IMPORT_TMP"
+  # A hard link never replaces an existing file.
+  ln "$IMPORT_TMP" "$f" 2>/dev/null || die 1 "le tunnel « $1 » existe déjà"
+}
+
 main() {
   [ $# -ge 1 ] || usage
   local cmd="$1"
@@ -299,6 +323,7 @@ main() {
     up | down) cmd_updown "$cmd" "$1" ;;
     status) cmd_status ;;
     version) cmd_version ;;
+    import) cmd_import "$1" ;;
     *) die 1 "sous-commande non disponible : $cmd" ;;
   esac
 }
