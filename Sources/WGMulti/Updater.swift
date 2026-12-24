@@ -232,7 +232,8 @@ enum UpdateInstall {
         else { return .failure(.codesign) }
 
         do {
-            let installed = try fm.replaceItemAt(appURL, withItemAt: newApp, backupItemName: nil, options: [])
+            let installed = try fm.replaceItemAt(appURL, withItemAt: newApp, backupItemName: nil,
+                                              options: .usingNewMetadataOnly)
             return .success(installed ?? appURL)
         } catch {
             return .failure(.replace)
