@@ -271,6 +271,13 @@ cmd_status() {
   done
 }
 
+# VERSION<TAB>sha256 of the helper file actually running.
+cmd_version() {
+  local sum
+  sum="$(run_clean /usr/bin/shasum -a 256 "$SELF_REAL")" || die 1 "calcul du sha256 impossible"
+  printf '%s\t%s\n' "$VERSION" "${sum%% *}"
+}
+
 main() {
   [ $# -ge 1 ] || usage
   local cmd="$1"
@@ -291,6 +298,7 @@ main() {
     show) cmd_show "$1" ;;
     up | down) cmd_updown "$cmd" "$1" ;;
     status) cmd_status ;;
+    version) cmd_version ;;
     *) die 1 "sous-commande non disponible : $cmd" ;;
   esac
 }
