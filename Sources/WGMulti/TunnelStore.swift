@@ -11,6 +11,7 @@ final class TunnelStore: ObservableObject {
 
     private let client = HelperClient(runner: ProcessRunner())
     private var polling: Task<Void, Never>?
+    private var generation = 0
 
     /// Refresh now, then every 30 s (keeps the menu-bar icon current).
     func startPolling() {
@@ -24,8 +25,11 @@ final class TunnelStore: ObservableObject {
     }
 
     func refresh() async {
+        generation += 1
+        let mine = generation
         let client = client
         let snapshot = await Task.detached { MenuModel.load(client: client) }.value
+        guard mine == generation else { return }  // a newer refresh supersedes this one
         apply(snapshot)
     }
 
