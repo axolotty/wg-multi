@@ -351,11 +351,11 @@ EOF
     bins="$bins wireguard-go"
   fi
 
-  local b
+  local b msg
   for b in $bins; do
     check_deps "$stage/$b" || die "$b links outside /usr/lib and /System/Library"
-    codesign -s - --force "$stage/$b" 2>/dev/null || die "codesign failed: $b"
-    codesign -v "$stage/$b" || die "signature check failed: $b"
+    msg="$(codesign -s - --force "$stage/$b" 2>&1)" || die "codesign failed: $b: $msg"
+    msg="$(codesign -v "$stage/$b" 2>&1)" || die "signature check failed: $b: $msg"
   done
   chmod 755 "$stage"/bash "$stage"/wg "$stage"/wg-quick
   [ "$skip_go" = 1 ] || chmod 755 "$stage/wireguard-go"
