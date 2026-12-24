@@ -45,10 +45,11 @@ private func check(_ cand: WGConfig, active: [String: WGConfig] = [:],
 @Test func defaultRouteAcrossFamiliesIsWarning() {
     let r = check(cfg(allowed: ["0.0.0.0/0"]), active: ["bureau": cfg(allowed: ["::/0"])])
     #expect(r.blocking.isEmpty)
-    #expect(r.warnings.count == 1)
-    #expect(r.warnings[0].contains("bureau"))
+    #expect(r.warnings == ["Route par défaut IPv4 ici, IPv6 chez « bureau » : IPv4 passera par ce tunnel, IPv6 par l'autre."])
     let r2 = check(cfg(allowed: ["::/0"]), active: ["bureau": cfg(allowed: ["0.0.0.0/0"])])
-    #expect(r2.blocking.isEmpty && r2.warnings.count == 1)
+    #expect(r2.blocking.isEmpty)
+    #expect(r2.warnings == ["Route par défaut IPv6 ici, IPv4 chez « bureau » : IPv6 passera par ce tunnel, IPv4 par l'autre."])
+    #expect(!(r.warnings + r2.warnings).contains { $0.contains("partagé") })
 }
 
 @Test func tableOffIgnoresRoutes() {

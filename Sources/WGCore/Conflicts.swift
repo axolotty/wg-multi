@@ -50,8 +50,10 @@ public enum ConflictChecker {
             }
             if (myV4 && !theirV4 && theirV6 && !myV6) || (myV6 && !theirV6 && theirV4 && !myV4) {
                 let (here, there) = myV4 ? ("IPv4", "IPv6") : ("IPv6", "IPv4")
+                // wg-quick installs only the default route of each family it is given.
                 report.warnings.append(
-                    "Route par défaut (\(here)) ici, mais « \(name) » a la sienne en \(there) : le trafic sera partagé.")
+                    "Route par défaut \(here) ici, \(there) chez « \(name) » : "
+                        + "\(here) passera par ce tunnel, \(there) par l'autre.")
             }
 
             var pairs: [String] = []
