@@ -195,6 +195,17 @@ run_stdin "$ROOT/good.in" import '.hidden'; expect_code 2 "import rejects name s
 run_stdin "$ROOT/big.in" import bigtun; expect_code 1 "import refuses input over 64 KiB"
 if [ -e "$CONF/bigtun.conf" ]; then fail "oversized import leaves no file"; else ok "oversized import leaves no file"; fi
 if ls "$CONF"/.import* >/dev/null 2>&1; then fail "no temp files left in conf dir"; else ok "no temp files left in conf dir"; fi
+# Empty or incomplete input (e.g. a failed read upstream of the pipe) is refused.
+: > "$ROOT/empty.in"
+printf '# only a comment\n\n   \n' > "$ROOT/comment.in"
+printf '[Peer]\nPublicKey = cHVibGlj\nAllowedIPs = 10.0.0.0/24\n' > "$ROOT/peeronly.in"
+printf '[Interface]\nAddress = 10.0.0.3/32\n' > "$ROOT/nokey.in"
+for kind in empty comment peeronly nokey; do
+  run_stdin "$ROOT/$kind.in" import "inc-$kind"; expect_code 1 "import refuses $kind input"
+  if printf '%s' "$ERR" | grep -q 'configuration vide ou incomplète'; then ok "  $kind import is explained"
+  else fail "  $kind import is explained" "err=[$ERR]"; fi
+  if [ -e "$CONF/inc-$kind.conf" ]; then fail "  $kind import leaves no file"; else ok "  $kind import leaves no file"; fi
+done
 
 # --- admin commands: export / replace / rename / delete ---------------------
 run_sudo() { # run_sudo args... (stdin inherited)
@@ -237,6 +248,11 @@ run_stdin "$ROOT/bad.in" replace newtun; expect_code 1 "replace refuses postup"
 if same_file "$ROOT/newtun.cur" "$CONF/newtun.conf"; then ok "  refused replace keeps the conf"; else fail "  refused replace keeps the conf"; fi
 run_stdin "$ROOT/big.in" replace newtun; expect_code 1 "replace refuses input over 64 KiB"
 if same_file "$ROOT/newtun.cur" "$CONF/newtun.conf"; then ok "  oversized replace keeps the conf"; else fail "  oversized replace keeps the conf"; fi
+for kind in empty comment peeronly nokey; do
+  run_stdin "$ROOT/$kind.in" replace newtun; expect_code 1 "replace refuses $kind input"
+  if same_file "$ROOT/newtun.cur" "$CONF/newtun.conf"; then ok "  $kind replace keeps the conf"
+  else fail "  $kind replace keeps the conf"; fi
+done
 run_stdin "$ROOT/good.in" replace nosuch; expect_code 1 "replace of unknown tunnel fails"
 if [ -e "$CONF/nosuch.conf" ]; then fail "  replace never creates a tunnel"; else ok "  replace never creates a tunnel"; fi
 make_active newtun utun9

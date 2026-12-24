@@ -197,8 +197,11 @@ cmd_show() {
 # [Interface]/[Peer] (any case, no inner padding), keys compared without case
 # and without whitespace around "=", "#" starts a comment. Anything else is
 # refused, since wg-quick would run hooks such as PostUp as root.
+# Also sets CONF_HAS_KEY=1 when an [Interface] section has a PrivateKey.
+CONF_HAS_KEY=0
 check_conf() { # check_conf FILE
   local line n=0 section="" name key lkey
+  CONF_HAS_KEY=0
   while IFS= read -r line || [ -n "$line" ]; do
     n=$((n + 1))
     line="${line%%#*}"
@@ -226,7 +229,8 @@ check_conf() { # check_conf FILE
         [ -n "$section" ] || die 1 "configuration refusée : clé hors section ligne $n"
         lkey="$(lower "$key")"
         case "$section:$lkey" in
-          interface:privatekey | interface:address | interface:dns | interface:mtu | \
+          interface:privatekey) CONF_HAS_KEY=1 ;;
+          interface:address | interface:dns | interface:mtu | \
             interface:listenport | interface:table) ;;
           peer:publickey | peer:presharedkey | peer:allowedips | peer:endpoint | \
             peer:persistentkeepalive) ;;
@@ -334,6 +338,9 @@ read_conf_stdin() {
   size="$(stat -f '%z' "$CONF_TMP")"
   [ "$size" -le "$CONF_MAX" ] || die 1 "configuration trop volumineuse (max $CONF_MAX octets)"
   check_conf "$CONF_TMP"
+  # Empty input (e.g. a failed read upstream of the pipe) must never replace
+  # or create a config.
+  [ "$CONF_HAS_KEY" = 1 ] || die 1 "configuration vide ou incomplète"
   chmod 600 "$CONF_TMP"
 }
 
