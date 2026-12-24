@@ -65,7 +65,7 @@ Autres entrées du menu :
 
 Deux façons de reprendre les tunnels de l'app WireGuard officielle :
 
-- **Export ZIP** : dans l'app officielle, « Exporter les tunnels dans un fichier ZIP… », puis « Importer des configurations… » et choisis le ZIP.
+- **Export ZIP** : exporte les tunnels en ZIP depuis la fenêtre de gestion des tunnels de l'app officielle (« Export Tunnels to Zip… » en anglais), puis « Importer des configurations… » et choisis le ZIP.
 - **Import direct** : « Importer depuis l'app WireGuard… ». L'app officielle range chaque tunnel dans ton trousseau de session (élément « mot de passe générique », service `com.wireguard.macos`). WG-Multi liste ces éléments sans lire leur contenu, puis affiche les noms avec une case à cocher (toutes cochées). Pour chaque tunnel coché, macOS demande l'autorisation d'accéder au trousseau, car l'élément appartient à l'autre app ; « Toujours autoriser » évite les demandes suivantes. Un tunnel refusé est ignoré, les autres continuent. Si aucun tunnel n'est trouvé, un message l'indique.
 
 Dans les deux cas, les règles ci-dessous s'appliquent (noms corrigés, liste blanche, un seul mot de passe administrateur pour le lot). Le contenu des configurations n'est ni journalisé ni conservé par l'app. N'active pas le même tunnel dans les deux apps en même temps.
