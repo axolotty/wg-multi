@@ -138,6 +138,17 @@ expect "tool directory: install untouched" untouched
 rmdir "$TOOLS/wireguard-go"
 mv "$ROOT/wireguard-go" "$TOOLS/wireguard-go"
 
+chmod g+w "$PREFIX/libexec"
+run "$ME" "$HELPER" "$TOOLS"
+expect_code 3 "group-writable libexec -> 3"
+expect "group-writable libexec: install untouched" untouched
+chmod g-w "$PREFIX/libexec"
+
+OUT="$(env WGM_TEST=1 WGM_TRUSTED_UID=12345 WGM_PREFIX="$PREFIX" WGM_ETC="$ETC" \
+  /bin/bash -p "$INSTALL" "$ME" "$HELPER" "$TOOLS" 2>"$ROOT/err")"; CODE=$?; ERR="$(cat "$ROOT/err")"
+expect_code 3 "parents owned by another user -> 3"
+expect "foreign owner: install untouched" untouched
+
 ln "$TOOLS/wg" "$ROOT/wg-hardlink"
 run "$ME" "$HELPER" "$TOOLS"
 expect_code 3 "hard-linked tool -> 3"
@@ -209,6 +220,30 @@ PREFIX="$ROOT/with space"; mkdir -p "$PREFIX"; ETC="$(mktemp -d "$ROOT/etc.XXXXX
 run "$ME" "$HELPER" "$TOOLS"
 expect_code 1 "prefix with space -> 1"
 expect "prefix with space: nothing installed" nothing_installed
+
+# --- untrusted parents: refused before anything is written -----------------
+fresh
+chmod o+w "$PREFIX"
+run "$ME" "$HELPER" "$TOOLS"
+expect_code 3 "other-writable prefix (no libexec yet) -> 3"
+expect "other-writable prefix: libexec not created" [ ! -e "$PREFIX/libexec" ]
+expect "other-writable prefix: nothing installed" nothing_installed
+chmod o-w "$PREFIX"
+
+fresh
+mkdir "$ETC/sudoers.d"
+chmod 757 "$ETC/sudoers.d"
+run "$ME" "$HELPER" "$TOOLS"
+expect_code 3 "other-writable sudoers.d -> 3"
+expect "other-writable sudoers.d: nothing installed" nothing_installed
+expect "other-writable sudoers.d: libexec not created" [ ! -e "$PREFIX/libexec" ]
+
+fresh
+chmod g+w "$ETC"
+run "$ME" "$HELPER" "$TOOLS"
+expect_code 3 "group-writable etc -> 3"
+expect "group-writable etc: nothing installed" nothing_installed
+expect "group-writable etc: libexec not created" [ ! -e "$PREFIX/libexec" ]
 
 # macOS short names may contain a dot.
 fresh

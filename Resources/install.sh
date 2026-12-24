@@ -19,12 +19,14 @@ export PATH="/usr/bin:/bin:/usr/sbin:/sbin"
 PREFIX="/usr/local"
 ETC="/etc"
 TEST=0
+TRUSTED_UID=0
 
 # Test mode: overrides are honored only for a non-root caller.
 if [ "${WGM_TEST:-}" = 1 ] && [ "$EUID" -ne 0 ]; then
   TEST=1
   PREFIX="${WGM_PREFIX:-$PREFIX}"
   ETC="${WGM_ETC:-$ETC}"
+  TRUSTED_UID="${WGM_TRUSTED_UID:-$EUID}"
 fi
 
 TOOLS="bash wg wg-quick wireguard-go"
@@ -60,6 +62,29 @@ check_user() {
     uid="$(/usr/bin/id -u "$1" 2>/dev/null)" || die 2 "utilisateur inconnu : « $1 »"
     [[ $uid =~ ^[0-9]+$ ]] && [ "$uid" -ge 501 ] || die 2 "utilisateur système refusé : « $1 »"
   fi
+}
+
+# Same rule as the helper's trust check: the nearest existing directory and
+# every parent up to / must be owned by root (or TRUSTED_UID) and not
+# writable by group or other. Otherwise the helper would refuse the install,
+# and the owner of a parent could swap files under the root chmod/chown.
+check_parents() { # check_parents PATH
+  local d="$1" st uid mode
+  while [ ! -e "$d" ] && [ ! -L "$d" ]; do d="$(/usr/bin/dirname "$d")"; done
+  d="$(cd -P "$d" 2>/dev/null && pwd -P)" || die 3 "installation non fiable : dossier illisible pour $1"
+  while :; do
+    st="$(/usr/bin/stat -f '%u %Lp' "$d" 2>/dev/null)" || die 3 "installation non fiable : impossible de lire $d"
+    uid="${st%% *}"
+    mode="${st##* }"
+    if [ "$uid" != 0 ] && [ "$uid" != "$TRUSTED_UID" ]; then
+      die 3 "installation non fiable : $d appartient à l'utilisateur $uid"
+    fi
+    if [ $((8#$mode & 8#022)) -ne 0 ]; then
+      die 3 "installation non fiable : $d est modifiable par le groupe ou les autres (mode $mode)"
+    fi
+    [ "$d" = / ] && break
+    d="$(/usr/bin/dirname "$d")"
+  done
 }
 
 WORK=""
@@ -102,6 +127,10 @@ main() {
 
   if [ -L "$conf" ]; then die 3 "dossier non fiable (lien symbolique) : $conf"; fi
   if [ -e "$conf" ] && [ ! -d "$conf" ]; then die 1 "$conf existe et n'est pas un dossier"; fi
+
+  check_parents "$lib"
+  check_parents "$sudoers_d"
+  check_parents "$ETC"
 
   trap cleanup EXIT
 
