@@ -180,14 +180,14 @@ c_env() {
 # trusted; modules come from the official proxy and are checked against
 # go.sum and the checksum database; go.mod is never rewritten; the local
 # toolchain is used as is, never a downloaded one; go env files and
-# workspaces are ignored.
+# workspaces are ignored. -modcacherw keeps the module cache removable.
 go_env() {
   local work="$1" godir="$2"; shift 2
   env -i PATH="$godir:$SYS_PATH" HOME="$work/home" TMPDIR="$work/tmp" LC_ALL=C \
     MACOSX_DEPLOYMENT_TARGET=14.0 \
     GOENV=off GOWORK=off GOTOOLCHAIN=local \
     GOMODCACHE="$work/gomod" GOPATH="$work/gopath" GOCACHE="$work/gocache" \
-    GOFLAGS="-mod=readonly -trimpath" \
+    GOFLAGS="-mod=readonly -trimpath -modcacherw" \
     GOPROXY=https://proxy.golang.org GOSUMDB=sum.golang.org \
     "$@"
 }
