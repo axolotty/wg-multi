@@ -3,7 +3,7 @@
 Application de barre des menus macOS qui active **plusieurs tunnels WireGuard en même temps**, ce que l'application officielle ne fait pas (un seul tunnel à la fois).
 
 - macOS 14 ou plus récent, Apple Silicon (arm64).
-- Les tunnels sont lancés par un assistant root verrouillé ; le mot de passe administrateur n'est demandé qu'à l'installation de l'assistant et à chaque import.
+- Les tunnels sont lancés par un assistant root verrouillé ; le mot de passe administrateur n'est demandé qu'à l'installation de l'assistant, à sa mise à jour (« Mettre à jour l'assistant… ») et à chaque import.
 - Licence MIT.
 
 ## Installation
