@@ -48,6 +48,84 @@ check_name() {
   valid_name "$1" || die 2 "nom de tunnel invalide : « $1 » (attendu : 1 à 15 caractères parmi a-z A-Z 0-9 _ = + . -)"
 }
 
+untrusted() { die 3 "installation non fiable : $*"; }
+
+# Print the physical path of an existing directory.
+phys_dir() { (cd -P "$1" 2>/dev/null && pwd -P); }
+
+# One path: owner must be root or TRUSTED_UID, no group/other write bit.
+check_one() {
+  local st uid mode
+  st="$(stat -f '%u %Lp' "$1" 2>/dev/null)" || untrusted "impossible de lire $1"
+  uid="${st%% *}"
+  mode="${st##* }"
+  if [ "$uid" != 0 ] && [ "$uid" != "$TRUSTED_UID" ]; then
+    untrusted "$1 appartient à l'utilisateur $uid"
+  fi
+  if [ $((8#$mode & 8#022)) -ne 0 ]; then
+    untrusted "$1 est modifiable par le groupe ou les autres (mode $mode)"
+  fi
+}
+
+# A physical directory and every parent up to /.
+check_chain() {
+  local d="$1"
+  while :; do
+    check_one "$d"
+    [ "$d" = / ] && break
+    d="$(dirname "$d")"
+  done
+}
+
+# Resolve symlinks (checking the directory holding each link), then check the
+# target and all its parents. Prints the resolved physical path.
+check_path() {
+  local p="$1" hops=0 link dir
+  while [ -L "$p" ]; do
+    hops=$((hops + 1))
+    [ "$hops" -le 16 ] || untrusted "trop de liens symboliques : $1"
+    dir="$(phys_dir "$(dirname "$p")")" || untrusted "dossier introuvable pour $p"
+    check_chain "$dir"
+    link="$(readlink "$p")" || untrusted "lien illisible : $p"
+    case "$link" in
+      /*) p="$link" ;;
+      *) p="$dir/$link" ;;
+    esac
+  done
+  [ -e "$p" ] || untrusted "introuvable : $p"
+  if [ -d "$p" ]; then
+    p="$(phys_dir "$p")" || untrusted "dossier illisible : $p"
+    check_chain "$p"
+  else
+    dir="$(phys_dir "$(dirname "$p")")" || untrusted "dossier introuvable pour $p"
+    p="${dir%/}/$(basename "$p")"
+    check_one "$p"
+    check_chain "$dir"
+  fi
+  printf '%s\n' "$p"
+}
+
+# Run before any action: the helper itself, bin/ and everything in it, and the
+# configuration directory must all be trusted.
+SELF_REAL=""
+check_trust() {
+  local f
+  case "$SELF" in
+    */*) ;;
+    *) untrusted "chemin du helper inconnu : $SELF" ;;
+  esac
+  SELF_REAL="$(check_path "$SELF")" || exit 3
+  check_path "$BASE/bin" > /dev/null || exit 3
+  shopt -s dotglob
+  for f in "$BASE"/bin/*; do
+    if [ -e "$f" ] || [ -L "$f" ]; then
+      check_path "$f" > /dev/null || exit 3
+    fi
+  done
+  shopt -u dotglob
+  check_path "$CONF_DIR" > /dev/null || exit 3
+}
+
 main() {
   [ $# -ge 1 ] || usage
   local cmd="$1"
@@ -60,6 +138,8 @@ main() {
       ;;
     *) usage ;;
   esac
+
+  check_trust
 
   case "$cmd" in
     *) die 1 "sous-commande non disponible : $cmd" ;;
