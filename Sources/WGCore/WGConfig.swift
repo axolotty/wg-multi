@@ -44,7 +44,7 @@ extension WGConfig {
 
             if trimmed.hasPrefix("[") {
                 guard trimmed.hasSuffix("]") else { throw ConfigError.malformedLine(lineNo) }
-                let name = trimmed.dropFirst().dropLast().trimmingCharacters(in: .whitespaces)
+                let name = String(trimmed.dropFirst().dropLast())
                 switch name.lowercased() {
                 case "interface": section = .interface
                 case "peer":

@@ -42,9 +42,18 @@ AllowedIPs = ::/0
     #expect(c.peers[0].allowedIPs == ["10.0.0.0/8"])
 }
 
-@Test func sectionHeaderIsCaseAndSpaceInsensitive() throws {
-    let c = try WGConfig.parse("[interface ]\nAddress = 10.0.0.1/32\n")
+@Test func sectionHeaderIsCaseInsensitive() throws {
+    let c = try WGConfig.parse("[INTERFACE]\nAddress = 10.0.0.1/32\n")
     #expect(c.addresses == ["10.0.0.1/32"])
+}
+
+@Test func rejectsPaddedSectionHeaders() {
+    #expect(throws: ConfigError.unknownSection("interface ", line: 1)) {
+        try WGConfig.parse("[interface ]\n")
+    }
+    #expect(throws: ConfigError.unknownSection(" Interface", line: 1)) {
+        try WGConfig.parse("[ Interface]\n")
+    }
 }
 
 @Test func rejectsPostUp() {
