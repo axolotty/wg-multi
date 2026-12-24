@@ -85,6 +85,21 @@ private func client(_ r: ScriptedRunner, installed: Bool = true) -> HelperClient
     ])
 }
 
+@Test func loadWithUnreadableConfigKeepsAllRows() {
+    let r = ScriptedRunner()
+    r.results["list"] = (0, "home\nwork\n", "")
+    r.results["show home"] = (1, "", "boom")
+    r.results["show work"] = (0, "[Interface]\nPrivateKey = k\nAddress = 10.1.0.2/24\n", "")
+    r.results["status"] = (0, "home\tutun4\t10\t20\n", "")
+    let s = MenuModel.load(client: client(r))
+    #expect(s.rows == [
+        TunnelRow(name: "home", address: nil, active: true, rx: 10, tx: 20),
+        TunnelRow(name: "work", address: "10.1.0.2/24", active: false, rx: 0, tx: 0),
+    ])
+    #expect(s.setup == .ok)
+    #expect(s.error?.contains("home") == true)
+}
+
 @Test func loadWithMissingHelper() {
     let s = MenuModel.load(client: client(ScriptedRunner(), installed: false))
     #expect(s.setup == .helperMissing)

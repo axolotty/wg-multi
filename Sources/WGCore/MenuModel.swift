@@ -91,11 +91,16 @@ public enum MenuModel {
             let names = try client.list()
             let status = try client.status()
             var addresses: [String: String] = [:]
+            var unreadable: [String] = []
             for name in names {
-                if let first = try client.config(name).addresses.first { addresses[name] = first }
+                do {
+                    if let first = try client.config(name).addresses.first { addresses[name] = first }
+                } catch { unreadable.append(name) }
             }
+            let note = unreadable.isEmpty ? nil
+                : "Configuration illisible : " + unreadable.joined(separator: ", ")
             return MenuSnapshot(rows: rows(names: names, addresses: addresses, status: status),
-                                setup: .ok, error: nil)
+                                setup: .ok, error: note)
         } catch {
             return MenuSnapshot(rows: [], setup: setup(for: error), error: errorText(for: error))
         }
