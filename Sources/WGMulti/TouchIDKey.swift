@@ -65,6 +65,8 @@ enum TouchIDKey {
         let dir = fileURL.deletingLastPathComponent()
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true,
                                                 attributes: [.posixPermissions: 0o700])
+        // A folder made earlier by something else keeps its mode otherwise.
+        try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: dir.path)
         try? FileManager.default.removeItem(at: stateURL)
         if let state { try PrivateFile.write(state, to: stateURL) }
         try PrivateFile.write(key.dataRepresentation, to: fileURL)
