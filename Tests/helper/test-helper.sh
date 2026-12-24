@@ -248,6 +248,19 @@ if [ -e "$MARK" ]; then fail "helper never runs its own tools from bin/"; else o
 for tool in $PLANTED; do rm -f "$BASE/bin/$tool"; done
 rm -f "$MARK" "$CONF/hijack.conf"
 
+# --- privileged mode: startup files from the environment are ignored --------
+ENVMARK="$ROOT/bashenv.marker"
+printf 'touch "%s"\n' "$ENVMARK" > "$ROOT/bashenv.sh"
+OUT="$(env -u SUDO_USER BASH_ENV="$ROOT/bashenv.sh" ENV="$ROOT/bashenv.sh" WGM_TEST=1 WGM_BASE="$BASE" \
+  WGM_CONF_DIR="$CONF" WGM_RUN_DIR="$RUN" WGM_TRUSTED_UID="$(id -u)" "$BASE/helper" list 2>/dev/null)"; CODE=$?
+expect_code 0 "list runs with BASH_ENV set"
+if [ -e "$ENVMARK" ]; then fail "BASH_ENV is ignored"; else ok "BASH_ENV is ignored"; fi
+chmod 757 "$BASE/bin/wg-quick"
+OUT="$(env -u SUDO_USER GLOBIGNORE="$BASE/bin/*" WGM_TEST=1 WGM_BASE="$BASE" \
+  WGM_CONF_DIR="$CONF" WGM_RUN_DIR="$RUN" WGM_TRUSTED_UID="$(id -u)" "$BASE/helper" list 2>/dev/null)"; CODE=$?
+expect_code 3 "GLOBIGNORE cannot hide bin/ entries from the trust check"
+chmod 755 "$BASE/bin/wg-quick"
+
 # Overrides must be ignored without WGM_TEST=1: real paths do not exist here.
 OUT="$(env -u WGM_TEST -u SUDO_USER WGM_BASE="$BASE" WGM_CONF_DIR="$CONF" WGM_RUN_DIR="$RUN" \
   WGM_TRUSTED_UID="$(id -u)" "$BASE/helper" list 2>/dev/null)"; CODE=$?

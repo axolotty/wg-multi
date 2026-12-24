@@ -1,4 +1,4 @@
-#!/bin/bash
+#!/bin/bash -p
 # WG-multi root helper.
 #
 # Runs as root through a NOPASSWD sudoers rule: this script is the security
@@ -7,7 +7,11 @@
 #
 # Exit codes: 0 ok, 1 failure, 2 usage or invalid name, 3 untrusted install.
 # Must stay compatible with the system bash 3.2.
+# -p (privileged mode, bash 3.2): ENV and BASH_ENV are not read, functions
+# and SHELLOPTS are not imported from the environment. CDPATH and GLOBIGNORE
+# are not covered by -p, so they are unset explicitly.
 set -euo pipefail
+unset CDPATH GLOBIGNORE
 umask 077
 export LC_ALL=C
 IFS=$' \t\n'
