@@ -39,10 +39,10 @@ Au premier lancement, le menu propose « Installer l'assistant… ». Le mot de 
 La règle sudoers a cette forme (`utilisateur` est ton compte) :
 
 ```
-utilisateur ALL=(root) NOPASSWD: /usr/local/libexec/wg-multi/helper list, ... status, ... version, ... show *, ... up *, ... down *
+utilisateur ALL=(root) NOPASSWD: /usr/local/libexec/wg-multi/helper list, ... status, ... version, ... show *, ... up *, ... down *, ... challenge, ... signed *
 ```
 
-Seules ces sous-commandes de l'assistant s'exécutent sans mot de passe : `list`, `status`, `version`, `show NOM`, `up NOM`, `down NOM`.
+Seules ces sous-commandes de l'assistant s'exécutent sans mot de passe : `list`, `status`, `version`, `show NOM`, `up NOM`, `down NOM`, ainsi que `challenge` et `signed` (Touch ID, voir « Sécurité » : `signed` n'agit que sur présentation d'une signature valide).
 
 `import` n'est volontairement pas dans la règle : il écrit dans `/etc/wireguard` et demande donc toujours le mot de passe. L'assistant refuse d'ailleurs `import` s'il est lancé via `sudo`.
 
@@ -145,6 +145,7 @@ Avec `Table = off` (en minuscules, comme l'exige `wg-quick`), `wg-quick` n'insta
 - Les outils sont copiés dans `/usr/local/libexec/wg-multi/` en root:wheel, parce que `wg-quick` s'exécute en root : il ne doit pas utiliser des fichiers modifiables par l'utilisateur (comme un Homebrew installé sous ton compte).
 - Avant toute action, l'assistant vérifie que lui-même, `bin/` et son contenu, `/etc/wireguard` et tous leurs dossiers parents appartiennent à root et ne sont modifiables ni par le groupe ni par les autres. Sinon il s'arrête (code de sortie 3) et le menu propose de réinstaller. Il lance les outils avec un environnement vide, sauf `PATH`.
 - Les noms de tunnel sont validés (code de sortie 2 sinon) et les configurations passent par la liste blanche ci-dessus.
+- Touch ID : `import`, `export`, `replace`, `rename` et `delete` demandent le mot de passe administrateur, ou une signature Touch ID. L'enrôlement (`helper enroll`, mot de passe administrateur) enregistre la clé publique P-256 de l'app (clé privée dans la Secure Enclave, utilisable seulement avec ton empreinte) dans `/etc/wireguard/.touchid.pem` (root, 600) ; `helper unenroll` l'efface. Pour une action, l'app obtient de `helper challenge` un nonce aléatoire (32 octets, à usage unique, valable 60 secondes, gardé dans `/var/run/wg-multi`, root, 700), signe la commande, ses arguments, le nonce et l'empreinte SHA-256 du contenu, puis appelle `helper signed`. L'assistant consomme le nonce avant tout contrôle, vérifie la signature avec `/usr/bin/openssl` et n'exécute la commande qu'ensuite, avec les mêmes vérifications que par mot de passe. Une signature fausse, d'une autre clé, ou portant sur une autre commande, d'autres arguments ou un autre contenu est refusée sans rien modifier. `enroll` et `unenroll` restent hors de la règle sudoers.
 
 Ce que WG-Multi ne protège pas : un programme déjà exécuté sous ton compte peut modifier `WG-Multi.app` lui-même (dans `/Applications` par exemple), y compris l'assistant et les outils qu'elle contient. Une réinstallation de l'assistant copie en root ce que contient l'app à ce moment-là : la confiance repose sur l'app que tu as téléchargée et sur le dossier où elle est installée.
 
