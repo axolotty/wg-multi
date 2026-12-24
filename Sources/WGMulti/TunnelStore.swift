@@ -393,13 +393,29 @@ final class TunnelStore: ObservableObject {
         alert.addButton(withTitle: "Annuler")
         NSApp.activate(ignoringOtherApps: true)
         guard alert.runModal() == .alertFirstButtonReturn else { return }
+        let title = "Suppression impossible « \(name) »"
         let script: String
-        do { script = try ConfEditor.deleteCommand(name: name) } catch {
-            fail(ImportError.invalidName.message, title: "Suppression impossible « \(name) »")
+        let op: SignedCommand
+        do {
+            script = try ConfEditor.deleteCommand(name: name)
+            op = try .delete(name)
+        } catch {
+            fail(ImportError.invalidName.message, title: title)
             return
         }
         busy = true
         Task {
+            switch await runSigned([op], reason: "supprimer « \(name) »", title: title) {
+            case .disabled, .password: break
+            case .cancelled, .abandoned:
+                busy = false
+                return
+            case .done(let results):
+                await refresh()
+                busy = false
+                if case .failed(let msg)? = results.first { fail(msg.isEmpty ? "Suppression échouée." : msg, title: title) }
+                return
+            }
             let result = await runAdmin(script)
             await refresh()
             busy = false
