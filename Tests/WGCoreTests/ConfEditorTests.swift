@@ -211,7 +211,9 @@ private func save(oldName: String, newName: String, original: Data, content: Dat
     #expect(ConfEditor.problem(oldName: "home", newName: "home", text: conf + "PostUp = x\n", existing: existing)
         == "Clé interdite : PostUp (ligne 4)")
     #expect(ConfEditor.problem(oldName: "home", newName: "home", text: "\n  \n", existing: existing)
-        == "Configuration vide.")
+        == ImportError.emptyConfig.message)
+    #expect(ConfEditor.problem(oldName: "home", newName: "home", text: "[Peer]\nPublicKey = p\n", existing: existing)
+        == ImportError.emptyConfig.message)
     #expect(ConfEditor.problem(oldName: "home", newName: "home",
                                text: conf + String(repeating: "#", count: Importer.maxBytes), existing: existing)
         == ImportError.tooLarge.message)

@@ -10,6 +10,8 @@ public struct WGConfig: Equatable {
     public var dns: [String] = []
     public var table: String?
     public var peers: [WGPeer] = []
+    /// An [Interface] section has a PrivateKey (wg-quick needs one).
+    public var hasPrivateKey = false
 
     public var allAllowedIPs: [String] { peers.flatMap { $0.allowedIPs } }
 }
@@ -69,6 +71,7 @@ extension WGConfig {
                 case "address": config.addresses += splitList(value)
                 case "dns": config.dns += splitList(value)
                 case "table": config.table = value
+                case "privatekey": config.hasPrivateKey = true
                 default: break
                 }
             case .peer:

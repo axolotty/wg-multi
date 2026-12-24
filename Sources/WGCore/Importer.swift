@@ -15,7 +15,7 @@ public indirect enum ImportError: Error, Equatable {
             return "Nom invalide : lettres, chiffres et _=+.- uniquement, 15 caractères maximum, sans point au début."
         case .tooLarge: return "Fichier trop volumineux (\(Importer.maxBytes) octets maximum)."
         case .notUTF8: return "Fichier illisible (texte UTF-8 attendu)."
-        case .emptyConfig: return "Configuration vide."
+        case .emptyConfig: return "Configuration vide ou incomplète : une section [Interface] avec PrivateKey est attendue."
         case .emptyBatch: return "Aucune configuration à importer."
         case .batchTooLarge: return "Lot trop volumineux, à importer séparément."
         case .tooManyItems: return "\(Importer.maxBatch) fichiers au maximum par import."
@@ -103,7 +103,10 @@ public enum Importer {
         guard isValidTunnelName(name) else { throw ImportError.invalidName }
         guard content.count <= maxBytes else { throw ImportError.tooLarge }
         guard let text = String(data: content, encoding: .utf8) else { throw ImportError.notUTF8 }
-        do { _ = try WGConfig.parse(text) } catch let e as ConfigError { throw ImportError.invalidConfig(e) }
+        let config: WGConfig
+        do { config = try WGConfig.parse(text) } catch let e as ConfigError { throw ImportError.invalidConfig(e) }
+        // The helper refuses it too: an empty input must never become a config.
+        guard config.hasPrivateKey else { throw ImportError.emptyConfig }
     }
 
     public static let maxBatch = 64

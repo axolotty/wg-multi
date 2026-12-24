@@ -30,8 +30,6 @@ public enum ConfEditor {
     ) throws -> String? {
         guard isValidTunnelName(oldName) else { throw ImportError.invalidName }
         try Importer.validate(name: newName, content: content)
-        // Importer.validate has checked UTF-8.
-        if isBlank(String(decoding: content, as: UTF8.self)) { throw ImportError.emptyConfig }
         let helper = Installer.shellQuoted(helperPath)
         var steps: [String] = []
         if newName != oldName {
@@ -62,11 +60,12 @@ public enum ConfEditor {
             }
         }
         guard text.utf8.count <= Importer.maxBytes else { return ImportError.tooLarge.message }
-        if isBlank(text) { return ImportError.emptyConfig.message }
-        do { _ = try WGConfig.parse(text) } catch let e as ConfigError {
+        do {
+            let config = try WGConfig.parse(text)
+            return config.hasPrivateKey ? nil : ImportError.emptyConfig.message
+        } catch let e as ConfigError {
             return ImportError.invalidConfig(e).message
         } catch { return "Configuration illisible." }
-        return nil
     }
 
     /// The helper's message from an osascript error ("N:M: execution error: wg-multi : … (1)").
@@ -77,13 +76,6 @@ public enum ConfEditor {
         if let r = msg.range(of: #" \(-?[0-9]+\)$"#, options: .regularExpression) { msg.removeSubrange(r) }
         if msg.hasPrefix("wg-multi : ") { msg = String(msg.dropFirst(11)) }
         return msg
-    }
-
-    /// No section or key: only blank lines and comments.
-    static func isBlank(_ text: String) -> Bool {
-        text.split(whereSeparator: \.isNewline).allSatisfy { line in
-            line.prefix { $0 != "#" }.trimmingCharacters(in: .whitespaces).isEmpty
-        }
     }
 
     private static func script(_ shell: String) -> String {

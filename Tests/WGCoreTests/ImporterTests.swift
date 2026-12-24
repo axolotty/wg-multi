@@ -33,6 +33,17 @@ private let helper = "/usr/local/libexec/wg-multi/helper"
     }
 }
 
+@Test func validateRequiresInterfaceWithPrivateKey() {
+    for text in ["", "# only a comment\n\n", "[Peer]\nPublicKey = p\nAllowedIPs = 10.0.0.0/24\n",
+                 "[Interface]\nAddress = 10.0.0.2/32\n", "[Peer]\nPublicKey = p\n[Interface]\nMTU = 1\n"] {
+        #expect(throws: ImportError.emptyConfig, "\(text)") {
+            try Importer.validate(name: "x", content: Data(text.utf8))
+        }
+    }
+    #expect(ImportError.emptyConfig.message
+        == "Configuration vide ou incomplète : une section [Interface] avec PrivateKey est attendue.")
+}
+
 @Test func importMessagesInFrench() {
     #expect(ImportError.invalidConfig(.forbiddenKey("PostUp", line: 4)).message == "Clé interdite : PostUp (ligne 4)")
     #expect(ImportError.invalidConfig(.unknownSection("Foo", line: 2)).message == "Section interdite : [Foo] (ligne 2)")
