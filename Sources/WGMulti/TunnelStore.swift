@@ -245,6 +245,11 @@ final class TunnelStore: ObservableObject {
 
     func edit(_ name: String) {
         if let editor {
+            // One editor at a time: say why another tunnel's editor comes up.
+            if editor.model.oldName != name {
+                inform("Enregistre ou annule d'abord la modification de « \(editor.model.oldName) ».",
+                       title: "Modification en cours")
+            }
             editor.show()
             return
         }
