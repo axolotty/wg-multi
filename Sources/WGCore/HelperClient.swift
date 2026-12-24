@@ -18,13 +18,18 @@ public struct ProcessRunner: CommandRunner {
         do { try process.run() } catch { return (127, "", error.localizedDescription) }
 
         // Drain both pipes concurrently so large output cannot block the child.
+        // Dedicated threads, not GCD: callers often run on Swift's cooperative
+        // pool, and blocking every cooperative thread while waiting for work
+        // queued on DispatchQueue.global() can starve it on machines with few
+        // cores (seen on a 3-core CI runner: the drains never ran).
         final class Box: @unchecked Sendable { var data = Data() }
         let outBox = Box(), errBox = Box()
         let group = DispatchGroup()
         for (pipe, box) in [(outPipe, outBox), (errPipe, errBox)] {
             group.enter()
-            DispatchQueue.global().async {
-                box.data = pipe.fileHandleForReading.readDataToEndOfFile()
+            let handle = pipe.fileHandleForReading
+            Thread.detachNewThread {
+                box.data = handle.readDataToEndOfFile()
                 group.leave()
             }
         }
