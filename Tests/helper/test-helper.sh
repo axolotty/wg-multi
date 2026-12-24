@@ -417,6 +417,155 @@ mv "$STATE" "$ROOT/state.real"; ln -s /tmp "$STATE"
 run challenge; expect_code 3 "challenge refuses a state dir linked to /tmp"
 rm -f "$STATE"; mv "$ROOT/state.real" "$STATE"
 
+# --- Touch ID: signed commands ----------------------------------------------
+# Canonical signed message, reproduced byte for byte by the app:
+#   wgm1\n NONCE\n COMMAND\n ARG\n [ARG\n] SHA256\n
+# NONCE is the 64 lowercase hex digits printed by challenge, each argument is
+# on its own line, SHA256 is the lowercase hex digest of the stdin content
+# (import, replace) or of the empty string (export, rename, delete).
+canon() { # canon NONCE CONTENT_FILE CMD ARGS...: message on stdout
+  local nonce="$1" content="$2" sha a
+  shift 2
+  sha="$(shasum -a 256 < "$content")"; sha="${sha%% *}"
+  printf 'wgm1\n%s\n' "$nonce"
+  for a in "$@"; do printf '%s\n' "$a"; done
+  printf '%s\n' "$sha"
+}
+NZ="$(printf 'ab%.0s' 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26 27 28 29 30 31 32)"
+canon "$NZ" /dev/null rename old new > "$ROOT/canon.got"
+printf 'wgm1\n%s\nrename\nold\nnew\ne3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855\n' "$NZ" > "$ROOT/canon.want"
+if cmp -s "$ROOT/canon.got" "$ROOT/canon.want"; then ok "canonical message format (no content)"; else fail "canonical message format (no content)"; fi
+printf 'x' > "$ROOT/x.in"
+canon "$NZ" "$ROOT/x.in" import t1 > "$ROOT/canon.got"
+printf 'wgm1\n%s\nimport\nt1\n2d711642b726b04401627ca9fbac32f5c8530fb1903cc4db02258717921a4881\n' "$NZ" > "$ROOT/canon.want"
+if cmp -s "$ROOT/canon.got" "$ROOT/canon.want"; then ok "canonical message format (content)"; else fail "canonical message format (content)"; fi
+
+NONCE=""; SIG=""
+fresh_nonce() { run_sudo challenge < /dev/null; NONCE="$OUT"; }
+sign_with() { # sign_with KEY NONCE CONTENT CMD ARGS...: sets SIG
+  local key="$1"
+  shift
+  canon "$@" > "$ROOT/msg"
+  $OSSL dgst -sha256 -sign "$key" -out "$ROOT/sig" "$ROOT/msg"
+  SIG="$(base64 < "$ROOT/sig" | tr -d '\n')"
+}
+signed_call() { # signed_call CONTENT ARGS...: signed "$SIG" ARGS < CONTENT, as a sudo caller
+  local c="$1"
+  shift
+  run_sudo signed "$SIG" "$@" < "$c"
+}
+snap() { (cd "$CONF" && ls -A && shasum -a 256 -- *.conf .touchid.pem) 2>&1; }
+SNAP=""
+expect_unchanged() { if [ "$(snap)" = "$SNAP" ]; then ok "  $1: nothing changed"; else fail "  $1: nothing changed"; fi; }
+K1="$KEYS/k1.key"
+printf '[Interface]\nPrivateKey = dHQ=\nAddress = 10.1.1.1/32\n' > "$ROOT/tt.in"
+
+# Success, as the app calls it (sudo).
+write_conf sd "$GOOD_CONF"
+fresh_nonce; sign_with "$K1" "$NONCE" /dev/null delete sd; signed_call /dev/null delete sd
+if [ "$CODE" = 0 ] && [ ! -e "$CONF/sd.conf" ]; then ok "signed delete"; else fail "signed delete" "code=$CODE err=[$ERR]"; fi
+if [ ! -e "$NONCE_FILE" ]; then ok "  nonce consumed"; else fail "  nonce consumed"; fi
+write_conf sr1 "$GOOD_CONF"
+fresh_nonce; sign_with "$K1" "$NONCE" /dev/null rename sr1 sr2; signed_call /dev/null rename sr1 sr2
+if [ "$CODE" = 0 ] && [ ! -e "$CONF/sr1.conf" ] && [ "$(cat "$CONF/sr2.conf")" = "$GOOD_CONF" ]; then ok "signed rename"
+else fail "signed rename" "code=$CODE err=[$ERR]"; fi
+fresh_nonce; sign_with "$K1" "$NONCE" /dev/null export a; signed_call /dev/null export a
+expect_out "$GOOD_CONF" "signed export"
+cp "$ROOT/tt.in" "$CONF/srp.conf"; chmod 600 "$CONF/srp.conf"
+fresh_nonce; sign_with "$K1" "$NONCE" "$ROOT/edit.in" replace srp; signed_call "$ROOT/edit.in" replace srp
+if [ "$CODE" = 0 ] && cmp -s "$ROOT/edit.in" "$CONF/srp.conf" && [ "$(stat -f '%Lp' "$CONF/srp.conf")" = 600 ]; then
+  ok "signed replace"; else fail "signed replace" "code=$CODE err=[$ERR]"; fi
+fresh_nonce; sign_with "$K1" "$NONCE" "$ROOT/good.in" import sim; signed_call "$ROOT/good.in" import sim
+if [ "$CODE" = 0 ] && cmp -s "$ROOT/good.in" "$CONF/sim.conf" && [ "$(stat -f '%Lp' "$CONF/sim.conf")" = 600 ]; then
+  ok "signed import"; else fail "signed import" "code=$CODE err=[$ERR]"; fi
+run challenge; NONCE="$OUT"; sign_with "$K1" "$NONCE" /dev/null export a; run signed "$SIG" export a < /dev/null
+expect_out "$GOOD_CONF" "signed export without SUDO_USER"
+
+# Refusals: each one consumes its nonce and changes nothing.
+cp "$ROOT/tt.in" "$CONF/tt.conf"; chmod 600 "$CONF/tt.conf"
+write_conf tt2 "$GOOD_CONF"
+SNAP="$(snap)"
+fresh_nonce; SIG="$(head -c 70 /dev/urandom | base64 | tr -d '\n')"; signed_call /dev/null delete tt
+expect_code 1 "signed refuses a random signature"; expect_unchanged "random signature"
+sign_with "$K1" "$NONCE" /dev/null delete tt; signed_call /dev/null delete tt
+expect_code 1 "  a refused attempt burns the nonce"; expect_unchanged "burnt nonce"
+fresh_nonce; sign_with "$KEYS/k2.key" "$NONCE" /dev/null delete tt; signed_call /dev/null delete tt
+expect_code 1 "signed refuses a signature from another key"; expect_unchanged "other key"
+fresh_nonce; sign_with "$K1" "$NONCE" /dev/null delete tt; signed_call "$ROOT/edit.in" replace tt
+expect_code 1 "signed refuses another command (delete signed, replace sent)"; expect_unchanged "other command"
+fresh_nonce; sign_with "$K1" "$NONCE" /dev/null delete tt; signed_call /dev/null export tt
+expect_code 1 "signed refuses another command (delete signed, export sent)"
+if [ -z "$OUT" ]; then ok "  refused export prints nothing"; else fail "  refused export prints nothing" "out=[$OUT]"; fi
+fresh_nonce; sign_with "$K1" "$NONCE" /dev/null delete tt; signed_call /dev/null delete tt2
+expect_code 1 "signed refuses another argument"; expect_unchanged "other argument"
+fresh_nonce; sign_with "$K1" "$NONCE" /dev/null rename tt x1; signed_call /dev/null rename tt x2
+expect_code 1 "signed refuses another rename target"; expect_unchanged "other rename target"
+fresh_nonce; sign_with "$K1" "$NONCE" /dev/null rename tt x1; signed_call /dev/null rename x1 tt
+expect_code 1 "signed refuses swapped arguments"; expect_unchanged "swapped arguments"
+fresh_nonce; sign_with "$K1" "$NONCE" "$ROOT/edit.in" replace tt; signed_call "$ROOT/good.in" replace tt
+expect_code 1 "signed refuses other replace content"; expect_unchanged "other replace content"
+fresh_nonce; sign_with "$K1" "$NONCE" "$ROOT/edit.in" import ni; signed_call "$ROOT/good.in" import ni
+expect_code 1 "signed refuses other import content"; expect_unchanged "other import content"
+fresh_nonce; sign_with "$K1" "$NONCE" /dev/null replace tt; signed_call "$ROOT/edit.in" replace tt
+expect_code 1 "signed refuses content when none was signed"; expect_unchanged "unsigned content"
+OLD="$NONCE"; fresh_nonce; fresh_nonce; sign_with "$K1" "$OLD" /dev/null delete tt; signed_call /dev/null delete tt
+expect_code 1 "signed refuses a replaced nonce"; expect_unchanged "replaced nonce"
+fresh_nonce; sign_with "$K1" "$NONCE" "$ROOT/bad.in" import evil; signed_call "$ROOT/bad.in" import evil
+expect_code 1 "signed import still applies the whitelist"; expect_unchanged "whitelist"
+fresh_nonce; sign_with "$K1" "$NONCE" "$ROOT/empty.in" replace tt; signed_call "$ROOT/empty.in" replace tt
+expect_code 1 "signed replace still refuses empty input"; expect_unchanged "empty input"
+fresh_nonce; sign_with "$K1" "$NONCE" "$ROOT/big.in" import bigs; signed_call "$ROOT/big.in" import bigs
+expect_code 1 "signed import still refuses input over 64 KiB"; expect_unchanged "oversized input"
+make_active tt utun9
+fresh_nonce; sign_with "$K1" "$NONCE" /dev/null delete tt; signed_call /dev/null delete tt
+expect_code 1 "signed delete still refuses an active tunnel"; expect_unchanged "active tunnel"
+clear_active tt utun9
+fresh_nonce; sign_with "$K1" "$NONCE" /dev/null delete nosuch; signed_call /dev/null delete nosuch
+expect_code 1 "signed delete of unknown tunnel fails"
+
+# Nonce lifetime: single use, 60 seconds, must exist.
+fresh_nonce; sign_with "$K1" "$NONCE" /dev/null export a; signed_call /dev/null export a
+expect_out "$GOOD_CONF" "signed export with a fresh nonce"
+signed_call /dev/null export a; expect_code 1 "signed refuses a reused nonce"
+if [ -z "$OUT" ]; then ok "  reused nonce prints nothing"; else fail "  reused nonce prints nothing"; fi
+backdate() { printf '%s %s\n' "$NONCE" "$(( $(date +%s) - $1 ))" > "$NONCE_FILE"; }
+fresh_nonce; backdate 61; sign_with "$K1" "$NONCE" /dev/null delete tt; signed_call /dev/null delete tt
+expect_code 1 "signed refuses a nonce older than 60 s"; expect_unchanged "expired nonce"
+fresh_nonce; backdate 50; sign_with "$K1" "$NONCE" /dev/null export a; signed_call /dev/null export a
+expect_out "$GOOD_CONF" "signed accepts a 50 s old nonce"
+fresh_nonce; backdate -120; sign_with "$K1" "$NONCE" /dev/null delete tt; signed_call /dev/null delete tt
+expect_code 1 "signed refuses a nonce from the future"; expect_unchanged "future nonce"
+fresh_nonce; printf 'zz %s\n' "$(date +%s)" > "$NONCE_FILE"; sign_with "$K1" zz /dev/null delete tt; signed_call /dev/null delete tt
+expect_code 1 "signed refuses a malformed stored nonce"; expect_unchanged "malformed nonce"
+fresh_nonce; rm -f "$NONCE_FILE"; sign_with "$K1" "$NONCE" /dev/null delete tt; signed_call /dev/null delete tt
+expect_code 1 "signed refuses without a pending challenge"; expect_unchanged "missing nonce"
+
+# Usage: only the five admin commands, with their exact arguments.
+fresh_nonce; sign_with "$K1" "$NONCE" /dev/null delete tt
+for args in "list" "status" "version" "show a" "up a" "down a" "enroll" "unenroll" "challenge" "frobnicate a" \
+  "signed $SIG delete tt" "delete" "delete tt tt2" "export" "export a b" "import" "replace" "replace tt x" \
+  "rename tt" "rename tt x y" "delete ../x" "rename tt .hidden" "export a/b"; do
+  # shellcheck disable=SC2086
+  signed_call /dev/null $args; expect_code 2 "signed rejects [$args]"
+done
+expect_unchanged "usage errors"
+for bad in '' '!!!!' 'abc$def' "$(head -c 300 /dev/zero | tr '\0' 'A')"; do
+  run_sudo signed "$bad" delete tt < /dev/null; expect_code 2 "signed rejects signature [${bad:0:12}]"
+done
+run_sudo signed < /dev/null; expect_code 2 "signed requires a signature and a command"
+run_sudo signed "$SIG" < /dev/null; expect_code 2 "signed requires a command"
+expect_unchanged "bad signatures"
+
+# Unenroll: challenge and signed fail afterwards.
+fresh_nonce; sign_with "$K1" "$NONCE" /dev/null delete tt
+run unenroll; expect_code 0 "unenroll with a pending challenge"
+if [ ! -e "$NONCE_FILE" ]; then ok "  unenroll drops the pending nonce"; else fail "  unenroll drops the pending nonce"; fi
+signed_call /dev/null delete tt; expect_code 1 "signed refused after unenroll"
+if [ -e "$CONF/tt.conf" ]; then ok "  unenrolled signed delete keeps the conf"; else fail "  unenrolled signed delete keeps the conf"; fi
+run_sudo challenge < /dev/null; expect_code 1 "challenge refused after unenroll"
+if [ -z "$(ls -A "$STATE")" ]; then ok "no files left in the state dir"; else fail "no files left in the state dir" "$(ls -A "$STATE")"; fi
+if ls "$CONF"/.import* "$CONF"/.touchid* >/dev/null 2>&1; then fail "no Touch ID files left in conf dir"; else ok "no Touch ID files left in conf dir"; fi
+
 # --- status -----------------------------------------------------------------
 printf 'utun5\n' > "$RUN/work.name"
 printf 'utun7\n' > "$RUN/home.name"
@@ -464,7 +613,7 @@ run list; expect_code 0 "trust restored after cleanup"
 
 # --- PATH hijack: helper must never run its own tools from bin/ -------------
 MARK="$ROOT/hijack.marker"
-PLANTED="dirname stat readlink basename tr sort head mktemp ln chmod rm shasum mv"
+PLANTED="dirname stat readlink basename tr sort head mktemp ln chmod rm shasum mv openssl base64 date grep env mkdir"
 for tool in $PLANTED; do
   printf '#!/bin/sh\ntouch "%s"\n' "$MARK" > "$BASE/bin/$tool"
   chmod 755 "$BASE/bin/$tool"
@@ -476,6 +625,11 @@ chmod 755 "$BASE/bin"
 run list; run show a; run status; run version; run up a
 run_stdin "$ROOT/good.in" import hijack
 run export a; run_stdin "$ROOT/good.in" replace hijack; run rename hijack hijack2; run delete hijack2
+run_stdin "$KEYS/k1.pub" enroll; HJ_ENROLL="$CODE"
+run challenge; NONCE="$OUT"; sign_with "$K1" "$NONCE" /dev/null export a; run signed "$SIG" export a < /dev/null
+HJ_SIGNED="$CODE"; run unenroll
+if [ "$HJ_ENROLL" = 0 ] && [ "$HJ_SIGNED" = 0 ]; then ok "Touch ID commands work with planted tools"
+else fail "Touch ID commands work with planted tools" "enroll=$HJ_ENROLL signed=$HJ_SIGNED err=[$ERR]"; fi
 if [ -e "$MARK" ]; then fail "helper never runs its own tools from bin/"; else ok "helper never runs its own tools from bin/"; fi
 for tool in $PLANTED; do rm -f "$BASE/bin/$tool"; done
 rm -f "$MARK" "$CONF/hijack.conf"
