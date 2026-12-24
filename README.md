@@ -90,7 +90,7 @@ Vérifiées à l'activation d'un tunnel, par rapport aux tunnels déjà actifs.
 - un tunnel connecté dans l'app WireGuard officielle (détecté avec `scutil --nc list`) ;
 - une route par défaut IPv4 d'un côté et IPv6 de l'autre : IPv4 passe par le tunnel qui a la route IPv4, IPv6 par celui qui a la route IPv6.
 
-Avec `Table = off`, `wg-quick` n'installe aucune route : les `AllowedIPs` de ce tunnel sont ignorés pour la règle de route par défaut et pour les chevauchements.
+Avec `Table = off` (en minuscules, comme l'exige `wg-quick`), `wg-quick` n'installe aucune route : les `AllowedIPs` de ce tunnel sont ignorés pour la règle de route par défaut et pour les chevauchements.
 
 ## Mises à jour
 

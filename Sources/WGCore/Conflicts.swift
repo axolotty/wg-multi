@@ -82,9 +82,10 @@ public enum ConflictChecker {
         return report
     }
 
-    /// Parsed AllowedIPs, empty when the tunnel installs no routes (`Table = off`).
+    /// Parsed AllowedIPs, empty when the tunnel installs no routes (`Table = off`,
+    /// lowercase only, as darwin wg-quick compares it).
     private static func routes(_ config: WGConfig) -> [CIDR] {
-        if config.table?.lowercased() == "off" { return [] }
+        if config.table == "off" { return [] }
         return config.allAllowedIPs.compactMap { CIDR($0) }
     }
 

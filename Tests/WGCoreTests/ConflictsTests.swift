@@ -54,7 +54,7 @@ private func check(_ cand: WGConfig, active: [String: WGConfig] = [:],
 
 @Test func tableOffIgnoresRoutes() {
     // Candidate with Table = off: no default-route block, no overlap warning.
-    let off = cfg(table: "Off", allowed: ["0.0.0.0/0", "10.0.0.0/24"])
+    let off = cfg(table: "off", allowed: ["0.0.0.0/0", "10.0.0.0/24"])
     let act = ["bureau": cfg(allowed: ["0.0.0.0/0", "10.0.0.0/24"])]
     #expect(check(off, active: act).blocking.isEmpty)
     #expect(check(off, active: act).warnings.isEmpty)
@@ -63,6 +63,16 @@ private func check(_ cand: WGConfig, active: [String: WGConfig] = [:],
     let actOff = ["bureau": cfg(table: "off", allowed: ["0.0.0.0/0", "10.0.0.0/24"])]
     let r = check(on, active: actOff)
     #expect(r.blocking.isEmpty && r.warnings.isEmpty)
+}
+
+@Test func tableOffIsLowercaseOnly() {
+    // darwin wg-quick compares `[[ $TABLE != off ]]` with case matching on:
+    // "Off" or "OFF" install routes (or fail), so their routes still count.
+    let act = ["bureau": cfg(allowed: ["0.0.0.0/0"])]
+    for value in ["Off", "OFF"] {
+        let r = check(cfg(table: value, allowed: ["0.0.0.0/0"]), active: act)
+        #expect(r.blocking == ["Route par défaut (IPv4) déjà utilisée par « bureau »."], "Table = \(value)")
+    }
 }
 
 @Test func overlapWarns() {
