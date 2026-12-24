@@ -12,6 +12,8 @@ final class TunnelStore: ObservableObject {
     private let client = HelperClient(runner: ProcessRunner())
     private var polling: Task<Void, Never>?
     private var generation = 0
+    /// Error from a user action; kept until the next user action.
+    private var actionError: String?
 
     /// Refresh now, then every 30 s (keeps the menu-bar icon current).
     func startPolling() {
@@ -24,7 +26,9 @@ final class TunnelStore: ObservableObject {
         }
     }
 
-    func refresh() async {
+    /// `userInitiated` (menu open) also clears a kept action error.
+    func refresh(userInitiated: Bool = false) async {
+        if userInitiated { actionError = nil }
         generation += 1
         let mine = generation
         let client = client
@@ -39,7 +43,7 @@ final class TunnelStore: ObservableObject {
         let needsInstall = s.setup == .helperMissing || s.setup == .untrusted
         tunnels = s.rows
         setup = (needsInstall && !Self.resourcesExist(resources)) ? .toolsMissing : s.setup
-        lastError = s.error
+        lastError = actionError ?? s.error
     }
 
     private static func resourcesExist(_ r: InstallResources?) -> Bool {
@@ -50,6 +54,7 @@ final class TunnelStore: ObservableObject {
     func toggle(_ name: String) {
         guard !busy, let row = tunnels.first(where: { $0.name == name }) else { return }
         busy = true
+        actionError = nil
         let client = client
         let wasActive = row.active
         Task {
@@ -61,8 +66,8 @@ final class TunnelStore: ObservableObject {
                     return MenuModel.errorText(for: error) ?? "Action impossible."
                 }
             }.value
+            actionError = failure
             await refresh()
-            if let failure { lastError = failure }
             busy = false
         }
     }
@@ -74,6 +79,7 @@ final class TunnelStore: ObservableObject {
             return
         }
         busy = true
+        actionError = nil
         let script = Installer.installCommand(
             user: NSUserName(), helperSource: r.helper, toolsSource: r.tools,
             installScript: r.installScript)
@@ -81,12 +87,12 @@ final class TunnelStore: ObservableObject {
             let result = await Task.detached {
                 ProcessRunner().run("/usr/bin/osascript", ["-e", script], stdin: nil)
             }.value
-            await refresh()
             // -128: the user cancelled the password prompt, not an error.
             if result.status != 0 && !result.err.contains("(-128)") {
                 let msg = result.err.trimmingCharacters(in: .whitespacesAndNewlines)
-                lastError = msg.isEmpty ? "Installation échouée." : msg
+                actionError = msg.isEmpty ? "Installation échouée." : msg
             }
+            await refresh()
             busy = false
         }
     }

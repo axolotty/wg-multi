@@ -29,6 +29,6 @@ struct MenuView: View {
             Divider()
             Button("Quitter") { NSApplication.shared.terminate(nil) }
         }
-        .onAppear { Task { await store.refresh() } }
+        .onAppear { Task { await store.refresh(userInitiated: true) } }
     }
 }
