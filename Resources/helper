@@ -180,6 +180,68 @@ cmd_show() {
   done < "$f"
 }
 
+# Whitelist check, same rules as WGConfig.parse in the app: sections
+# [Interface]/[Peer] (any case, no inner padding), keys compared without case
+# and without whitespace around "=", "#" starts a comment. Anything else is
+# refused, since wg-quick would run hooks such as PostUp as root.
+check_conf() { # check_conf FILE
+  local line n=0 section="" name key lkey
+  while IFS= read -r line || [ -n "$line" ]; do
+    n=$((n + 1))
+    line="${line%%#*}"
+    trim "$line"
+    line="$REPLY"
+    [ -n "$line" ] || continue
+    case "$line" in
+      \[*)
+        case "$line" in
+          *\]) ;;
+          *) die 1 "configuration refusée : ligne $n mal formée" ;;
+        esac
+        name="${line#\[}"
+        name="${name%\]}"
+        case "$(lower "$name")" in
+          interface) section=interface ;;
+          peer) section=peer ;;
+          *) die 1 "configuration refusée : section interdite « $name » ligne $n" ;;
+        esac
+        ;;
+      *=*)
+        trim "${line%%=*}"
+        key="$REPLY"
+        [ -n "$key" ] || die 1 "configuration refusée : ligne $n mal formée"
+        [ -n "$section" ] || die 1 "configuration refusée : clé hors section ligne $n"
+        lkey="$(lower "$key")"
+        case "$section:$lkey" in
+          interface:privatekey | interface:address | interface:dns | interface:mtu | \
+            interface:listenport | interface:table) ;;
+          peer:publickey | peer:presharedkey | peer:allowedips | peer:endpoint | \
+            peer:persistentkeepalive) ;;
+          *) die 1 "configuration refusée : clé interdite « $key » ligne $n" ;;
+        esac
+        ;;
+      *) die 1 "configuration refusée : ligne $n mal formée" ;;
+    esac
+  done < "$1"
+}
+
+require_tool() { # require_tool NAME
+  [ -x "$BASE/bin/$1" ] || untrusted "outil manquant : $BASE/bin/$1"
+}
+
+# Run a tool with an empty environment apart from PATH.
+run_clean() { /usr/bin/env -i PATH="$PATH" "$@"; }
+
+# up/down: wg-quick runs PreDown/PostDown hooks on down too, so the whitelist
+# is checked for both. The full path avoids wg-quick's own search paths.
+cmd_updown() { # cmd_updown up|down NAME
+  local f
+  f="$(require_conf "$2")"
+  check_conf "$f"
+  require_tool wg-quick
+  run_clean "$BASE/bin/wg-quick" "$1" "$f" || die 1 "échec de wg-quick $1 pour « $2 »"
+}
+
 main() {
   [ $# -ge 1 ] || usage
   local cmd="$1"
@@ -198,6 +260,7 @@ main() {
   case "$cmd" in
     list) cmd_list ;;
     show) cmd_show "$1" ;;
+    up | down) cmd_updown "$cmd" "$1" ;;
     *) die 1 "sous-commande non disponible : $cmd" ;;
   esac
 }
