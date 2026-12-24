@@ -218,59 +218,163 @@ final class TunnelStore: ObservableObject {
 
     // MARK: Import, folder, login item
 
-    /// Choose a .conf, validate it with user rights, then import it through an admin prompt.
-    func importConfig() {
+    /// Choose .conf files or ZIP archives, validate them with user rights, then
+    /// import the whole batch through one admin prompt.
+    func importConfigs() {
         guard !busy, setup == .ok else { return }
         beginAction()
         NSApp.activate(ignoringOtherApps: true)
         let panel = NSOpenPanel()
-        panel.allowsMultipleSelection = false
+        panel.allowsMultipleSelection = true
         panel.canChooseDirectories = false
-        panel.message = "Choisis une configuration WireGuard (.conf)"
-        if let type = UTType(filenameExtension: "conf") { panel.allowedContentTypes = [type] }
-        guard panel.runModal() == .OK, let url = panel.url else { return }
-
-        guard url.pathExtension.lowercased() == "conf" else {
-            present(title: "Import impossible", lines: ["Le fichier doit se terminer par .conf."], buttons: ["OK"])
-            return
-        }
-        let name = Importer.tunnelName(fromFileName: url.lastPathComponent)
-        guard isValidTunnelName(name) else {
-            present(title: "Import impossible", lines: [ImportError.invalidName.message], buttons: ["OK"])
-            return
-        }
-        let data: Data
-        do {
-            let size = (try url.resourceValues(forKeys: [.fileSizeKey])).fileSize ?? 0
-            guard size <= Importer.maxBytes else { throw ImportError.tooLarge }
-            data = try Data(contentsOf: url)
-        } catch let e as ImportError {
-            present(title: "Import impossible", lines: [e.message], buttons: ["OK"])
-            return
-        } catch {
-            present(title: "Import impossible", lines: ["Lecture du fichier impossible."], buttons: ["OK"])
-            return
-        }
-        let script: String
-        do {
-            try Importer.checkNotExisting(name: name, existing: tunnels.map(\.name))
-            script = try Importer.importCommand(name: name, content: data)
-        } catch let e as ImportError {
-            present(title: "Import impossible", lines: [e.message], buttons: ["OK"])
-            return
-        } catch { return }
+        panel.message = "Choisis des configurations WireGuard (.conf) ou une archive ZIP"
+        panel.allowedContentTypes = [UTType(filenameExtension: "conf"), .zip].compactMap { $0 }
+        guard panel.runModal() == .OK, !panel.urls.isEmpty else { return }
+        let urls = panel.urls
+        let existing = Set(tunnels.map(\.name))
         busy = true
         Task {
+            let (found, unread) = await Task.detached { Self.gatherConfs(urls) }.value
+            let plan = Self.planBatch(found, existing: existing)
+            let skipped = unread + plan.skipped
+            guard !plan.items.isEmpty else {
+                busy = false
+                let lines = skipped.isEmpty ? ["Aucune configuration .conf trouvée."]
+                    : skipped.map { "\($0.path) : \($0.reason)" }
+                present(title: "Import impossible", lines: lines, buttons: ["OK"])
+                return
+            }
+            if !plan.renamed.isEmpty || !skipped.isEmpty {
+                var lines: [String] = []
+                if !plan.renamed.isEmpty {
+                    lines.append("Noms corrigés :")
+                    lines += plan.renamed.map { "  \($0.from) → \($0.to)" }
+                }
+                if !skipped.isEmpty {
+                    if !lines.isEmpty { lines.append("") }
+                    lines.append("Fichiers ignorés :")
+                    lines += skipped.map { "  \($0.path) : \($0.reason)" }
+                }
+                let go = present(title: "Importer \(Self.tunnelCount(plan.items.count)) ?",
+                                 lines: lines, buttons: ["Importer", "Annuler"])
+                guard go else {
+                    busy = false
+                    return
+                }
+            }
+            let script: String
+            do { script = try Importer.batchCommand(items: plan.items) } catch {
+                busy = false
+                fail((error as? ImportError)?.message ?? "Import impossible.", title: "Import impossible")
+                return
+            }
             let result = await Task.detached {
                 ProcessRunner().run("/usr/bin/osascript", ["-e", script], stdin: nil)
             }.value
             await refresh()
             busy = false
-            if result.status != 0 && !result.err.contains("(-128)") {
+            // -128: the user cancelled the password prompt, not an error.
+            if result.status != 0 {
+                if result.err.contains("(-128)") { return }
                 let msg = result.err.trimmingCharacters(in: .whitespacesAndNewlines)
                 fail(msg.isEmpty ? "Import échoué." : msg, title: "Import impossible")
+                return
+            }
+            reportBatch(plan.items, outcomes: Importer.parseBatchOutput(result.out))
+        }
+    }
+
+    private func reportBatch(_ items: [ImportItem], outcomes: [ImportOutcome]) {
+        var imported = Set<String>(), reasons: [String: String] = [:]
+        for o in outcomes {
+            switch o {
+            case .imported(let n): imported.insert(n)
+            case .failed(let n, let reason): reasons[n] = reason
             }
         }
+        let done = items.filter { imported.contains($0.name) }.count
+        let failures = items.filter { !imported.contains($0.name) }.map { it in
+            let reason = reasons[it.name].flatMap { $0.isEmpty ? nil : $0 } ?? "échec sans message"
+            return "\(it.name) : \(reason)"
+        }
+        let summary = done == 1 ? "1 tunnel importé." : "\(done) tunnels importés."
+        if failures.isEmpty {
+            inform(summary, title: "Import terminé")
+        } else {
+            fail(([summary, "Échecs :"] + failures).joined(separator: "\n"), title: "Import incomplet")
+        }
+    }
+
+    private nonisolated static func tunnelCount(_ n: Int) -> String {
+        n == 1 ? "1 configuration" : "\(n) configurations"
+    }
+
+    /// Reads the chosen files (user rights): .conf as is, ZIPs extracted to a temp folder.
+    private nonisolated static func gatherConfs(_ urls: [URL]) -> ([CollectedConf], [SkippedFile]) {
+        var confs: [CollectedConf] = [], skipped: [SkippedFile] = []
+        for url in urls {
+            let file = url.lastPathComponent
+            switch url.pathExtension.lowercased() {
+            case "zip":
+                do {
+                    let r = try ConfCollector.readZip(url)
+                    confs += r.confs.map { CollectedConf(path: file + "/" + $0.path, content: $0.content) }
+                    skipped += r.skipped.map { SkippedFile(path: file + "/" + $0.path, reason: $0.reason) }
+                    if r.confs.isEmpty && r.skipped.isEmpty {
+                        skipped.append(SkippedFile(path: file, reason: "Aucun fichier .conf dans l'archive."))
+                    }
+                } catch {
+                    let msg = (error as? ConfCollector.ZipError)?.message ?? "Archive ZIP illisible."
+                    skipped.append(SkippedFile(path: file, reason: msg))
+                }
+            case "conf":
+                let values = try? url.resourceValues(forKeys: [.fileSizeKey, .isRegularFileKey])
+                guard values?.isRegularFile == true else {
+                    skipped.append(SkippedFile(path: file, reason: "Fichier ordinaire attendu."))
+                    continue
+                }
+                guard (values?.fileSize ?? 0) <= Importer.maxBytes else {
+                    skipped.append(SkippedFile(path: file, reason: ImportError.tooLarge.message))
+                    continue
+                }
+                guard let data = try? Data(contentsOf: url), data.count <= Importer.maxBytes else {
+                    skipped.append(SkippedFile(path: file, reason: "Lecture du fichier impossible."))
+                    continue
+                }
+                confs.append(CollectedConf(path: file, content: data))
+            default:
+                skipped.append(SkippedFile(path: file, reason: "Fichier .conf ou .zip attendu."))
+            }
+        }
+        return (confs, skipped)
+    }
+
+    private struct BatchPlan {
+        var items: [ImportItem] = []
+        var renamed: [(from: String, to: String)] = []
+        var skipped: [SkippedFile] = []
+    }
+
+    /// Names each valid file (free among existing tunnels and the batch); invalid ones are skipped.
+    private nonisolated static func planBatch(_ confs: [CollectedConf], existing: Set<String>) -> BatchPlan {
+        var plan = BatchPlan()
+        var taken = existing
+        for c in confs {
+            let wanted = Importer.tunnelName(fromFileName: c.fileName)
+            let name = Importer.suggestedName(for: wanted, taken: taken)
+            do { try Importer.validate(name: name, content: c.content) } catch {
+                plan.skipped.append(SkippedFile(path: c.path, reason: (error as? ImportError)?.message ?? "Fichier invalide."))
+                continue
+            }
+            guard plan.items.count < Importer.maxBatch else {
+                plan.skipped.append(SkippedFile(path: c.path, reason: ImportError.tooManyItems.message))
+                continue
+            }
+            taken.insert(name)
+            plan.items.append(ImportItem(originalName: c.path, name: name, content: c.content))
+            if name != wanted { plan.renamed.append((c.path, name)) }
+        }
+        return plan
     }
 
     /// The configs folder is root 700: the Finder cannot list it, so explain instead.
@@ -278,7 +382,7 @@ final class TunnelStore: ObservableObject {
         let open = present(
             title: "Dossier des configurations",
             lines: ["Les configurations sont dans /etc/wireguard, lisible uniquement par l'administrateur.",
-                    "Le Finder ne peut pas l'afficher : utilise « Importer une configuration… » pour en ajouter."],
+                    "Le Finder ne peut pas l'afficher : utilise « Importer des configurations… » pour en ajouter."],
             buttons: ["Ouvrir /etc dans le Finder", "OK"])
         if open { NSWorkspace.shared.open(URL(fileURLWithPath: "/etc")) }
     }

@@ -5,6 +5,11 @@ public struct CollectedConf: Equatable, Sendable {
     public let path: String
     public let content: Data
     public var fileName: String { (path as NSString).lastPathComponent }
+
+    public init(path: String, content: Data) {
+        self.path = path
+        self.content = content
+    }
 }
 
 /// A .conf file that was not read, with the reason (French, for the user).
