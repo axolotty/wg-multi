@@ -219,11 +219,14 @@ private func expectedStep(_ name: String, _ file: String) -> String {
     try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
     defer { try? FileManager.default.removeItem(at: dir) }
     let fake = dir.appendingPathComponent("helper")
-    // Fails for "bad" with a two-line message, else stores stdin as DIR/NAME.
+    // Fails for "bad" with a two-line message, else stores stdin as DIR/NAME;
+    // refuses empty input before writing anything, like the real helper.
     let script = """
         #!/bin/sh
         [ "$2" = bad ] && { echo 'wg-multi : non'; echo 'suite' >&2; echo 'x' >&2; exit 1; }
-        cat > "\(dir.path)/$2"
+        cat > "\(dir.path)/.tmp"
+        [ -s "\(dir.path)/.tmp" ] || { rm -f "\(dir.path)/.tmp"; echo 'wg-multi : configuration vide ou incomplète' >&2; exit 1; }
+        mv "\(dir.path)/.tmp" "\(dir.path)/$2"
         """
     try script.write(to: fake, atomically: true, encoding: .utf8)
     try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: fake.path)
@@ -252,6 +255,7 @@ private func expectedStep(_ name: String, _ file: String) -> String {
         return
     }
     #expect(reason.contains("missing.conf"))
+    #expect(!FileManager.default.fileExists(atPath: dir.appendingPathComponent("gone").path))
     #expect(try Data(contentsOf: dir.appendingPathComponent("a")) == Data(sample.utf8))
     #expect(try Data(contentsOf: dir.appendingPathComponent("c")) == Data(other.utf8))
 }

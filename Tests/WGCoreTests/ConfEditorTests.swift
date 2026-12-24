@@ -111,12 +111,15 @@ private func save(oldName: String, newName: String, original: Data, content: Dat
     try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
     defer { try? FileManager.default.removeItem(at: dir) }
     let fake = dir.appendingPathComponent("helper")
-    // Logs its arguments; replace stores stdin as DIR/NAME.
+    // Logs its arguments; replace stores stdin as DIR/NAME, refusing empty input
+    // before writing anything, like the real helper.
     try """
         #!/bin/sh
         echo "$*" >> "\(dir.path)/log"
-        [ "$1" = replace ] && cat > "\(dir.path)/$2"
-        exit 0
+        [ "$1" = replace ] || exit 0
+        cat > "\(dir.path)/.tmp"
+        [ -s "\(dir.path)/.tmp" ] || { rm -f "\(dir.path)/.tmp"; echo 'wg-multi : configuration vide ou incomplète' >&2; exit 1; }
+        mv "\(dir.path)/.tmp" "\(dir.path)/$2"
         """.write(to: fake, atomically: true, encoding: .utf8)
     try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: fake.path)
     let staging = try ConfStaging()
@@ -139,6 +142,7 @@ private func save(oldName: String, newName: String, original: Data, content: Dat
         oldName: "b", newName: "b", original: data(conf), content: data(hostile), reader: reader,
         helperPath: fake.path, stage: { _ in staging.directory.path + "/missing.conf" }))
     #expect(run(gone) != 0)
+    #expect(try Data(contentsOf: dir.appendingPathComponent("b")) == data(hostile))
 }
 
 @Test func saveEscapesHelperPath() throws {
