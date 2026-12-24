@@ -66,32 +66,52 @@ public enum SignedRunner {
     /// nonce at a time, so the commands never overlap. A refused command is
     /// recorded and the next one runs, unless `stopOnFailure`. A Touch ID error,
     /// or a helper error that would fail every command (not enrolled, outdated,
-    /// untrusted, signature refused), stops the run. Blocking.
+    /// untrusted, signature refused twice), stops the run. Blocking.
     public static func run(_ ops: [SignedCommand], client: SignedHelper, signer: TouchIDSigner,
                            stopOnFailure: Bool = false) -> SignedRun {
         var results: [SignedOpResult] = []
         for op in ops {
-            let message: Data
-            do {
-                message = try op.message(nonce: try client.challenge())
-            } catch {
-                return SignedRun(results: results, stop: .helper(helperError(error)))
+            // A refused signature may only mean that another challenge replaced
+            // ours before the call: one retry with a fresh nonce (same Touch ID
+            // match, no new prompt). A second refusal means the key is wrong.
+            var outcome = attempt(op, client: client, signer: signer)
+            if case .stop(.helper(.signatureRefused)) = outcome {
+                outcome = attempt(op, client: client, signer: signer)
             }
-            let signature: Data
-            do { signature = try signer.sign(message) } catch {
-                let e = error as? TouchIDError ?? .failed(error.localizedDescription)
-                return SignedRun(results: results, stop: .touchID(e))
-            }
-            do {
-                results.append(.ok(try client.signed(op, signature: signature)))
-            } catch {
-                let e = helperError(error)
-                guard case .failed(let msg) = e else { return SignedRun(results: results, stop: .helper(e)) }
-                results.append(.failed(msg))
-                if stopOnFailure { break }
+            switch outcome {
+            case .stop(let stop): return SignedRun(results: results, stop: stop)
+            case .done(let r):
+                results.append(r)
+                if case .failed = r, stopOnFailure { return SignedRun(results: results, stop: nil) }
             }
         }
         return SignedRun(results: results, stop: nil)
+    }
+
+    private enum Attempt {
+        case done(SignedOpResult)
+        case stop(SignedStop)
+    }
+
+    /// One challenge, one signature, one signed call.
+    private static func attempt(_ op: SignedCommand, client: SignedHelper, signer: TouchIDSigner) -> Attempt {
+        let message: Data
+        do {
+            message = try op.message(nonce: try client.challenge())
+        } catch {
+            return .stop(.helper(helperError(error)))
+        }
+        let signature: Data
+        do { signature = try signer.sign(message) } catch {
+            return .stop(.touchID(error as? TouchIDError ?? .failed(error.localizedDescription)))
+        }
+        do {
+            return .done(.ok(try client.signed(op, signature: signature)))
+        } catch {
+            let e = helperError(error)
+            guard case .failed(let msg) = e else { return .stop(.helper(e)) }
+            return .done(.failed(msg))
+        }
     }
 
     private static func helperError(_ error: Error) -> SignedError {

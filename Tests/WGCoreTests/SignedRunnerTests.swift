@@ -27,6 +27,8 @@ private final class FakeHelper: SignedHelper, @unchecked Sendable {
     /// Helper message for a command on this tunnel name.
     var refuse: [String: String] = [:]
     var challengeError: SignedError?
+    /// Another caller asks for a challenge between ours and our signed call.
+    var interfere = 0
     private var counter = 0
 
     init(enrolled: P256.Signing.PublicKey?) { self.enrolled = enrolled }
@@ -43,6 +45,10 @@ private final class FakeHelper: SignedHelper, @unchecked Sendable {
 
     func signed(_ command: SignedCommand, signature: Data) throws -> String {
         log.append("signed " + command.verb.rawValue)
+        if interfere > 0 {
+            interfere -= 1
+            pending = String(repeating: "e", count: 64)
+        }
         guard let nonce = pending else { throw SignedError.failed("aucun défi en cours : recommencez") }
         pending = nil
         guard let enrolled else { throw SignedError.notEnrolled }
@@ -146,7 +152,28 @@ private func imports(_ names: [String]) throws -> [SignedCommand] {
     #expect(run.results.isEmpty)
     #expect(run.stop == .helper(.signatureRefused))
     #expect(helper.executed.isEmpty)
-    #expect(helper.log == ["challenge", "signed import"])
+    // One retry with a fresh challenge, then the run stops.
+    #expect(helper.log == ["challenge", "signed import", "challenge", "signed import"])
+    #expect(signer.signed.count == 2)
+}
+
+@Test func aNonceReplacedByAnotherCallerIsRetriedOnce() throws {
+    let signer = SoftSigner()
+    let helper = FakeHelper(enrolled: signer.key.publicKey)
+    helper.interfere = 1
+    let run = SignedRunner.run(try imports(["a", "b"]), client: helper, signer: signer)
+    #expect(run.results == [.ok(""), .ok("")])
+    #expect(run.stop == nil)
+    #expect(helper.log == ["challenge", "signed import", "challenge", "signed import", "challenge", "signed import"])
+}
+
+@Test func twoRefusalsInARowStop() throws {
+    let signer = SoftSigner()
+    let helper = FakeHelper(enrolled: signer.key.publicKey)
+    helper.interfere = 2
+    let run = SignedRunner.run([try .delete("a")], client: helper, signer: signer)
+    #expect(run.results.isEmpty)
+    #expect(run.stop == .helper(.signatureRefused))
 }
 
 /// A signature over a nonce that was since replaced (another challenge in
