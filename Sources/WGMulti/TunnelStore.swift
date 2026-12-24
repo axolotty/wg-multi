@@ -555,6 +555,8 @@ final class TunnelStore: ObservableObject {
             return
         }
         let key: SecureEnclave.P256.Signing.PrivateKey
+        // Recorded with the key: a later change means the fingerprints changed.
+        let state = TouchIDKey.currentDomainState()
         let staging: ConfStaging
         let script: String
         do {
@@ -583,7 +585,7 @@ final class TunnelStore: ObservableObject {
             case .failed(let msg):
                 fail(msg.isEmpty ? "Activation échouée." : msg, title: Self.touchIDTitle)
             case .ok:
-                do { try TouchIDKey.save(key) } catch {
+                do { try TouchIDKey.save(key, state: state) } catch {
                     let reason = (error as? PrivateFileError)?.message ?? error.localizedDescription
                     fail("Enregistrement de la clé Touch ID impossible : \(reason). Réessaie « Activer Touch ID… ».",
                          title: Self.touchIDTitle)
