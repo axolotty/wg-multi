@@ -16,7 +16,8 @@ trap 'chmod -R u+w "$ROOT" 2>/dev/null; rm -rf "$ROOT"' EXIT
 BASE="$ROOT/base"
 CONF="$ROOT/conf"
 RUN="$ROOT/run"
-STATE="$ROOT/state"
+# Touch ID state: derived from the conf dir, no override.
+STATE="$CONF/.touchid-state"
 LOG="$ROOT/calls.log"
 FIX="$ROOT/fixtures"
 mkdir -p "$BASE/bin" "$CONF" "$RUN" "$FIX"
@@ -55,7 +56,7 @@ done
 OUT=""; ERR=""; CODE=0
 run() {
   OUT="$(env -u SUDO_USER WGM_TEST=1 WGM_BASE="$BASE" WGM_CONF_DIR="$CONF" \
-    WGM_RUN_DIR="$RUN" WGM_STATE_DIR="$STATE" WGM_TRUSTED_UID="$(id -u)" "$BASE/helper" "$@" 2>"$ROOT/err")"
+    WGM_RUN_DIR="$RUN" WGM_TRUSTED_UID="$(id -u)" "$BASE/helper" "$@" 2>"$ROOT/err")"
   CODE=$?
   ERR="$(cat "$ROOT/err")"
 }
@@ -211,7 +212,7 @@ done
 # --- admin commands: export / replace / rename / delete ---------------------
 run_sudo() { # run_sudo args... (stdin inherited)
   OUT="$(env SUDO_USER=x WGM_TEST=1 WGM_BASE="$BASE" WGM_CONF_DIR="$CONF" WGM_RUN_DIR="$RUN" \
-    WGM_STATE_DIR="$STATE" WGM_TRUSTED_UID="$(id -u)" "$BASE/helper" "$@" 2>"$ROOT/err")"
+    WGM_TRUSTED_UID="$(id -u)" "$BASE/helper" "$@" 2>"$ROOT/err")"
   CODE=$?
   ERR="$(cat "$ROOT/err")"
 }
@@ -408,6 +409,13 @@ if [ "$CODE" = 0 ] && [ "$N2" != "$N1" ] && [ "$(cut -d' ' -f1 "$NONCE_FILE")" =
   && [ "$(ls -A "$STATE")" = nonce ]; then ok "a new challenge replaces the old one"
 else fail "a new challenge replaces the old one" "code=$CODE $(ls -A "$STATE")"; fi
 run challenge extra; expect_code 2 "challenge rejects extra args"
+OUT="$(env SUDO_USER=x WGM_TEST=1 WGM_BASE="$BASE" WGM_CONF_DIR="$CONF" WGM_RUN_DIR="$RUN" \
+  WGM_STATE_DIR="$ROOT/elsewhere" WGM_TRUSTED_UID="$(id -u)" "$BASE/helper" challenge 2>/dev/null)"; CODE=$?
+if [ "$CODE" = 0 ] && [ ! -e "$ROOT/elsewhere" ] && [ "$(cut -d' ' -f1 "$NONCE_FILE")" = "$OUT" ]; then
+  ok "state dir is always under the conf dir (WGM_STATE_DIR ignored)"
+else fail "state dir is always under the conf dir (WGM_STATE_DIR ignored)" "code=$CODE"; fi
+run list
+expect_out "$LIST_BEFORE" "list does not show the state dir"
 chmod 770 "$STATE"; run challenge; expect_code 3 "challenge refuses a g+w state dir"; chmod 700 "$STATE"
 chmod 660 "$PEM"; run challenge; expect_code 3 "challenge refuses a g+w key file"; chmod 600 "$PEM"
 mv "$PEM" "$ROOT/k1.pem"; ln -s "$ROOT/k1.pem" "$PEM"
@@ -560,11 +568,12 @@ expect_unchanged "bad signatures"
 fresh_nonce; sign_with "$K1" "$NONCE" /dev/null delete tt
 run unenroll; expect_code 0 "unenroll with a pending challenge"
 if [ ! -e "$NONCE_FILE" ]; then ok "  unenroll drops the pending nonce"; else fail "  unenroll drops the pending nonce"; fi
+if [ ! -e "$STATE" ]; then ok "unenroll removes the state dir"; else fail "unenroll removes the state dir" "$(ls -A "$STATE")"; fi
 signed_call /dev/null delete tt; expect_code 1 "signed refused after unenroll"
 if [ -e "$CONF/tt.conf" ]; then ok "  unenrolled signed delete keeps the conf"; else fail "  unenrolled signed delete keeps the conf"; fi
 run_sudo challenge < /dev/null; expect_code 1 "challenge refused after unenroll"
-if [ -z "$(ls -A "$STATE")" ]; then ok "no files left in the state dir"; else fail "no files left in the state dir" "$(ls -A "$STATE")"; fi
-if ls "$CONF"/.import* "$CONF"/.touchid* >/dev/null 2>&1; then fail "no Touch ID files left in conf dir"; else ok "no Touch ID files left in conf dir"; fi
+if [ -z "$(ls -A "$STATE" 2>/dev/null)" ]; then ok "no files left in the state dir"; else fail "no files left in the state dir" "$(ls -A "$STATE")"; fi
+if ls "$CONF"/.import* "$CONF"/.touchid.* >/dev/null 2>&1; then fail "no Touch ID files left in conf dir"; else ok "no Touch ID files left in conf dir"; fi
 
 # --- status -----------------------------------------------------------------
 printf 'utun5\n' > "$RUN/work.name"

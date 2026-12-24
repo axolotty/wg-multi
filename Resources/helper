@@ -20,7 +20,6 @@ VERSION="1"
 BASE="/usr/local/libexec/wg-multi"
 CONF_DIR="/etc/wireguard"
 RUN_DIR="/var/run/wireguard"
-STATE_DIR="/var/run/wg-multi"
 TRUSTED_UID=0
 
 # Test mode: overrides are honored only for a non-root caller. sudo resets
@@ -29,15 +28,18 @@ if [ "${WGM_TEST:-}" = 1 ] && [ "$EUID" -ne 0 ]; then
   BASE="${WGM_BASE:-$BASE}"
   CONF_DIR="${WGM_CONF_DIR:-$CONF_DIR}"
   RUN_DIR="${WGM_RUN_DIR:-$RUN_DIR}"
-  STATE_DIR="${WGM_STATE_DIR:-$STATE_DIR}"
   TRUSTED_UID="${WGM_TRUSTED_UID:-$TRUSTED_UID}"
 fi
 # The helper itself only uses system tools: bin/ is not trusted until
 # check_trust has passed, so it is never on the helper's own PATH.
 export PATH="/usr/bin:/bin:/usr/sbin:/sbin"
 TOOLS_PATH="$BASE/bin:$PATH"
-# Touch ID public key, stored by enroll. A dot-file: list only shows *.conf.
+# Touch ID public key, stored by enroll, and the root-only state directory
+# (pending challenge, scratch files). Both live in the trusted CONF_DIR, whose
+# parents are all root-owned; /var/run is group-writable (root:daemon 775)
+# and would fail the trust check. Dot-names: list only shows *.conf.
 KEY_FILE="$CONF_DIR/.touchid.pem"
+STATE_DIR="$CONF_DIR/.touchid-state"
 
 SELF="$0"
 NAME_RE='^[a-zA-Z0-9_=+.-]{1,15}$'
@@ -459,11 +461,11 @@ cmd_enroll() {
   mv -f "$WORK_DIR/key.pem" "$KEY_FILE" || die 1 "enregistrement de la clé impossible"
 }
 
-# unenroll: forget the key and any pending challenge.
+# unenroll: forget the key, any pending challenge and the state directory.
 cmd_unenroll() {
   refuse_sudo unenroll
   rm -f "$KEY_FILE" || die 1 "suppression de la clé impossible"
-  rm -f "$STATE_DIR/nonce" || die 1 "suppression du défi impossible"
+  rm -rf "$STATE_DIR" || die 1 "suppression de $STATE_DIR impossible"
 }
 
 # The enrolled key must be a plain, trusted file.
