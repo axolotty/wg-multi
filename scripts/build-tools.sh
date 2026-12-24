@@ -125,8 +125,19 @@ verify_commit() {
   fi
 }
 
+# dep_allowed PATH: succeeds only for a library path under /usr/lib/ or
+# /System/Library/ (the sealed system volume). The rest of /System is refused:
+# it holds /System/Volumes/Data, the writable data volume.
+dep_allowed() {
+  case "$1" in
+    *..*) return 1 ;;
+    /usr/lib/*|/System/Library/*) return 0 ;;
+    *) return 1 ;;
+  esac
+}
+
 # check_deps FILE: succeeds only if FILE is Mach-O and every library it
-# loads, in every architecture, lives under /usr/lib/ or /System/.
+# loads, in every architecture, passes dep_allowed.
 check_deps() {
   local file="$1" out line dep deps=0 bad=0
   [ -f "$file" ] || { warn "not a file: $file"; return 1; }
@@ -139,11 +150,8 @@ check_deps() {
     dep="${line#	}"
     dep="${dep% (*}"
     deps=$((deps + 1))
-    case "$dep" in
-      *..*) warn "$file: unexpected dependency $dep"; bad=1 ;;
-      /usr/lib/*|/System/*) ;;
-      *) warn "$file: dependency outside /usr/lib and /System: $dep"; bad=1 ;;
-    esac
+    dep_allowed "$dep" \
+      || { warn "$file: dependency outside /usr/lib and /System/Library: $dep"; bad=1; }
   done <<EOF
 $out
 EOF
@@ -293,7 +301,7 @@ EOF
 
   local b
   for b in $bins; do
-    check_deps "$stage/$b" || die "$b links outside /usr/lib and /System"
+    check_deps "$stage/$b" || die "$b links outside /usr/lib and /System/Library"
     codesign -s - --force "$stage/$b" 2>/dev/null || die "codesign failed: $b"
     codesign -v "$stage/$b" || die "signature check failed: $b"
   done
