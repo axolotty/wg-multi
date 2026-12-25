@@ -82,7 +82,7 @@ public enum MenuModel {
         case .notInstalled?: return nil
         case .untrustedInstall?:
             return "Installation non fiable : réinstalle l'assistant."
-        case .failed(let message)?: return message
+        case .failed(let message)?: return HelperMessages.localized(message)
         case nil: return error.localizedDescription
         }
     }

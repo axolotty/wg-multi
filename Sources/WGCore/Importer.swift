@@ -182,7 +182,8 @@ public enum Importer {
         count == 1 ? "1 import en échec (détails dans l'alerte)" : "\(count) imports en échec (détails dans l'alerte)"
     }
 
-    /// Reads the batch command's output; other lines are ignored.
+    /// Reads the batch command's output (reasons in the user's language); other
+    /// lines are ignored.
     public static func parseBatchOutput(_ out: String) -> [ImportOutcome] {
         out.components(separatedBy: .newlines).compactMap { line in
             if line.hasPrefix("OK ") {
@@ -195,7 +196,7 @@ public enum Importer {
             guard !name.isEmpty else { return nil }
             var reason = rest.dropFirst(name.count).trimmingCharacters(in: .whitespaces)
             if reason.hasPrefix("wg-multi : ") { reason = String(reason.dropFirst(11)) }
-            return .failed(name, reason: reason)
+            return .failed(name, reason: HelperMessages.localized(reason))
         }
     }
 }

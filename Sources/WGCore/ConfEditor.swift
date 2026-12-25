@@ -68,14 +68,15 @@ public enum ConfEditor {
         } catch { return "Configuration illisible." }
     }
 
-    /// The helper's message from an osascript error ("N:M: execution error: wg-multi : … (1)").
+    /// The helper's message from an osascript error ("N:M: execution error: wg-multi : … (1)"),
+    /// in the user's language when it is a known one.
     public static func adminErrorMessage(_ err: String) -> String {
         var msg = err.replacingOccurrences(of: "\r\n", with: "\n").replacingOccurrences(of: "\r", with: "\n")
             .trimmingCharacters(in: .whitespacesAndNewlines)
         if let r = msg.range(of: "execution error: ") { msg = String(msg[r.upperBound...]) }
         if let r = msg.range(of: #" \(-?[0-9]+\)$"#, options: .regularExpression) { msg.removeSubrange(r) }
         if msg.hasPrefix("wg-multi : ") { msg = String(msg.dropFirst(11)) }
-        return msg
+        return HelperMessages.localized(msg)
     }
 
     private static func script(_ shell: String) -> String {

@@ -221,7 +221,7 @@ private func save(oldName: String, newName: String, original: Data, content: Dat
 
 // MARK: Error text
 
-@Test func adminErrorMessageKeepsHelperText() {
+@Test(.fr) func adminErrorMessageKeepsHelperText() {
     #expect(ConfEditor.adminErrorMessage("0:97: execution error: wg-multi : le tunnel « a » est actif : désactivez-le d'abord (1)\n")
         == "le tunnel « a » est actif : désactivez-le d'abord")
     #expect(ConfEditor.adminErrorMessage("12:30: execution error: something else (5)") == "something else")

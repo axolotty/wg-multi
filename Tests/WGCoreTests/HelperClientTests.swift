@@ -148,7 +148,7 @@ private let goodNonce = String(repeating: "0f", count: 32)
     #expect(!r.calls[0].args.contains(sig.base64EncodedString()))
 }
 
-@Test func signedErrorsAreMapped() throws {
+@Test(.fr) func signedErrorsAreMapped() throws {
     let r = FakeRunner()
     let cmd = try SignedCommand.delete("wg0")
     #expect(throws: SignedError.notInstalled) { try make(r, installed: false).signed(cmd, signature: Data([1])) }

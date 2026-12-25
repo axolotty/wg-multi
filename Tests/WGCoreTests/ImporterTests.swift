@@ -213,7 +213,7 @@ private func expectedStep(_ name: String, _ file: String) -> String {
     #expect(ImportError.emptyBatch.message == "Aucune configuration à importer.")
 }
 
-@Test func batchOutputParsing() {
+@Test(.fr) func batchOutputParsing() {
     // do shell script turns line feeds into carriage returns.
     let out = "OK home\rFAIL work wg-multi : le tunnel « work » existe déjà \rnoise\nOK b\nFAIL c\n"
     #expect(Importer.parseBatchOutput(out) == [

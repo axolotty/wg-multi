@@ -51,7 +51,7 @@ private func expectedStep(_ name: String, helper: String = helper) -> String {
     #expect(DeleteError.tooLarge.message == "Lot trop volumineux, à supprimer séparément.")
 }
 
-@Test func batchDeleteShellRunsEveryItemWithFakeHelper() throws {
+@Test(.fr) func batchDeleteShellRunsEveryItemWithFakeHelper() throws {
     let dir = FileManager.default.temporaryDirectory.appendingPathComponent("wgm-del-\(UUID().uuidString)")
     try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
     defer { try? FileManager.default.removeItem(at: dir) }
