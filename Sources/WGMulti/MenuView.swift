@@ -24,7 +24,7 @@ struct MenuView: View {
                                 .disabled(store.busy || row.active)
                             Button("Exporter…") { store.export(row.name) }
                                 .disabled(store.busy)
-                            Button("Supprimer…") { store.delete(row.name) }
+                            Button("Supprimer…") { store.delete([row.name]) }
                                 .disabled(store.busy || row.active)
                             if row.active {
                                 Divider()

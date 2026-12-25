@@ -450,48 +450,89 @@ final class TunnelStore: ObservableObject {
         return alert.runModal() == .alertFirstButtonReturn
     }
 
-    func delete(_ name: String) {
-        guard !busy, setup == .ok, inactiveRow(name) != nil else { return }
+    /// Deletes inactive tunnels after one confirmation, through one Touch ID
+    /// prompt or one administrator password for the whole batch.
+    func delete(_ names: [String]) {
+        guard !busy, setup == .ok, !names.isEmpty, names.allSatisfy({ inactiveRow($0) != nil }) else { return }
         beginAction()
+        let title = names.count == 1 ? "Suppression impossible « \(names[0]) »" : "Suppression impossible"
+        let ops: [SignedCommand]
+        do {
+            try BatchDelete.check(names: names)
+            ops = try names.map { try SignedCommand.delete($0) }
+        } catch {
+            fail((error as? DeleteError)?.message ?? ImportError.invalidName.message, title: title)
+            return
+        }
+        let confirm = BatchDelete.confirmation(names: names)
         let alert = NSAlert()
         alert.alertStyle = .warning
-        alert.messageText = "Supprimer « \(name) » ?"
-        alert.informativeText = "La configuration sera effacée définitivement. "
-            + "Pour la garder, utilise d'abord « Exporter… »."
-        let delete = alert.addButton(withTitle: "Supprimer")
-        delete.hasDestructiveAction = true
+        alert.messageText = confirm.title
+        alert.informativeText = confirm.lines.joined(separator: "\n")
+        alert.addButton(withTitle: "Supprimer").hasDestructiveAction = true
         alert.addButton(withTitle: "Annuler")
         NSApp.activate(ignoringOtherApps: true)
         guard alert.runModal() == .alertFirstButtonReturn else { return }
-        let title = "Suppression impossible « \(name) »"
-        let script: String
-        let op: SignedCommand
-        do {
-            script = try ConfEditor.deleteCommand(name: name)
-            op = try .delete(name)
-        } catch {
-            fail(ImportError.invalidName.message, title: title)
-            return
-        }
         busy = true
         Task {
-            switch await runSigned([op], reason: "supprimer « \(name) »", title: title) {
-            case .disabled, .password: break
-            case .cancelled, .abandoned:
+            var outcomes: [DeleteOutcome] = []
+            var rest = names
+            switch await runSigned(ops, reason: BatchDelete.touchIDReason(names: names), title: title) {
+            case .disabled: break
+            case .cancelled:
                 busy = false
                 return
-            case .done(let results):
-                await refresh()
+            case .done(let r), .abandoned(let r):
+                outcomes = BatchDelete.outcomes(names: names, results: r)
+                rest = []
+            case .password(let r):
+                outcomes = BatchDelete.outcomes(names: names, results: r)
+                rest = Array(names.dropFirst(outcomes.count))
+            }
+            // Deleted with Touch ID before the switch to the password, if any.
+            let signed = Array(names.prefix(outcomes.count))
+            guard !rest.isEmpty else {
+                if !outcomes.isEmpty { await refresh() }
                 busy = false
-                if case .failed(let msg)? = results.first { fail(msg.isEmpty ? "Suppression échouée." : msg, title: title) }
+                if !outcomes.isEmpty { reportDelete(signed, outcomes: outcomes) }
+                return
+            }
+            let script: String
+            do { script = try BatchDelete.command(names: rest) } catch {
+                if !outcomes.isEmpty { await refresh() }
+                busy = false
+                fail((error as? DeleteError)?.message ?? "Suppression impossible.", title: title)
                 return
             }
             let result = await runAdmin(script)
             await refresh()
             busy = false
-            if case .failed(let msg) = result {
-                fail(msg.isEmpty ? "Suppression échouée." : msg, title: "Suppression impossible « \(name) »")
+            switch result {
+            case .cancelled:
+                if !outcomes.isEmpty { reportDelete(signed, outcomes: outcomes) }
+            case .failed(let msg):
+                var text = msg.isEmpty ? "Suppression échouée." : msg
+                let already = outcomes.compactMap { o -> String? in
+                    if case .deleted(let n) = o { return n } else { return nil }
+                }
+                if !already.isEmpty { text += "\nDéjà supprimés avec Touch ID : " + already.joined(separator: ", ") }
+                fail(text, title: title)
+            case .ok(let out):
+                reportDelete(names, outcomes: outcomes + BatchDelete.parseOutput(out))
             }
+        }
+    }
+
+    private func reportDelete(_ names: [String], outcomes: [DeleteOutcome]) {
+        let r = BatchDelete.report(names: names, outcomes: outcomes)
+        if r.failures.isEmpty {
+            inform(r.summary, title: "Suppression terminée")
+        } else {
+            let n = r.failures.count
+            fail(([r.summary, "Échecs :"] + Importer.capped(r.failures)).joined(separator: "\n"),
+                 title: "Suppression incomplète",
+                 menuMessage: n == 1 ? "1 suppression en échec (détails dans l'alerte)"
+                     : "\(n) suppressions en échec (détails dans l'alerte)")
         }
     }
 
