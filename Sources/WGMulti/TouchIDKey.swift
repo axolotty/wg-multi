@@ -3,6 +3,9 @@ import Foundation
 import LocalAuthentication
 import Security
 import WGCore
+import os
+
+private let touchLog = Logger(subsystem: "io.github.axolotty.wg-multi", category: "touchid")
 
 /// The app's Touch ID key: a P-256 key in the Secure Enclave, usable only after
 /// a Touch ID match with the fingerprints enrolled when it was made. Its
@@ -85,6 +88,8 @@ enum TouchIDKey {
     static func authorize(reason: String) async -> Result<SecureEnclaveSigner, TouchIDError> {
         // Changed fingerprints: the key cannot sign any more; say so before asking.
         if fingerprintsChanged() { return .failure(.invalidated) }
+        touchLog.notice("authorize: evaluate start")
+        let started = Date()
         let context = LAContext()
         context.localizedFallbackTitle = "Utiliser le mot de passe"
         context.localizedReason = reason
@@ -94,6 +99,7 @@ enum TouchIDKey {
         } catch {
             return .failure(classify(error, keyError: false))
         }
+        touchLog.notice("authorize: evaluate ok after \(Int(Date().timeIntervalSince(started) * 1000), privacy: .public) ms")
         context.interactionNotAllowed = true
         let blob: Data
         do { blob = try Data(contentsOf: fileURL) } catch {
@@ -128,7 +134,14 @@ final class SecureEnclaveSigner: TouchIDSigner, @unchecked Sendable {
     }
 
     func sign(_ message: Data) throws -> Data {
-        do { return try key.signature(for: message).derRepresentation } catch {
+        let started = Date()
+        do {
+            let sig = try key.signature(for: message).derRepresentation
+            touchLog.notice("sign ok after \(Int(Date().timeIntervalSince(started) * 1000), privacy: .public) ms")
+            return sig
+        } catch {
+            let ns = error as NSError
+            touchLog.notice("sign failed after \(Int(Date().timeIntervalSince(started) * 1000), privacy: .public) ms: \(ns.domain, privacy: .public) \(ns.code, privacy: .public)")
             throw TouchIDKey.classify(error, keyError: true)
         }
     }
