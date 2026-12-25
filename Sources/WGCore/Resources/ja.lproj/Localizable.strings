@@ -21,9 +21,9 @@
 "import.error.too_large" = "ファイルが大きすぎます（最大%lldバイト）。";
 "import.error.not_utf8" = "ファイルを読み取れません（UTF-8テキストが必要です）。";
 "import.error.empty_config" = "構成が空か不完全です：PrivateKeyを含む[Interface]セクションが必要です。";
-"import.error.empty_batch" = "読み込む構成がありません。";
-"import.error.batch_too_large" = "まとめて処理するには大きすぎます。ファイルを個別に読み込んでください。";
-"import.error.too_many" = "一度に読み込めるファイルは最大%lld個です。";
+"import.error.empty_batch" = "インポートする構成がありません。";
+"import.error.batch_too_large" = "まとめて処理するには大きすぎます。ファイルを個別にインポートしてください。";
+"import.error.too_many" = "一度にインポートできるファイルは最大%lld個です。";
 "import.error.invalid_user" = "ユーザ名が無効です：「%@」。";
 "import.error.duplicate" = "2つのファイルが同じ名前「%@」になります。";
 "config.error.forbidden_key" = "使用できないキー：%1$@（%2$lld行目）";
