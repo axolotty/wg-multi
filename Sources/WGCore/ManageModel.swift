@@ -41,6 +41,13 @@ public struct ManageActions: Equatable, Sendable {
     public static func selected(rows: [TunnelRow], selection: Set<String>) -> [String] {
         rows.map(\.name).filter { selection.contains($0) }
     }
+
+    /// The selection without names gone from `rows`, or nil when nothing is gone
+    /// (so that a traffic update does not write the selection).
+    public static func pruned(selection: Set<String>, rows: [TunnelRow]) -> Set<String>? {
+        let kept = selection.intersection(rows.map(\.name))
+        return kept == selection ? nil : kept
+    }
 }
 
 extension MenuModel {

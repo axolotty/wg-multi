@@ -53,7 +53,7 @@ struct ManageView: View {
         }
         .onChange(of: store.tunnels) { _, rows in
             // A deleted or renamed tunnel leaves the selection.
-            selection.names.formIntersection(rows.map(\.name))
+            if let kept = ManageActions.pruned(selection: selection.names, rows: rows) { selection.names = kept }
         }
     }
 }

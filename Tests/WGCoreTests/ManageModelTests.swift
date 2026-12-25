@@ -115,3 +115,9 @@ private func st(_ name: String, rx: UInt64 = 1, tx: UInt64 = 2) -> TunnelStatus 
     #expect(t.decide(rows: rows, status: nil, now: t0 + 29) == .nothing)
     #expect(t.decide(rows: rows, status: nil, now: t0 + 30) == .fullRefresh)
 }
+
+@Test func prunedSelectionOnlyWhenChanged() {
+    #expect(ManageActions.pruned(selection: ["a", "on"], rows: rows) == nil)
+    #expect(ManageActions.pruned(selection: [], rows: rows) == nil)
+    #expect(ManageActions.pruned(selection: ["a", "gone"], rows: rows) == ["a"])
+}
