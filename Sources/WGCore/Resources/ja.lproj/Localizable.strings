@@ -1,0 +1,291 @@
+/* Common */
+"common.cancel" = "キャンセル";
+"common.ok" = "OK";
+"common.item_reason" = "%1$@：%2$@";
+"common.quoted" = "「%@」";
+"common.no_message" = "メッセージなしで失敗しました";
+"common.action_failed" = "操作を実行できませんでした。";
+
+/* Delete */
+"delete.error.empty" = "削除するトンネルがありません。";
+"delete.error.too_many" = "一度に削除できるトンネルは最大%lld個です。";
+"delete.error.too_large" = "まとめて処理するには大きすぎます。トンネルを個別に削除してください。";
+"delete.error.duplicate" = "「%@」が2回含まれています。";
+"delete.confirm.one.title" = "「%@」を削除しますか？";
+"delete.confirm.one.text" = "構成は完全に消去されます。残しておくには、先に「エクスポート…」を使用してください。";
+"delete.confirm.many.text" = "構成は完全に消去されます。残しておくには、先に「エクスポート…」を使用してください。";
+"delete.touchid.one" = "「%@」を削除";
+
+/* Import */
+"import.error.invalid_name" = "名前が無効です：使用できるのは英字、数字、_=+.- のみで、15文字以内、先頭にピリオドは使えません。";
+"import.error.too_large" = "ファイルが大きすぎます（最大%lldバイト）。";
+"import.error.not_utf8" = "ファイルを読み取れません（UTF-8テキストが必要です）。";
+"import.error.empty_config" = "構成が空か不完全です：PrivateKeyを含む[Interface]セクションが必要です。";
+"import.error.empty_batch" = "読み込む構成がありません。";
+"import.error.batch_too_large" = "まとめて処理するには大きすぎます。ファイルを個別に読み込んでください。";
+"import.error.too_many" = "一度に読み込めるファイルは最大%lld個です。";
+"import.error.invalid_user" = "ユーザ名が無効です：「%@」。";
+"import.error.duplicate" = "2つのファイルが同じ名前「%@」になります。";
+"config.error.forbidden_key" = "使用できないキー：%1$@（%2$lld行目）";
+"config.error.forbidden_section" = "使用できないセクション：[%1$@]（%2$lld行目）";
+"config.error.malformed" = "%lld行目を読み取れません。";
+"config.error.outside_section" = "%lld行目：セクション外のキーです。";
+"import.zip.temp_failed" = "一時フォルダを作成できません。";
+"import.zip.unreadable" = "ZIPアーカイブを読み取れません。";
+"import.skip.unreadable" = "ファイルを読み取れません。";
+"import.skip.symlink" = "シンボリックリンクをスキップしました。";
+"import.skip.special" = "特殊ファイルをスキップしました。";
+"import.skip.invalid" = "無効なファイルです。";
+
+/* Edit */
+"edit.problem.case_only" = "名前の大文字と小文字だけを変更することはできません。";
+"edit.problem.exists" = "トンネル「%@」はすでに存在します。";
+"edit.problem.unreadable" = "構成を読み取れません。";
+
+/* Conflicts */
+"conflict.dns" = "DNSはすでに「%@」が提供しています：DNSを持つトンネルは一度に1つだけです。";
+"conflict.default_v4" = "デフォルトルート（IPv4）はすでに「%@」が使用しています。";
+"conflict.default_v6" = "デフォルトルート（IPv6）はすでに「%@」が使用しています。";
+"conflict.default_mixed" = "デフォルトルートはこちらが%1$@、「%3$@」が%2$@です：%1$@はこのトンネルを、%2$@はもう一方を通ります。";
+"conflict.pair" = "%1$@と%2$@";
+"conflict.overlap" = "AllowedIPsが「%1$@」と重複しています：%2$@。";
+"conflict.same_address" = "「%1$@」と同じアドレスです：%2$@。";
+"conflict.official_active" = "公式WireGuardアプリでトンネルが有効です：%@。";
+"conflict.official_unknown" = "公式WireGuardアプリを確認できません。";
+
+/* Helper and setup */
+"setup.untrusted" = "インストールが信頼できません：ヘルパーを再インストールしてください。";
+"setup.tools_missing" = "ツールがありません：ダウンロードしたアプリ（WG-Multi.app）を使用してください。";
+"client.not_installed" = "ヘルパーがインストールされていません。";
+"client.outdated" = "インストールされているヘルパーはTouch IDに対応していません：「ヘルパーをアップデート…」でアップデートしてください。";
+"client.not_enrolled" = "ヘルパーでTouch IDがオンになっていません。";
+"client.signature_refused" = "ヘルパーがTouch IDの署名を拒否しました：ヘルパーの鍵がアプリの鍵と一致しなくなっています。";
+"client.unreadable_reply" = "ヘルパーの応答を読み取れません";
+"client.invalid_name" = "トンネル名が無効です：%@";
+"client.unreadable_config" = "構成を読み取れません：%@";
+"keychain.denied" = "キーチェーンへのアクセスが拒否されました";
+"keychain.not_found" = "キーチェーンにトンネルが見つかりません";
+"keychain.other" = "キーチェーンを読み取れません（コード %lld）";
+
+/* Touch ID */
+"touchid.cancelled" = "Touch IDがキャンセルされました。";
+"touchid.fallback" = "パスワードが選択されました。";
+"touchid.invalidated" = "Touch IDの鍵は使用できなくなりました：オンにしてから指紋が変更されています。Touch IDはオフになりました。「Touch IDをオンにする…」で再度オンにしてください。";
+"touchid.sign_failed" = "Touch IDによる署名に失敗しました。";
+"touchid.locked" = "試行回数が多すぎるため、Touch IDがロックされています。ログインパスワードを入力してロックを解除してください（例：Macをロックしてからロックを解除する）。";
+"touchid.no_fingerprint" = "指紋が登録されていません：システム設定 › Touch IDとパスワードで追加してください。";
+"touchid.no_password" = "ログインパスワードが設定されていません：Touch IDは使用できません。";
+"touchid.unavailable" = "Touch IDは現在使用できません（センサーがない、オフになっている、またはMacのふたが閉じている）。";
+"touchid.not_recognized" = "指紋が認識されませんでした。";
+"touchid.second_prompt" = "同じ操作でTouch IDが2回目の指紋を要求しようとしたため、操作を中止しました。";
+"touchid.blocker.missing" = "先に「ヘルパーをインストール…」でヘルパーをインストールしてください。";
+"touchid.blocker.untrusted" = "インストールが信頼できません：先にヘルパーを再インストールしてください。";
+"touchid.blocker.outdated" = "インストールされているヘルパーは別のバージョンです：先に「ヘルパーをアップデート…」でアップデートしてください。";
+
+/* Tunnel list */
+"bytes.b" = "%lld B";
+"bytes.kb" = "%1$lld.%2$lld KB";
+"bytes.mb" = "%1$lld.%2$lld MB";
+"bytes.gb" = "%1$lld.%2$lld GB";
+"bytes.tb" = "%1$lld.%2$lld TB";
+"manage.state.active" = "● 有効";
+"manage.state.inactive" = "○ 無効";
+"manage.active_help" = "変更するにはトンネルを無効にしてください";
+
+/* Update checks */
+"update.refused.bundle_id" = "アップデートを拒否しました：ダウンロードしたアプリの識別子が正しくありません。";
+"update.refused.version" = "アップデートを拒否しました：ダウンロードしたアプリのバージョンがリリースと一致しません。";
+"update.refused.not_newer" = "アップデートを拒否しました：ダウンロードしたバージョンは新しくありません。";
+
+/* Messages of the root helper and installer (French originals; the app matches them) */
+"helper.invalid_name" = "トンネル名が無効です：「%@」（a-z A-Z 0-9 _ = + . - のうち1〜15文字、先頭にピリオドは不可）";
+"helper.untrusted" = "インストールが信頼できません：%@";
+"helper.cannot_read" = "%@を読み取れません";
+"helper.owned_by" = "%1$@はユーザ%2$@が所有しています";
+"helper.writable" = "%1$@はグループまたは他のユーザが書き込み可能です（モード %2$@）";
+"helper.too_many_links" = "シンボリックリンクが多すぎます：%@";
+"helper.folder_not_found_for" = "%@のフォルダが見つかりません";
+"helper.unreadable_link" = "リンクを読み取れません：%@";
+"helper.not_found" = "見つかりません：%@";
+"helper.unreadable_folder" = "フォルダを読み取れません：%@";
+"helper.unreadable_folder_for" = "%@のフォルダを読み取れません";
+"helper.unknown_helper_path" = "不明なヘルパーのパス：%@";
+"helper.is_symlink" = "%@はシンボリックリンクです";
+"helper.missing_tool" = "ツールがありません：%@";
+"helper.exists_not_folder" = "%@は存在しますが、フォルダではありません";
+"helper.not_folder" = "%@はフォルダではありません";
+"helper.tunnel_not_found" = "トンネルが見つかりません：%@";
+"helper.conf_malformed" = "構成を拒否しました：%@行目の形式が正しくありません";
+"helper.conf_section" = "構成を拒否しました：%2$@行目に使用できないセクション「%1$@」があります";
+"helper.conf_outside" = "構成を拒否しました：%@行目のキーがセクション外にあります";
+"helper.conf_key" = "構成を拒否しました：%2$@行目に使用できないキー「%1$@」があります";
+"helper.wg_quick_failed" = "「%2$@」でwg-quick %1$@に失敗しました";
+"helper.interface_skipped" = "インターフェイス%1$@（%2$@）を読み取れないため、スキップしました";
+"helper.wg_output" = "%@に対するwgの出力が予期しないものです";
+"helper.sha256" = "sha256を計算できません";
+"helper.via_sudo" = "ヘルパーがsudo経由で実行されているため、%@は拒否されました";
+"helper.active" = "トンネル「%@」は有効です：先に無効にしてください";
+"helper.temp_file" = "一時ファイルを作成できません";
+"helper.temp_folder" = "一時フォルダを作成できません";
+"helper.conf_too_large" = "構成が大きすぎます（最大%@バイト）";
+"helper.conf_empty" = "構成が空か不完全です";
+"helper.exists" = "トンネル「%@」はすでに存在します";
+"helper.replace_failed" = "「%@」を置き換えられません";
+"helper.rename_incomplete" = "「%1$@」から「%2$@」への名前変更が完了していません：%3$@を削除してください";
+"helper.delete_failed" = "「%@」を削除できません";
+"helper.subcommand" = "サブコマンドは使用できません：%@";
+"helper.key_too_large" = "公開鍵が大きすぎます（最大%@バイト）";
+"helper.key_unreadable" = "公開鍵を読み取れません（PEMが必要です）";
+"helper.key_refused" = "公開鍵を拒否しました：P-256が必要です";
+"helper.key_save" = "鍵を保存できません";
+"helper.key_delete" = "鍵を削除できません";
+"helper.path_delete" = "%@を削除できません";
+"helper.not_enrolled" = "Touch IDがオンになっていません";
+"helper.create_failed" = "作成できません：%@";
+"helper.challenge_gen" = "チャレンジを生成できません";
+"helper.challenge_save" = "チャレンジを保存できません";
+"helper.no_challenge" = "保留中のチャレンジがありません：もう一度試してください";
+"helper.bad_challenge" = "チャレンジが無効です";
+"helper.challenge_expired" = "チャレンジの有効期限が切れました：もう一度試してください";
+"helper.bad_signature" = "署名がないか、形式が正しくありません";
+"helper.no_content" = "%@には内容は不要です";
+"helper.signature_refused" = "署名を拒否しました";
+"helper.untrusted_file_symlink" = "信頼できないファイル（シンボリックリンク）：%@";
+"helper.untrusted_file_hardlink" = "信頼できないファイル（ハードリンク）：%@";
+"helper.untrusted_file" = "信頼できないファイル：%@";
+"helper.untrusted_folder_symlink" = "信頼できないフォルダ（シンボリックリンク）：%@";
+"helper.app_incomplete" = "アプリが不完全です。再度ダウンロードしてください（不足：%@）";
+"helper.invalid_user" = "ユーザが無効です：「%@」";
+"helper.unknown_user" = "不明なユーザ：「%@」";
+"helper.system_user" = "システムユーザは使用できません：「%@」";
+"helper.copy_failed" = "コピーできません：%@";
+"helper.needs_root" = "インストールはrootで実行する必要があります";
+"helper.install_path" = "サポートされていないインストール先：%@";
+"helper.visudo" = "sudoersルールがvisudoで拒否されました";
+"helper.replace_path_failed" = "置き換えられません：%@";
+"helper.sudoers_install" = "sudoersルールをインストールできません";
+
+/* Menu */
+"menu.manage" = "トンネルを管理…";
+"menu.update_helper" = "ヘルパーをアップデート…（管理者パスワード）";
+"menu.install_helper" = "ヘルパーをインストール…";
+"menu.tools_missing" = "ツールがありません：ダウンロードしたアプリ（WG-Multi.app）を使用してください";
+"menu.import" = "構成をインポート…";
+"menu.import_official" = "WireGuardアプリからインポート…";
+"menu.touchid_on" = "Touch ID：オン";
+"menu.touchid_disable" = "Touch IDをオフにする";
+"menu.touchid_enable" = "Touch IDをオンにする…";
+"menu.config_folder" = "構成フォルダを開く";
+"menu.launch_at_login" = "ログイン時に開く";
+"menu.update_available" = "アップデート %@ があります…";
+"menu.check_updates" = "アップデートを確認";
+"menu.quit" = "終了";
+
+/* Windows */
+"manage.title" = "トンネルの管理";
+"manage.column.name" = "名前";
+"manage.column.state" = "状態";
+"manage.column.address" = "アドレス";
+"manage.column.traffic" = "通信量";
+"manage.import" = "インポート…";
+"manage.edit" = "編集…";
+"manage.export" = "エクスポート…";
+"manage.delete" = "削除…";
+"editor.title" = "「%@」を編集";
+"editor.name" = "名前：";
+"editor.name_placeholder" = "トンネル名";
+"editor.save" = "保存";
+
+/* Alerts */
+"alert.action_failed" = "操作を実行できませんでした";
+"alert.action_failed_named" = "「%@」の操作を実行できませんでした";
+"alert.update" = "アップデート";
+"alert.up_failed" = "「%@」を有効にできません";
+"alert.conflicts" = "「%@」で競合の可能性があります";
+"alert.up_anyway" = "このまま有効にする";
+"install.failed" = "インストールに失敗しました。";
+"install.title" = "インストールできません";
+"export.read_failed" = "構成を読み取れません。";
+"edit.busy.text" = "先に「%@」の変更を保存するかキャンセルしてください。";
+"edit.busy.title" = "変更中です";
+"edit.failed.title" = "「%@」を編集できません";
+"edit.touchid" = "「%@」を開いて編集";
+"edit.save_failed" = "保存できません。";
+"edit.touchid_save" = "「%@」を変更";
+"edit.save_failed.title" = "「%@」を保存できません";
+"export.failed.title" = "「%@」をエクスポートできません";
+"export.touchid" = "「%@」をエクスポート";
+"export.panel" = "このファイルにはトンネルの秘密鍵が含まれます。";
+"export.write_failed" = "%1$@を書き込めません：%2$@。";
+"export.done.text" = "%@にはトンネルの秘密鍵が含まれています：安全な場所に保管し（自分だけが読み取れるようにする）、共有しないでください。";
+"export.done.title" = "構成をエクスポートしました";
+"export.replace.title" = "「%@」はすでに存在します。置き換えますか？";
+"export.replace" = "置き換える";
+"delete.failed.title.one" = "「%@」を削除できません";
+"delete.failed.title" = "削除できません";
+"delete.button" = "削除";
+"delete.failed" = "削除できません。";
+"delete.failed_run" = "削除に失敗しました。";
+"delete.already_touchid" = "Touch IDですでに削除済み：%@";
+"delete.done.title" = "削除が完了しました";
+"common.failures" = "失敗：";
+"delete.incomplete.title" = "削除が完了していません";
+"touchid.turned_off" = "そのため、アプリでTouch IDをオフにしました。再度使用するには、「Touch IDをオンにする…」を選択してください：新しい鍵が保存されます（管理者パスワード）。";
+"touchid.continue_password" = "管理者パスワードで続行できます。";
+"touchid.use_password" = "パスワードを使用";
+"touchid.enable_failed.title" = "Touch IDをオンにできません";
+"touchid.unavailable.title" = "Touch IDは使用できません";
+"touchid.key_create_failed" = "Touch IDの鍵を作成できません：%@。";
+"touchid.enable_failed" = "オンにできませんでした。";
+"touchid.key_save_failed" = "Touch IDの鍵を保存できません：%@。もう一度「Touch IDをオンにする…」を試してください。";
+"touchid.enabled.text" = "トンネルのインポート、エクスポート、編集、削除の際に、管理者パスワードの代わりに指紋が求められます。";
+"touchid.enabled.title" = "Touch IDをオンにしました";
+"touchid.disable_failed" = "オフにできませんでした。";
+"touchid.disable_failed.title" = "Touch IDをオフにできません";
+"touchid.no_secure_enclave" = "このMacにはSecure Enclaveがありません：Touch IDは使用できません。";
+"touchid.not_on_mac" = "このMacではTouch IDを使用できません。";
+"touchid.key_read_failed" = "Touch IDの鍵を読み取れません：%@。";
+
+/* Import (app) */
+"import.panel" = "WireGuardの構成（.conf）またはZIPアーカイブを選択してください";
+"import.skipped_files" = "スキップしたファイル：";
+"import.none_found" = ".confの構成が見つかりません。";
+"official.title" = "WireGuardアプリからインポート";
+"official.keychain_failed" = "キーチェーンを読み取れません";
+"official.list_failed" = "トンネルを一覧表示できません：%@。";
+"official.none" = "公式WireGuardアプリにトンネルが見つかりません。";
+"import.failed" = "インポートに失敗しました。";
+"import.failed.title" = "インポートできません";
+"official.skipped" = "スキップしたトンネル：";
+"official.nothing" = "インポートするトンネルがありません。";
+"official.note" = "同じトンネルを両方のアプリで同時に有効にしないでください。";
+"official.pick.title" = "WireGuardアプリのトンネル";
+"official.pick.text" = "インポートするトンネルにチェックを付けてください。macOSはトンネルごとに1回以上ログインパスワードを求めることがあり、WG-Multiをアップデートするたびに再度求めます。\n\n複数のトンネルの場合は、WireGuardアプリで「トンネル設定をZIPにエクスポート…」を選択してから、こちらで「構成をインポート…」を選択する方が簡単です（ログインパスワードは不要です）。\n\nこの作業は一度だけです：インポートしたトンネルはWG-Multiに残ります。";
+"import.button" = "インポート";
+"import.renamed" = "修正した名前：";
+"import.failed_run" = "インポートに失敗しました。";
+"import.already_touchid" = "Touch IDですでにインポート済み：%@";
+"import.temp_failed" = "一時ファイルを作成できません：%@。";
+"import.done.title" = "インポートが完了しました";
+"import.incomplete.title" = "インポートが完了していません";
+"import.skip.no_conf_in_zip" = "アーカイブに.confファイルがありません。";
+"import.skip.not_regular" = "通常のファイルが必要です。";
+"import.skip.wrong_type" = ".confまたは.zipファイルが必要です。";
+"folder.title" = "構成フォルダ";
+"folder.where" = "構成は/etc/wireguardにあり、管理者だけが読み取れます。";
+"folder.finder" = "Finderでは表示できません：追加するには「構成をインポート…」を使用してください。";
+"folder.open_etc" = "Finderで/etcを開く";
+"login.failed" = "ログイン時に開くよう設定できません：%@";
+
+/* Updates (app) */
+"update.unknown_version" = "アプリのバージョンが不明です：アップデートはありません。";
+"update.check_failed_network" = "アップデートを確認できません（ネットワーク）。";
+"update.up_to_date" = "WG-Multiは最新です（%@）。";
+"update.check_failed" = "アップデートを確認できません。";
+"update.installed_relaunch" = "アップデートをインストールしました：WG-Multiを終了して再度開いてください。";
+"update.not_writable" = "アップデートできません：アプリのフォルダに書き込めません。WG-Multiを書き込み可能なフォルダ（例：/Applications）に移動してから、再度開いてください。";
+"update.download_failed" = "アップデートできません：ダウンロードに失敗しました。";
+"update.bad_signature" = "アップデートを拒否しました：署名が無効です。";
+"update.bad_archive" = "アップデートを拒否しました：予期しないアーカイブです。";
+"update.bad_codesign" = "アップデートを拒否しました：コード署名が無効です。";
+"update.replace_failed" = "アップデートできません：アプリを置き換えられませんでした。";
