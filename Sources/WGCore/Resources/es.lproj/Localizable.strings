@@ -1,0 +1,291 @@
+/* Common */
+"common.cancel" = "Cancelar";
+"common.ok" = "Aceptar";
+"common.item_reason" = "%1$@: %2$@";
+"common.quoted" = "“%@”";
+"common.no_message" = "error sin mensaje";
+"common.action_failed" = "No se ha podido realizar la acción.";
+
+/* Delete */
+"delete.error.empty" = "Ningún túnel que eliminar.";
+"delete.error.too_many" = "Como máximo %lld túneles por eliminación.";
+"delete.error.too_large" = "Lote demasiado grande: elimina los túneles por separado.";
+"delete.error.duplicate" = "“%@” aparece dos veces.";
+"delete.confirm.one.title" = "¿Eliminar “%@”?";
+"delete.confirm.one.text" = "La configuración se borrará definitivamente. Para conservarla, usa antes “Exportar…”.";
+"delete.confirm.many.text" = "Las configuraciones se borrarán definitivamente. Para conservarlas, usa antes “Exportar…”.";
+"delete.touchid.one" = "eliminar “%@”";
+
+/* Import */
+"import.error.invalid_name" = "Nombre no válido: solo letras, cifras y _=+.-, 15 caracteres como máximo, sin punto al principio.";
+"import.error.too_large" = "Archivo demasiado grande (%lld bytes como máximo).";
+"import.error.not_utf8" = "Archivo ilegible (se espera texto UTF-8).";
+"import.error.empty_config" = "Configuración vacía o incompleta: se espera una sección [Interface] con PrivateKey.";
+"import.error.empty_batch" = "Ninguna configuración que importar.";
+"import.error.batch_too_large" = "Lote demasiado grande: importa los archivos por separado.";
+"import.error.too_many" = "Como máximo %lld archivos por importación.";
+"import.error.invalid_user" = "Nombre de usuario no válido: “%@”.";
+"import.error.duplicate" = "Dos archivos del lote dan el mismo nombre “%@”.";
+"config.error.forbidden_key" = "Clave prohibida: %1$@ (línea %2$lld)";
+"config.error.forbidden_section" = "Sección prohibida: [%1$@] (línea %2$lld)";
+"config.error.malformed" = "La línea %lld es ilegible.";
+"config.error.outside_section" = "Línea %lld: clave fuera de una sección.";
+"import.zip.temp_failed" = "No se puede crear una carpeta temporal.";
+"import.zip.unreadable" = "Archivo ZIP ilegible.";
+"import.skip.unreadable" = "No se puede leer el archivo.";
+"import.skip.symlink" = "Enlace simbólico omitido.";
+"import.skip.special" = "Archivo especial omitido.";
+"import.skip.invalid" = "Archivo no válido.";
+
+/* Edit */
+"edit.problem.case_only" = "No se puede cambiar solo las mayúsculas y minúsculas del nombre.";
+"edit.problem.exists" = "El túnel “%@” ya existe.";
+"edit.problem.unreadable" = "Configuración ilegible.";
+
+/* Conflicts */
+"conflict.dns" = "DNS ya proporcionado por “%@”: solo un túnel con DNS a la vez.";
+"conflict.default_v4" = "Ruta por omisión (IPv4) ya usada por “%@”.";
+"conflict.default_v6" = "Ruta por omisión (IPv6) ya usada por “%@”.";
+"conflict.default_mixed" = "Ruta por omisión %1$@ aquí, %2$@ en “%3$@”: %1$@ pasará por este túnel, %2$@ por el otro.";
+"conflict.pair" = "%1$@ y %2$@";
+"conflict.overlap" = "AllowedIPs que se solapan con “%1$@”: %2$@.";
+"conflict.same_address" = "Misma dirección que “%1$@”: %2$@.";
+"conflict.official_active" = "Túnel activo en la app oficial de WireGuard: %@.";
+"conflict.official_unknown" = "No se puede comprobar la app oficial de WireGuard.";
+
+/* Helper and setup */
+"setup.untrusted" = "Instalación no fiable: reinstala el asistente.";
+"setup.tools_missing" = "Faltan herramientas: usa la app descargada (WG-Multi.app).";
+"client.not_installed" = "El asistente no está instalado.";
+"client.outdated" = "El asistente instalado no admite Touch ID: actualízalo con “Actualizar el asistente…”.";
+"client.not_enrolled" = "Touch ID no está activado en el asistente.";
+"client.signature_refused" = "El asistente rechaza la firma de Touch ID: su clave ya no coincide con la de la app.";
+"client.unreadable_reply" = "Respuesta ilegible del asistente";
+"client.invalid_name" = "Nombre de túnel no válido: %@";
+"client.unreadable_config" = "Configuración ilegible: %@";
+"keychain.denied" = "acceso al llavero denegado";
+"keychain.not_found" = "túnel no encontrado en el llavero";
+"keychain.other" = "no se puede leer el llavero (código %lld)";
+
+/* Touch ID */
+"touchid.cancelled" = "Touch ID cancelado.";
+"touchid.fallback" = "Se ha elegido la contraseña.";
+"touchid.invalidated" = "La clave de Touch ID ya no se puede usar: las huellas han cambiado desde que se activó. Touch ID se ha desactivado; vuelve a activarlo con “Activar Touch ID…”.";
+"touchid.sign_failed" = "Error en la firma de Touch ID.";
+"touchid.locked" = "Touch ID está bloqueado tras demasiados intentos. Desbloquéalo introduciendo tu contraseña de inicio de sesión (por ejemplo, bloqueando y desbloqueando el Mac).";
+"touchid.no_fingerprint" = "No hay ninguna huella registrada: añade una en Ajustes del Sistema › Touch ID y contraseña.";
+"touchid.no_password" = "No hay ninguna contraseña de inicio de sesión: Touch ID no es posible.";
+"touchid.unavailable" = "Touch ID no está disponible en este momento (sin sensor, desactivado o tapa del Mac cerrada).";
+"touchid.not_recognized" = "Huella no reconocida.";
+"touchid.second_prompt" = "Touch ID habría pedido una segunda huella para la misma acción: operación detenida.";
+"touchid.blocker.missing" = "Instala antes el asistente con “Instalar el asistente…”.";
+"touchid.blocker.untrusted" = "Instalación no fiable: reinstala antes el asistente.";
+"touchid.blocker.outdated" = "El asistente instalado es de otra versión: actualízalo antes con “Actualizar el asistente…”.";
+
+/* Tunnel list */
+"bytes.b" = "%lld B";
+"bytes.kb" = "%1$lld,%2$lld KB";
+"bytes.mb" = "%1$lld,%2$lld MB";
+"bytes.gb" = "%1$lld,%2$lld GB";
+"bytes.tb" = "%1$lld,%2$lld TB";
+"manage.state.active" = "● activo";
+"manage.state.inactive" = "○ inactivo";
+"manage.active_help" = "Desactiva el túnel para modificarlo";
+
+/* Update checks */
+"update.refused.bundle_id" = "Actualización rechazada: la app descargada tiene un identificador incorrecto.";
+"update.refused.version" = "Actualización rechazada: la versión de la app descargada no coincide con la publicación.";
+"update.refused.not_newer" = "Actualización rechazada: la versión descargada no es más reciente.";
+
+/* Messages of the root helper and installer (French originals; the app matches them) */
+"helper.invalid_name" = "nombre de túnel no válido: “%@” (se espera: de 1 a 15 caracteres entre a-z A-Z 0-9 _ = + . -, sin punto inicial)";
+"helper.untrusted" = "instalación no fiable: %@";
+"helper.cannot_read" = "no se puede leer %@";
+"helper.owned_by" = "%@ pertenece al usuario %@";
+"helper.writable" = "%@ es modificable por el grupo o por otros (modo %@)";
+"helper.too_many_links" = "demasiados enlaces simbólicos: %@";
+"helper.folder_not_found_for" = "carpeta no encontrada para %@";
+"helper.unreadable_link" = "enlace ilegible: %@";
+"helper.not_found" = "no encontrado: %@";
+"helper.unreadable_folder" = "carpeta ilegible: %@";
+"helper.unreadable_folder_for" = "carpeta ilegible para %@";
+"helper.unknown_helper_path" = "ruta del asistente desconocida: %@";
+"helper.is_symlink" = "%@ es un enlace simbólico";
+"helper.missing_tool" = "falta la herramienta: %@";
+"helper.exists_not_folder" = "%@ existe y no es una carpeta";
+"helper.not_folder" = "%@ no es una carpeta";
+"helper.tunnel_not_found" = "túnel no encontrado: %@";
+"helper.conf_malformed" = "configuración rechazada: la línea %@ está mal formada";
+"helper.conf_section" = "configuración rechazada: sección prohibida “%@” en la línea %@";
+"helper.conf_outside" = "configuración rechazada: clave fuera de una sección en la línea %@";
+"helper.conf_key" = "configuración rechazada: clave prohibida “%@” en la línea %@";
+"helper.wg_quick_failed" = "wg-quick %@ ha fallado para “%@”";
+"helper.interface_skipped" = "interfaz %@ (%@) ilegible, omitida";
+"helper.wg_output" = "salida inesperada de wg para %@";
+"helper.sha256" = "no se puede calcular el sha256";
+"helper.via_sudo" = "%@ rechazado cuando el asistente se ejecuta mediante sudo";
+"helper.active" = "el túnel “%@” está activo: desactívalo antes";
+"helper.temp_file" = "no se puede crear un archivo temporal";
+"helper.temp_folder" = "no se puede crear una carpeta temporal";
+"helper.conf_too_large" = "configuración demasiado grande (máx. %@ bytes)";
+"helper.conf_empty" = "configuración vacía o incompleta";
+"helper.exists" = "el túnel “%@” ya existe";
+"helper.replace_failed" = "no se puede reemplazar “%@”";
+"helper.rename_incomplete" = "el cambio de nombre de “%@” a “%@” está incompleto: elimina %@";
+"helper.delete_failed" = "no se puede eliminar “%@”";
+"helper.subcommand" = "subcomando no disponible: %@";
+"helper.key_too_large" = "clave pública demasiado grande (máx. %@ bytes)";
+"helper.key_unreadable" = "clave pública ilegible (se espera PEM)";
+"helper.key_refused" = "clave pública rechazada: se espera P-256";
+"helper.key_save" = "no se puede guardar la clave";
+"helper.key_delete" = "no se puede eliminar la clave";
+"helper.path_delete" = "no se puede eliminar %@";
+"helper.not_enrolled" = "Touch ID no está activado";
+"helper.create_failed" = "no se puede crear: %@";
+"helper.challenge_gen" = "no se puede generar el desafío";
+"helper.challenge_save" = "no se puede guardar el desafío";
+"helper.no_challenge" = "ningún desafío pendiente: vuelve a intentarlo";
+"helper.bad_challenge" = "desafío no válido";
+"helper.challenge_expired" = "desafío caducado: vuelve a intentarlo";
+"helper.bad_signature" = "firma ausente o mal formada";
+"helper.no_content" = "no se espera contenido para %@";
+"helper.signature_refused" = "firma rechazada";
+"helper.untrusted_file_symlink" = "archivo no fiable (enlace simbólico): %@";
+"helper.untrusted_file_hardlink" = "archivo no fiable (enlace físico): %@";
+"helper.untrusted_file" = "archivo no fiable: %@";
+"helper.untrusted_folder_symlink" = "carpeta no fiable (enlace simbólico): %@";
+"helper.app_incomplete" = "app incompleta, vuelve a descargarla (falta: %@)";
+"helper.invalid_user" = "usuario no válido: “%@”";
+"helper.unknown_user" = "usuario desconocido: “%@”";
+"helper.system_user" = "usuario del sistema rechazado: “%@”";
+"helper.copy_failed" = "no se puede copiar: %@";
+"helper.needs_root" = "la instalación debe ejecutarse como root";
+"helper.install_path" = "ruta de instalación no admitida: %@";
+"helper.visudo" = "regla sudoers rechazada por visudo";
+"helper.replace_path_failed" = "no se puede reemplazar: %@";
+"helper.sudoers_install" = "no se puede instalar la regla sudoers";
+
+/* Menu */
+"menu.manage" = "Gestionar túneles…";
+"menu.update_helper" = "Actualizar el asistente… (contraseña de administrador)";
+"menu.install_helper" = "Instalar el asistente…";
+"menu.tools_missing" = "Faltan herramientas: usa la app descargada (WG-Multi.app)";
+"menu.import" = "Importar configuraciones…";
+"menu.import_official" = "Importar desde la app WireGuard…";
+"menu.touchid_on" = "Touch ID: activado";
+"menu.touchid_disable" = "Desactivar Touch ID";
+"menu.touchid_enable" = "Activar Touch ID…";
+"menu.config_folder" = "Abrir la carpeta de configuraciones";
+"menu.launch_at_login" = "Abrir al iniciar sesión";
+"menu.update_available" = "Actualización %@ disponible…";
+"menu.check_updates" = "Buscar actualizaciones";
+"menu.quit" = "Salir";
+
+/* Windows */
+"manage.title" = "Gestionar túneles";
+"manage.column.name" = "Nombre";
+"manage.column.state" = "Estado";
+"manage.column.address" = "Dirección";
+"manage.column.traffic" = "Tráfico";
+"manage.import" = "Importar…";
+"manage.edit" = "Editar…";
+"manage.export" = "Exportar…";
+"manage.delete" = "Eliminar…";
+"editor.title" = "Editar “%@”";
+"editor.name" = "Nombre:";
+"editor.name_placeholder" = "Nombre del túnel";
+"editor.save" = "Guardar";
+
+/* Alerts */
+"alert.action_failed" = "No se ha podido realizar la acción";
+"alert.action_failed_named" = "No se ha podido realizar la acción para “%@”";
+"alert.update" = "Actualización";
+"alert.up_failed" = "No se puede activar “%@”";
+"alert.conflicts" = "Posibles conflictos para “%@”";
+"alert.up_anyway" = "Activar de todos modos";
+"install.failed" = "Error en la instalación.";
+"install.title" = "No se puede instalar";
+"export.read_failed" = "No se puede leer la configuración.";
+"edit.busy.text" = "Guarda o cancela antes el cambio de “%@”.";
+"edit.busy.title" = "Cambio en curso";
+"edit.failed.title" = "No se puede editar “%@”";
+"edit.touchid" = "abrir “%@” para editarlo";
+"edit.save_failed" = "No se puede guardar.";
+"edit.touchid_save" = "modificar “%@”";
+"edit.save_failed.title" = "No se puede guardar “%@”";
+"export.failed.title" = "No se puede exportar “%@”";
+"export.touchid" = "exportar “%@”";
+"export.panel" = "El archivo contendrá la clave privada del túnel.";
+"export.write_failed" = "No se puede escribir %1$@: %2$@.";
+"export.done.text" = "%@ contiene la clave privada del túnel: guárdalo en un lugar seguro (legible solo por ti) y no lo compartas.";
+"export.done.title" = "Configuración exportada";
+"export.replace.title" = "“%@” ya existe. ¿Quieres reemplazarlo?";
+"export.replace" = "Reemplazar";
+"delete.failed.title.one" = "No se puede eliminar “%@”";
+"delete.failed.title" = "No se puede eliminar";
+"delete.button" = "Eliminar";
+"delete.failed" = "No se puede eliminar.";
+"delete.failed_run" = "Error en la eliminación.";
+"delete.already_touchid" = "Ya eliminados con Touch ID: %@";
+"delete.done.title" = "Eliminación completada";
+"common.failures" = "Errores:";
+"delete.incomplete.title" = "Eliminación incompleta";
+"touchid.turned_off" = "Por eso Touch ID se ha desactivado en la app. Para volver a usarlo, elige “Activar Touch ID…”: se guardará una nueva clave (contraseña de administrador).";
+"touchid.continue_password" = "Puedes continuar con la contraseña de administrador.";
+"touchid.use_password" = "Usar contraseña";
+"touchid.enable_failed.title" = "No se puede activar Touch ID";
+"touchid.unavailable.title" = "Touch ID no disponible";
+"touchid.key_create_failed" = "No se puede crear la clave de Touch ID: %@.";
+"touchid.enable_failed" = "Error en la activación.";
+"touchid.key_save_failed" = "No se puede guardar la clave de Touch ID: %@. Vuelve a probar “Activar Touch ID…”.";
+"touchid.enabled.text" = "Para importar, exportar, editar y eliminar túneles se pedirá tu huella en lugar de la contraseña de administrador.";
+"touchid.enabled.title" = "Touch ID activado";
+"touchid.disable_failed" = "Error en la desactivación.";
+"touchid.disable_failed.title" = "No se puede desactivar Touch ID";
+"touchid.no_secure_enclave" = "Este Mac no tiene Secure Enclave: Touch ID no es posible.";
+"touchid.not_on_mac" = "Touch ID no está disponible en este Mac.";
+"touchid.key_read_failed" = "No se puede leer la clave de Touch ID: %@.";
+
+/* Import (app) */
+"import.panel" = "Elige configuraciones de WireGuard (.conf) o un archivo ZIP";
+"import.skipped_files" = "Archivos omitidos:";
+"import.none_found" = "No se ha encontrado ninguna configuración .conf.";
+"official.title" = "Importar desde la app WireGuard";
+"official.keychain_failed" = "no se puede leer el llavero";
+"official.list_failed" = "No se pueden listar los túneles: %@.";
+"official.none" = "No se ha encontrado ningún túnel en la app oficial de WireGuard.";
+"import.failed" = "Error en la importación.";
+"import.failed.title" = "No se puede importar";
+"official.skipped" = "Túneles omitidos:";
+"official.nothing" = "Ningún túnel que importar.";
+"official.note" = "No actives el mismo túnel en las dos apps a la vez.";
+"official.pick.title" = "Túneles de la app WireGuard";
+"official.pick.text" = "Marca los túneles que quieres importar. macOS puede pedir tu contraseña de inicio de sesión una o varias veces por túnel, y volverá a pedirla tras cada actualización de WG-Multi.\n\nPara varios túneles, es más sencillo: en la app WireGuard, “Export Tunnels to Zip…”, y luego “Importar configuraciones…” aquí (sin contraseña de inicio de sesión).\n\nSolo hay que hacerlo una vez: una vez importados, los túneles se quedan en WG-Multi.";
+"import.button" = "Importar";
+"import.renamed" = "Nombres corregidos:";
+"import.failed_run" = "Error en la importación.";
+"import.already_touchid" = "Ya importados con Touch ID: %@";
+"import.temp_failed" = "No se puede crear un archivo temporal: %@.";
+"import.done.title" = "Importación completada";
+"import.incomplete.title" = "Importación incompleta";
+"import.skip.no_conf_in_zip" = "Ningún archivo .conf en el archivo comprimido.";
+"import.skip.not_regular" = "Se espera un archivo normal.";
+"import.skip.wrong_type" = "Se espera un archivo .conf o .zip.";
+"folder.title" = "Carpeta de configuraciones";
+"folder.where" = "Las configuraciones están en /etc/wireguard, legible solo por el administrador.";
+"folder.finder" = "El Finder no puede mostrarla: usa “Importar configuraciones…” para añadir alguna.";
+"folder.open_etc" = "Abrir /etc en el Finder";
+"login.failed" = "No se puede abrir al iniciar sesión: %@";
+
+/* Updates (app) */
+"update.unknown_version" = "Versión de la app desconocida: no hay ninguna actualización disponible.";
+"update.check_failed_network" = "No se pueden buscar actualizaciones (red).";
+"update.up_to_date" = "WG-Multi está actualizado (%@).";
+"update.check_failed" = "No se pueden buscar actualizaciones.";
+"update.installed_relaunch" = "Actualización instalada: sal de WG-Multi y vuelve a abrirlo.";
+"update.not_writable" = "No se puede actualizar: la carpeta de la app no admite escritura. Mueve WG-Multi a una carpeta en la que puedas escribir (por ejemplo, /Applications) y vuelve a abrirlo.";
+"update.download_failed" = "No se puede actualizar: error en la descarga.";
+"update.bad_signature" = "Actualización rechazada: firma no válida.";
+"update.bad_archive" = "Actualización rechazada: archivo inesperado.";
+"update.bad_codesign" = "Actualización rechazada: firma de código no válida.";
+"update.replace_failed" = "No se puede actualizar: error al reemplazar la app.";

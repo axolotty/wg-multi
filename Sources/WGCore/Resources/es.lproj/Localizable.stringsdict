@@ -1,0 +1,176 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<!-- Common -->
+	<key>common.and_more</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>… y %lld más</string>
+			<key>other</key>
+			<string>… y %lld más</string>
+		</dict>
+	</dict>
+	<!-- Delete -->
+	<key>delete.done</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld túnel eliminado.</string>
+			<key>other</key>
+			<string>%lld túneles eliminados.</string>
+		</dict>
+	</dict>
+	<!-- Delete -->
+	<key>delete.confirm.many.title</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>¿Eliminar %lld túnel?</string>
+			<key>other</key>
+			<string>¿Eliminar %lld túneles?</string>
+		</dict>
+	</dict>
+	<!-- Delete -->
+	<key>delete.touchid.many</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>eliminar %lld túnel</string>
+			<key>other</key>
+			<string>eliminar %lld túneles</string>
+		</dict>
+	</dict>
+	<!-- Import -->
+	<key>import.failure_summary</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld importación fallida (detalles en la alerta)</string>
+			<key>other</key>
+			<string>%lld importaciones fallidas (detalles en la alerta)</string>
+		</dict>
+	</dict>
+	<!-- Import -->
+	<key>import.touchid</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>importar %lld túnel</string>
+			<key>other</key>
+			<string>importar %lld túneles</string>
+		</dict>
+	</dict>
+	<!-- Alerts -->
+	<key>delete.failure_summary</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld eliminación fallida (detalles en la alerta)</string>
+			<key>other</key>
+			<string>%lld eliminaciones fallidas (detalles en la alerta)</string>
+		</dict>
+	</dict>
+	<!-- Alerts -->
+	<key>touchid.done_before</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>La primera operación ya se ha procesado.</string>
+			<key>other</key>
+			<string>Las %lld primeras operaciones ya se han procesado.</string>
+		</dict>
+	</dict>
+	<!-- Import (app) -->
+	<key>import.confirm.title</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>¿Importar %lld configuración?</string>
+			<key>other</key>
+			<string>¿Importar %lld configuraciones?</string>
+		</dict>
+	</dict>
+	<!-- Import (app) -->
+	<key>import.done</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld túnel importado.</string>
+			<key>other</key>
+			<string>%lld túneles importados.</string>
+		</dict>
+	</dict>
+</dict>
+</plist>
