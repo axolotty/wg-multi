@@ -142,6 +142,18 @@ DECLARED="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleLocalizations' "$C/Info.p
   | sed -n 's/^ *\([A-Za-z-]*\)$/\1/p' | sort | tr '\n' ' ')"
 expect "Info.plist CFBundleLocalizations = the lproj folders ($LANGS)" [ "$DECLARED" = "$LANGS" ]
 
+# Xcode's SwiftPM lowercases the .lproj folders (zh-hans.lproj): build-app.sh
+# gives them back the case of CFBundleLocalizations. Checked on a stand-in bundle
+# laid out as Xcode's toolchain does it.
+CASE="$ROOT/case/X.bundle/Contents/Resources"
+for d in en zh-hans ZH-HANT-x fr; do mkdir -p "$CASE/$d.lproj"; echo "$d" > "$CASE/$d.lproj/Localizable.strings"; done
+(. "$REPO/scripts/lproj-case.sh" && match_lproj_case "$ROOT/case/X.bundle" "$C/Info.plist")
+expect "lproj case: matching runs" [ $? = 0 ]
+expect "lproj case: zh-hans.lproj renamed zh-Hans.lproj, contents kept" \
+  [ "$(ls "$CASE" | LC_ALL=C sort | tr '\n' ' ')" = "ZH-HANT-x.lproj en.lproj fr.lproj zh-Hans.lproj " -a "$(cat "$CASE/zh-Hans.lproj/Localizable.strings")" = zh-hans ]
+expect "app: every lproj folder has the case of CFBundleLocalizations" \
+  [ "$(find "$RB" -type d -name '*.lproj' -exec basename {} .lproj \; | sort -u | tr '\n' ' ')" = "$LANGS" ]
+
 # The language follows the user's, English otherwise. A stand-in executable in a
 # copy of the bundle (the app itself is never launched) asks Foundation for the
 # translation the resource bundle picks, as WGCore does.

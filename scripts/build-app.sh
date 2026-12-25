@@ -30,6 +30,8 @@ VERSION_RE='^[0-9]+\.[0-9]+\.[0-9]+$'
 die() { printf 'build-app: %s\n' "$*" >&2; exit 1; }
 say() { printf '==> %s\n' "$*"; }
 usage() { printf 'usage: build-app.sh VERSION [--tools DIR] [--incomplete]\n' >&2; exit 2; }
+# shellcheck source=lproj-case.sh
+. "$HERE/lproj-case.sh"
 
 version="" tools_dir="" incomplete=0
 while [ "$#" -gt 0 ]; do
@@ -102,6 +104,7 @@ cp "$BIN/WGMulti" "$C/MacOS/WGMulti"
 [ -d "$BIN/$RESOURCE_BUNDLE" ] || die "resource bundle not found: $BIN/$RESOURCE_BUNDLE"
 ditto "$BIN/$RESOURCE_BUNDLE" "$C/Resources/$RESOURCE_BUNDLE"
 cp "$RES/Info.plist" "$C/Info.plist"
+match_lproj_case "$C/Resources/$RESOURCE_BUNDLE" "$C/Info.plist" || die "cannot rename the .lproj folders"
 cp "$RES/AppIcon.icns" "$C/Resources/AppIcon.icns"
 cp "$RES/helper" "$C/Resources/helper"
 cp "$RES/install.sh" "$C/Resources/install.sh"
