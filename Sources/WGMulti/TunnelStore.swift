@@ -260,8 +260,8 @@ final class TunnelStore: ObservableObject {
     /// The system's Touch ID / password UI deactivates the app and buries its
     /// windows: bring them back, whatever the outcome, before any alert.
     private func bringWindowsToFront() {
-        manager?.bringToFront()
-        editor?.bringToFront()
+        manager?.bringToFrontIfOpen()
+        editor?.bringToFrontIfOpen()
     }
 
     /// Reads a tunnel's full config through Touch ID or the administrator prompt;
