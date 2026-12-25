@@ -54,7 +54,7 @@ Le menu liste les tunnels de `/etc/wireguard` : `● nom  adresse  ↓reçu ↑e
 
 Autres entrées du menu :
 
-- « Gérer les tunnels » : un sous-menu par tunnel avec « Modifier… », « Exporter… » et « Supprimer… »
+- « Gérer les tunnels… » : ouvre la fenêtre de gestion des tunnels (voir ci-dessous)
 - « Importer des configurations… »
 - « Importer depuis l'app WireGuard… »
 - « Ouvrir le dossier des configs »
@@ -83,11 +83,13 @@ Dans les deux cas, les règles ci-dessous s'appliquent (noms corrigés, liste bl
 
 ### Modifier, exporter, supprimer
 
-Dans « Gérer les tunnels », chaque tunnel a son sous-menu. Chaque action demande le mot de passe administrateur, car `/etc/wireguard` n'est lisible que par root, ou ton empreinte si Touch ID est activé (voir « Touch ID »). « Modifier… » et « Supprimer… » sont grisés tant que le tunnel est actif : désactive-le d'abord. « Exporter… » marche aussi pour un tunnel actif.
+« Gérer les tunnels… » ouvre une fenêtre (la même si elle est déjà ouverte) avec un tableau des tunnels : nom, état (`● actif` / `○ inactif`), adresse et, pour un tunnel actif, le trafic `↓ reçu ↑ envoyé`. Tant que la fenêtre est ouverte et visible, l'état et le trafic sont rafraîchis toutes les 2 secondes (`helper status`, sans mot de passe) ; le rafraîchissement s'arrête à la fermeture. La fenêtre n'affiche ni ne lit aucune clé : elle se remplit comme le menu, sans exporter de configuration. L'activation et la désactivation restent dans le menu.
+
+On peut sélectionner plusieurs tunnels (⌘ ou ⇧ clic). Boutons : « Importer… » (même import que le menu), « Modifier… » (un seul tunnel), « Exporter… » (un seul tunnel) et « Supprimer… » (un ou plusieurs). Chaque action, sauf l'import qui a ses propres règles, demande le mot de passe administrateur, car `/etc/wireguard` n'est lisible que par root, ou ton empreinte si Touch ID est activé (voir « Touch ID »). « Modifier… » et « Supprimer… » sont grisés dès qu'un tunnel actif est sélectionné (« Désactive le tunnel pour le modifier ») : désactive-le d'abord. « Exporter… » marche aussi pour un tunnel actif.
 
 - **Modifier…** : ouvre une fenêtre avec le nom du tunnel et sa configuration en texte (police à chasse fixe, sans correction automatique ni guillemets typographiques, qui abîmeraient les clés). Le nom et la configuration sont vérifiés pendant la saisie (mêmes règles et même liste blanche qu'à l'import ; un nom déjà pris, casse ignorée, est refusé) et « Enregistrer » reste grisé tant qu'il y a une erreur. Renommage et nouveau contenu passent par un seul mot de passe, et le contenu suit le même chemin qu'à l'import (fichier privé, jamais en ligne de commande) ; le contenu n'est remplacé que si le renommage a réussi. En cas d'échec, la fenêtre reste ouverte avec le message. Le texte n'est ni journalisé ni écrit sur le disque, et il est effacé à la fermeture de la fenêtre.
 - **Exporter…** : enregistre la configuration complète, **clé privée comprise**, dans le fichier de ton choix (`NOM.conf` par défaut), lisible par toi seul (permissions 600). Garde ce fichier en lieu sûr.
-- **Supprimer…** : après confirmation, efface définitivement la configuration. Pour la garder, exporte-la d'abord.
+- **Supprimer…** : après une seule confirmation listant les tunnels choisis, efface définitivement leurs configurations, avec un seul mot de passe ou une seule empreinte pour tout le lot (64 tunnels au maximum). Un échec n'arrête pas les autres suppressions ; un message donne le nombre de tunnels supprimés et la raison de chaque échec. Pour garder une configuration, exporte-la d'abord.
 
 ### Dossier des configurations
 
@@ -98,7 +100,7 @@ Dans « Gérer les tunnels », chaque tunnel a son sous-menu. Chaque action dema
 Touch ID peut remplacer le mot de passe administrateur pour les actions sur les configurations.
 
 - **Activer** : « Activer Touch ID… » dans le menu. L'assistant doit être installé et à jour (sinon, utilise d'abord « Installer l'assistant… » ou « Mettre à jour l'assistant… »), et le Mac doit avoir Touch ID avec au moins une empreinte enregistrée. L'app crée une clé dans la Secure Enclave du Mac, utilisable seulement après une lecture d'empreinte, puis enregistre sa clé publique dans l'assistant ; cet enregistrement demande une fois le mot de passe administrateur. Le menu affiche ensuite « Touch ID : activé ».
-- **Ce qui est protégé** : importer des configurations (fichiers, ZIP ou app WireGuard officielle), exporter, ouvrir dans l'éditeur, enregistrer une modification et supprimer un tunnel demandent ton empreinte au lieu du mot de passe. Une seule empreinte suffit par action, même pour un import de plusieurs tunnels ou un renommage avec nouveau contenu ; chaque action demande sa propre empreinte, même juste après un déverrouillage du Mac par Touch ID. Activer et désactiver un tunnel n'ont jamais demandé de mot de passe et n'en demandent toujours pas.
+- **Ce qui est protégé** : importer des configurations (fichiers, ZIP ou app WireGuard officielle), exporter, ouvrir dans l'éditeur, enregistrer une modification et supprimer des tunnels demandent ton empreinte au lieu du mot de passe. Une seule empreinte suffit par action, même pour un import ou une suppression de plusieurs tunnels, ou un renommage avec nouveau contenu ; chaque action demande sa propre empreinte, même juste après un déverrouillage du Mac par Touch ID. Activer et désactiver un tunnel n'ont jamais demandé de mot de passe et n'en demandent toujours pas.
 - **Repli sur le mot de passe** : si tu annules la demande d'empreinte, l'action est abandonnée sans rien modifier. Si Touch ID est indisponible (verrouillé après trop d'essais, capteur absent ou Mac fermé) ou si une autre erreur empêche la signature, l'app l'explique, sans désactiver Touch ID, et propose « Utiliser le mot de passe » ou « Annuler ». Si la demande d'empreinte propose « Utiliser le mot de passe », ce bouton mène directement au mot de passe administrateur.
 - **Empreintes modifiées** : ajouter ou supprimer une empreinte rend la clé inutilisable (protection voulue : une empreinte ajoutée plus tard ne donne pas accès aux actions). L'app le détecte en comparant l'état des empreintes enregistré à l'activation avec l'état actuel ; elle le signale, désactive Touch ID et passe au mot de passe si tu le choisis ; réactive Touch ID avec « Activer Touch ID… ». De même si l'assistant n'a plus de clé enregistrée ou refuse deux fois la signature de l'app.
 - **Désactiver** : « Désactiver Touch ID » efface la clé publique de l'assistant (mot de passe administrateur), puis la clé de l'app.
