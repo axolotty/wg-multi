@@ -420,10 +420,17 @@ final class TunnelStore: ObservableObject {
             guard let text else { return }
             NSApp.activate(ignoringOtherApps: true)
             let panel = NSSavePanel()
-            panel.nameFieldStringValue = name + ".conf"
-            panel.allowedContentTypes = [UTType(filenameExtension: "conf")].compactMap { $0 }
+            // No allowedContentTypes: "conf" is only a dynamic UTType, with which the panel
+            // appends the extension again (NAME.conf.conf). The name is normalised below.
+            panel.nameFieldStringValue = exportFileName(name)
+            panel.isExtensionHidden = false
             panel.message = "Le fichier contiendra la clé privée du tunnel."
-            guard panel.runModal() == .OK, let url = panel.url else { return }
+            guard panel.runModal() == .OK, let chosen = panel.url else { return }
+            let url = chosen.deletingLastPathComponent()
+                .appendingPathComponent(exportFileName(chosen.lastPathComponent))
+            // The panel only confirmed overwriting the name it saw.
+            if url != chosen, FileManager.default.fileExists(atPath: url.path),
+               !confirmReplace(url.lastPathComponent) { return }
             do { try PrivateFile.write(Data(text.utf8), to: url) } catch {
                 let reason = (error as? PrivateFileError)?.message ?? error.localizedDescription
                 fail("Écriture de \(url.lastPathComponent) impossible : \(reason).", title: title)
@@ -432,6 +439,15 @@ final class TunnelStore: ObservableObject {
             inform("\(url.lastPathComponent) contient la clé privée du tunnel : garde-le en lieu sûr "
                 + "(lisible par toi seul) et ne le partage pas.", title: "Configuration exportée")
         }
+    }
+
+    private func confirmReplace(_ file: String) -> Bool {
+        let alert = NSAlert()
+        alert.alertStyle = .warning
+        alert.messageText = "« \(file) » existe déjà. Le remplacer ?"
+        alert.addButton(withTitle: "Remplacer").hasDestructiveAction = true
+        alert.addButton(withTitle: "Annuler")
+        return alert.runModal() == .alertFirstButtonReturn
     }
 
     func delete(_ name: String) {
