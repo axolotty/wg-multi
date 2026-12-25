@@ -53,6 +53,20 @@ final class TunnelStore: ObservableObject {
         apply(snapshot)
     }
 
+    /// Traffic only (`helper status`, no password), for the manager window; a full
+    /// refresh when the set of active tunnels changed or status failed.
+    func refreshTraffic() async {
+        let mine = generation
+        let client = client
+        let status = await Task.detached { try? client.status() }.value
+        guard mine == generation else { return }  // a full refresh came meanwhile
+        guard let status, let rows = MenuModel.updatingTraffic(rows: tunnels, status: status) else {
+            await refresh()
+            return
+        }
+        if rows != tunnels { tunnels = rows }
+    }
+
     private func apply(_ s: MenuSnapshot) {
         // Without bundled resources the installer cannot work.
         let resources = MenuModel.installResources(resourceURL: Bundle.main.resourceURL)
@@ -219,6 +233,15 @@ final class TunnelStore: ObservableObject {
     }
 
     // MARK: Edit, export, delete
+
+    private var manager: ManageWindowController?
+
+    /// Opens the « Gérer les tunnels » window, or brings the open one forward.
+    func manageTunnels() {
+        let controller = manager ?? ManageWindowController(store: self)
+        manager = controller
+        controller.show()
+    }
 
     private var editor: EditorWindowController?
 

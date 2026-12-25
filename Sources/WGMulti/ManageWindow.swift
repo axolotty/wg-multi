@@ -1,0 +1,117 @@
+import AppKit
+import SwiftUI
+import WGCore
+
+/// The table's selection (tunnel names), kept by the window controller.
+@MainActor
+final class ManageSelection: ObservableObject {
+    @Published var names = Set<String>()
+}
+
+/// The « Gérer les tunnels » window: names, state, address and traffic only.
+/// No configuration is read to fill it; actions go through the store's flows.
+struct ManageView: View {
+    @ObservedObject var store: TunnelStore
+    @ObservedObject var selection: ManageSelection
+
+    private var actions: ManageActions { ManageActions(rows: store.tunnels, selection: selection.names) }
+    private var selected: [String] { ManageActions.selected(rows: store.tunnels, selection: selection.names) }
+    private var ready: Bool { !store.busy && store.setup == .ok }
+
+    var body: some View {
+        VStack(spacing: 0) {
+            Table(store.tunnels, selection: $selection.names) {
+                TableColumn("Nom", value: \.name)
+                TableColumn("État") { Text($0.stateText) }
+                    .width(min: 70, ideal: 80)
+                TableColumn("Adresse") { Text($0.address ?? "") }
+                TableColumn("Trafic") { Text($0.trafficText).monospacedDigit() }
+                    .width(min: 120, ideal: 160)
+            }
+            Divider()
+            HStack(spacing: 8) {
+                Button("Importer…") { store.importConfigs() }
+                    .disabled(!ready)
+                if let help = actions.help {
+                    Text(help)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                        .truncationMode(.tail)
+                }
+                Spacer(minLength: 8)
+                if store.busy { ProgressView().controlSize(.small) }
+                Button("Modifier…") { if let name = selected.first { store.edit(name) } }
+                    .disabled(!ready || !actions.canEdit)
+                    .help(actions.help ?? "")
+                Button("Exporter…") { if let name = selected.first { store.export(name) } }
+                    .disabled(!ready || !actions.canExport)
+                Button("Supprimer…") { store.delete(selected) }
+                    .disabled(!ready || !actions.canDelete)
+                    .help(actions.help ?? "")
+            }
+            .padding(12)
+        }
+        .onChange(of: store.tunnels) { _, rows in
+            // A deleted or renamed tunnel leaves the selection.
+            selection.names.formIntersection(rows.map(\.name))
+        }
+    }
+}
+
+/// Owns the manager window; reused when the menu item is chosen again. While it
+/// is open and visible, traffic is refreshed every 2 s (`helper status`, no password).
+@MainActor
+final class ManageWindowController: NSObject, NSWindowDelegate {
+    private let store: TunnelStore
+    private let window: NSWindow
+    private var ticker: Task<Void, Never>?
+
+    static let initialSize = NSSize(width: 640, height: 400)
+    static let minSize = NSSize(width: 520, height: 240)
+
+    init(store: TunnelStore) {
+        self.store = store
+        window = NSWindow(contentRect: NSRect(origin: .zero, size: Self.initialSize),
+                          styleMask: [.titled, .closable, .resizable, .miniaturizable],
+                          backing: .buffered, defer: false)
+        super.init()
+        window.title = "Gérer les tunnels"
+        window.isReleasedWhenClosed = false
+        // The window owns its size: with the default sizing options SwiftUI would
+        // drive the window's size from the table's content and resize it on updates.
+        let hosting = NSHostingController(rootView: ManageView(store: store, selection: ManageSelection()))
+        hosting.sizingOptions = []
+        window.contentViewController = hosting
+        window.setContentSize(Self.initialSize)
+        window.contentMinSize = Self.minSize
+        window.delegate = self
+        window.center()
+    }
+
+    func show() {
+        NSApp.activate(ignoringOtherApps: true)
+        window.makeKeyAndOrderFront(nil)
+        window.orderFrontRegardless()
+        startTicker()
+    }
+
+    private func startTicker() {
+        guard ticker == nil else { return }
+        ticker = Task { [weak self] in
+            await self?.store.refresh()
+            while !Task.isCancelled {
+                try? await Task.sleep(nanoseconds: 2_000_000_000)
+                guard !Task.isCancelled, let self else { return }
+                // Not while an action runs (it refreshes itself) or the window is hidden.
+                if !store.busy && window.occlusionState.contains(.visible) {
+                    await store.refreshTraffic()
+                }
+            }
+        }
+    }
+
+    func windowWillClose(_ notification: Notification) {
+        ticker?.cancel()
+        ticker = nil
+    }
+}
