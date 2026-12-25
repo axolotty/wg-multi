@@ -72,3 +72,46 @@ private let rows = [row("a"), row("b"), row("on", active: true, rx: 1, tx: 2)]
                    TunnelStatus(name: "new", interface: "utun6", rx: 0, tx: 0)]
     #expect(MenuModel.updatingTraffic(rows: rows, status: unknown) == nil)
 }
+
+// MARK: Traffic ticker
+
+private func st(_ name: String, rx: UInt64 = 1, tx: UInt64 = 2) -> TunnelStatus {
+    TunnelStatus(name: name, interface: "utun4", rx: rx, tx: tx)
+}
+
+@Test func tickerUpdatesWhenStatusMatches() {
+    var t = TrafficTicker()
+    let d = t.decide(rows: rows, status: [st("on", rx: 7, tx: 8)], now: Date(timeIntervalSince1970: 0))
+    #expect(d == .update([row("a"), row("b"), row("on", active: true, rx: 7, tx: 8)]))
+}
+
+@Test func tickerReloadsOnceWhenActivityChanges() {
+    var t = TrafficTicker()
+    let t0 = Date(timeIntervalSince1970: 1000)
+    #expect(t.decide(rows: rows, status: [st("on")], now: t0) != .fullRefresh)
+    // "a" goes up: reload at once.
+    let up = [st("on"), st("a")]
+    #expect(t.decide(rows: rows, status: up, now: t0 + 2) == .fullRefresh)
+    // Still mismatched (e.g. the reload did not see it): no reload on every tick.
+    let next = t.decide(rows: rows, status: up, now: t0 + 4)
+    #expect(next == .update([row("a"), row("b"), row("on", active: true, rx: 1, tx: 2)]))
+    #expect(t.decide(rows: rows, status: up, now: t0 + 31) == .update(rows.map {
+        $0.name == "on" ? row("on", active: true, rx: 1, tx: 2) : $0 }))
+    // ...but at most every 30 s.
+    #expect(t.decide(rows: rows, status: up, now: t0 + 33) == .fullRefresh)
+    #expect(t.decide(rows: rows, status: up, now: t0 + 35) != .fullRefresh)
+}
+
+@Test func tickerFirstMismatchReloads() {
+    var t = TrafficTicker()
+    #expect(t.decide(rows: rows, status: [], now: Date(timeIntervalSince1970: 0)) == .fullRefresh)
+}
+
+@Test func tickerStatusFailureIsRateLimited() {
+    var t = TrafficTicker()
+    let t0 = Date(timeIntervalSince1970: 1000)
+    #expect(t.decide(rows: rows, status: nil, now: t0) == .fullRefresh)
+    #expect(t.decide(rows: rows, status: nil, now: t0 + 2) == .nothing)
+    #expect(t.decide(rows: rows, status: nil, now: t0 + 29) == .nothing)
+    #expect(t.decide(rows: rows, status: nil, now: t0 + 30) == .fullRefresh)
+}

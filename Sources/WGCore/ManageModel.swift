@@ -55,3 +55,48 @@ extension MenuModel {
         }
     }
 }
+
+public enum TrafficDecision: Equatable, Sendable {
+    /// New rows (traffic only); unchanged rows are returned as they are.
+    case update([TunnelRow])
+    /// Reload everything (list, show, status).
+    case fullRefresh
+    /// Keep the rows as they are.
+    case nothing
+}
+
+/// Decides what each 2 s tick of the manager window does. A full refresh runs when
+/// the set of active tunnels changed since the previous tick; when status and the
+/// rows keep disagreeing (or status keeps failing), at most every `minInterval`.
+public struct TrafficTicker: Sendable {
+    public static let minInterval: TimeInterval = 30
+    private var lastActive: Set<String>?
+    private var lastFull: Date?
+
+    public init() {}
+
+    public mutating func decide(rows: [TunnelRow], status: [TunnelStatus]?, now: Date) -> TrafficDecision {
+        let due = lastFull.map { now.timeIntervalSince($0) >= Self.minInterval } ?? true
+        guard let status else {
+            lastActive = nil
+            return full(now, due: due) ?? .nothing
+        }
+        let active = Set(status.map(\.name))
+        let changed = active != lastActive
+        lastActive = active
+        if let updated = MenuModel.updatingTraffic(rows: rows, status: status) { return .update(updated) }
+        if let f = full(now, due: changed || due) { return f }
+        // Mismatch already seen: refresh the traffic of the rows that match.
+        let byName = Dictionary(status.map { ($0.name, $0) }, uniquingKeysWith: { a, _ in a })
+        return .update(rows.map { r in
+            guard r.active, let s = byName[r.name] else { return r }
+            return TunnelRow(name: r.name, address: r.address, active: true, rx: s.rx, tx: s.tx)
+        })
+    }
+
+    private mutating func full(_ now: Date, due: Bool) -> TrafficDecision? {
+        guard due else { return nil }
+        lastFull = now
+        return .fullRefresh
+    }
+}

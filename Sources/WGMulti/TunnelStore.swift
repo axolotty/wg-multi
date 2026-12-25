@@ -53,18 +53,21 @@ final class TunnelStore: ObservableObject {
         apply(snapshot)
     }
 
+    private var trafficTicker = TrafficTicker()
+
     /// Traffic only (`helper status`, no password), for the manager window; a full
-    /// refresh when the set of active tunnels changed or status failed.
+    /// refresh when the set of active tunnels changed, or every 30 s at most while
+    /// status and the list disagree or status fails (see TrafficTicker).
     func refreshTraffic() async {
         let mine = generation
         let client = client
         let status = await Task.detached { try? client.status() }.value
         guard mine == generation else { return }  // a full refresh came meanwhile
-        guard let status, let rows = MenuModel.updatingTraffic(rows: tunnels, status: status) else {
-            await refresh()
-            return
+        switch trafficTicker.decide(rows: tunnels, status: status, now: Date()) {
+        case .update(let rows): if rows != tunnels { tunnels = rows }
+        case .fullRefresh: await refresh()
+        case .nothing: break
         }
-        if rows != tunnels { tunnels = rows }
     }
 
     private func apply(_ s: MenuSnapshot) {
