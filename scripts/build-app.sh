@@ -13,7 +13,7 @@
 # directory can be moved with WGM_BUILD_DIR, an absolute path, for tests).
 # The bundle holds Contents/MacOS/WGMulti, Contents/Info.plist (from
 # Resources/Info.plist) and Contents/Resources/{AppIcon.icns, helper, install.sh, tools/,
-# licenses/}. Tools are copied, never linked: the installer requires
+# licenses/, WGMulti_WGCore.bundle (translations)}. Tools are copied, never linked: the installer requires
 # regular files with a link count of 1.
 #
 # Exit codes: 0 ok, 1 failure, 2 usage.
@@ -24,6 +24,7 @@ HERE="$(cd -P "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
 REPO="$(cd -P "$HERE/.." && pwd -P)"
 RES="$REPO/Resources"
 TOOLS="bash wg wg-quick wireguard-go"
+RESOURCE_BUNDLE="WGMulti_WGCore.bundle"
 VERSION_RE='^[0-9]+\.[0-9]+\.[0-9]+$'
 
 die() { printf 'build-app: %s\n' "$*" >&2; exit 1; }
@@ -97,6 +98,9 @@ rm -rf "$APP" "$ZIP" "$ZIP.sig"
 C="$APP/Contents"
 mkdir -p "$C/MacOS" "$C/Resources/tools" "$C/Resources/licenses"
 cp "$BIN/WGMulti" "$C/MacOS/WGMulti"
+# WGCore's translations: Bundle.module looks for them in Contents/Resources.
+[ -d "$BIN/$RESOURCE_BUNDLE" ] || die "resource bundle not found: $BIN/$RESOURCE_BUNDLE"
+ditto "$BIN/$RESOURCE_BUNDLE" "$C/Resources/$RESOURCE_BUNDLE"
 cp "$RES/Info.plist" "$C/Info.plist"
 cp "$RES/AppIcon.icns" "$C/Resources/AppIcon.icns"
 cp "$RES/helper" "$C/Resources/helper"
@@ -109,6 +113,7 @@ cp "$RES"/licenses/* "$C/Resources/licenses/"
 [ ! -f "$tools_dir/SOURCES.txt" ] || cp "$tools_dir/SOURCES.txt" "$C/Resources/licenses/SOURCES.txt"
 chmod 755 "$C/MacOS/WGMulti" "$C/Resources/helper" "$C/Resources/install.sh" "$C/Resources/tools"/*
 chmod 644 "$C/Info.plist" "$C/Resources/AppIcon.icns" "$C/Resources/licenses"/*
+chmod -R u=rwX,go=rX "$C/Resources/$RESOURCE_BUNDLE"
 
 /usr/libexec/PlistBuddy \
   -c "Set :CFBundleShortVersionString $version" \

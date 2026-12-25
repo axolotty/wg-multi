@@ -122,6 +122,46 @@ for f in "$REPO"/Resources/licenses/*; do
 done
 expect "SOURCES.txt copied to licenses" cmp -s "$ROOT/full/SOURCES.txt" "$C/Resources/licenses/SOURCES.txt"
 expect "app passes codesign --verify --strict" codesign --verify --strict "$APP"
+
+# Translations: WGCore's resource bundle, where Bundle.module looks in an app.
+RB="$C/Resources/WGMulti_WGCore.bundle"
+LANGS="$(cd "$REPO/Sources/WGCore/Resources" && ls -d *.lproj | sed 's/\.lproj$//' | sort | tr '\n' ' ')"
+for l in en fr; do
+  expect "translations: $l in the sources" sh -c 'case " $1" in *" $2 "*) ;; *) exit 1 ;; esac' _ "$LANGS" "$l"
+done
+expect "resource bundle in Contents/Resources" [ -d "$RB" ]
+for l in $LANGS; do
+  for f in Localizable.strings Localizable.stringsdict; do
+    expect "resource bundle: $l.lproj/$f" [ -f "$RB/Contents/Resources/$l.lproj/$f" ]
+  done
+done
+expect "Info.plist development region en" [ "$(plist CFBundleDevelopmentRegion)" = en ]
+DECLARED="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleLocalizations' "$C/Info.plist" 2>/dev/null \
+  | sed -n 's/^ *\([A-Za-z-]*\)$/\1/p' | sort | tr '\n' ' ')"
+expect "Info.plist CFBundleLocalizations = the lproj folders ($LANGS)" [ "$DECLARED" = "$LANGS" ]
+
+# The language follows the user's, English otherwise. A stand-in executable in a
+# copy of the bundle (the app itself is never launched) asks Foundation for the
+# translation the resource bundle picks, as WGCore does.
+PROBE="$ROOT/Probe.app"
+ditto "$APP" "$PROBE"
+cat > "$ROOT/probe.swift" <<'SWIFT'
+import Foundation
+let url = Bundle.main.resourceURL!.appendingPathComponent("WGMulti_WGCore.bundle")
+guard let b = Bundle(url: url), let lang = b.preferredLocalizations.first,
+      let path = b.path(forResource: lang, ofType: "lproj"), let l = Bundle(path: path) else { print("none"); exit(1) }
+print(lang, l.localizedString(forKey: "common.cancel", value: "?", table: nil))
+SWIFT
+if swiftc -O -o "$PROBE/Contents/MacOS/WGMulti" "$ROOT/probe.swift" 2>"$ROOT/probe.err"; then
+  probe() { "$PROBE/Contents/MacOS/WGMulti" -AppleLanguages "($1)" 2>&1; }
+  expect "language fr -> French" [ "$(probe fr)" = "fr Annuler" ]
+  expect "language fr-CA -> French" [ "$(probe fr-CA)" = "fr Annuler" ]
+  expect "language en -> English" [ "$(probe en)" = "en Cancel" ]
+  expect "language without translation (sv) -> English" [ "$(probe sv)" = "en Cancel" ]
+  expect "languages sv, fr -> French (first translated)" [ "$(probe 'sv, fr')" = "fr Annuler" ]
+else
+  fail "probe compiles" "$(cat "$ROOT/probe.err")"
+fi
 expect "app is ad hoc signed with the bundle id" \
   sh -c 'codesign -dv "$1" 2>&1 | grep -qx "Identifier=io.github.axolotty.wg-multi" && codesign -dv "$1" 2>&1 | grep -q "Signature=adhoc"' _ "$APP"
 ZIP="$BUILD/WG-Multi-1.2.3.zip"
