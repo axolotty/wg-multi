@@ -64,10 +64,12 @@ import Testing
         for (k, v) in loc.strings {
             guard let ref = en.strings[k] else { continue }
             #expect(L10n.placeholders(v) == L10n.placeholders(ref), "\(lang): \(k)")
+            #expect(!L10n.hasStrayPercent(v), "\(lang): \(k) has a % that is no placeholder")
         }
         for (k, forms) in loc.plurals {
             guard let ref = en.plurals[k]?["other"] else { continue }
             for (form, v) in forms {
+                #expect(!L10n.hasStrayPercent(v), "\(lang): \(k).\(form) has a % that is no placeholder")
                 // A form may leave the count out ("one" → « un tunnel »), never add one.
                 let mine = L10n.placeholders(v), theirs = L10n.placeholders(ref)
                 #expect(mine.isSubset(of: theirs), "\(lang): \(k).\(form)")
@@ -108,5 +110,14 @@ private func sources() throws -> String {
     }
     for key in known {
         #expect(code.contains("\"\(key)\""), "unused key \(key)")
+    }
+}
+
+@Test func strayPercentIsCaught() {
+    for ok in ["plain", "%@ et %lld", "%1$@ puis %2$lld", "100 %% sûr", "%#@n@"] {
+        #expect(!L10n.hasStrayPercent(ok), "\(ok)")
+    }
+    for bad in ["50 %", "50 % sûr", "% d", "%s", "%k", "%n", "%1$", "%l", "fin %"] {
+        #expect(L10n.hasStrayPercent(bad), "\(bad)")
     }
 }

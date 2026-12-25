@@ -91,10 +91,23 @@ public enum L10n {
         }
     }
 
+    /// "%%", or one format argument. Only object and number conversions count, and
+    /// no space flag: in « 50 % sûr », "% s" would read a C string.
+    private static let formatRegex = try! NSRegularExpression(
+        pattern: #"%(?:%|(?:([0-9]+)\$)?[-+#0']*[0-9]*(?:\.[0-9]+)?(hh|h|ll|l|q|z|t|j|L)?([@dDiuUxXfFeEgG]))"#)
+
+    /// True when a "%" is neither "%%" nor a known argument ("50 %", "%k"):
+    /// String(format:) would misread it. "%#@n@" (a .stringsdict variable) is fine.
+    public static func hasStrayPercent(_ format: String) -> Bool {
+        var rest = formatRegex.stringByReplacingMatches(
+            in: format, range: NSRange(location: 0, length: (format as NSString).length), withTemplate: "")
+        rest = rest.replacingOccurrences(of: #"%#@[A-Za-z0-9_]+@"#, with: "", options: .regularExpression)
+        return rest.contains("%")
+    }
+
     /// The arguments a format string expects; "%%" is not one.
     public static func placeholders(_ format: String) -> Set<Placeholder> {
-        let pattern = #"%(?:%|(?:([0-9]+)\$)?[-+ #0']*[0-9]*(?:\.[0-9]+)?(hh|h|ll|l|q|z|t|j|L)?([@dDiuUxXoOfFeEgGaAcCsSp]))"#
-        let regex = try! NSRegularExpression(pattern: pattern)
+        let regex = formatRegex
         var result = Set<Placeholder>(), next = 1
         let ns = format as NSString
         for m in regex.matches(in: format, range: NSRange(location: 0, length: ns.length)) {
