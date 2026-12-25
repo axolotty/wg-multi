@@ -200,7 +200,7 @@ private func save(oldName: String, newName: String, original: Data, content: Dat
     #expect(ConfEditor.problem(oldName: "home", newName: "maison", text: conf, existing: ["home", "work"]) == nil)
 }
 
-@Test func problemReportsInFrench() {
+@Test(.fr) func problemReportsInFrench() {
     let existing = ["home", "Work"]
     #expect(ConfEditor.problem(oldName: "home", newName: "a b", text: conf, existing: existing)
         == ImportError.invalidName.message)

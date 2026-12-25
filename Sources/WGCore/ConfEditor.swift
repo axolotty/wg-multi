@@ -47,16 +47,16 @@ public enum ConfEditor {
         return script(Installer.shellQuoted(helperPath) + " delete " + Installer.shellQuoted(name))
     }
 
-    /// What prevents saving, in French, or nil. `existing` lists the current tunnels;
+    /// What prevents saving, in the user's language, or nil. `existing` lists the current tunnels;
     /// names are compared without case (the configs folder is case-insensitive).
     public static func problem(oldName: String, newName: String, text: String, existing: [String]) -> String? {
         guard isValidTunnelName(newName) else { return ImportError.invalidName.message }
         if newName != oldName {
             if newName.lowercased() == oldName.lowercased() {
-                return "Changer seulement la casse du nom est impossible."
+                return L10n.tr("edit.problem.case_only")
             }
             if let clash = existing.first(where: { $0 != oldName && $0.lowercased() == newName.lowercased() }) {
-                return "Le tunnel « \(clash) » existe déjà."
+                return L10n.tr("edit.problem.exists", clash)
             }
         }
         guard text.utf8.count <= Importer.maxBytes else { return ImportError.tooLarge.message }
@@ -65,7 +65,7 @@ public enum ConfEditor {
             return config.hasPrivateKey ? nil : ImportError.emptyConfig.message
         } catch let e as ConfigError {
             return ImportError.invalidConfig(e).message
-        } catch { return "Configuration illisible." }
+        } catch { return L10n.tr("edit.problem.unreadable") }
     }
 
     /// The helper's message from an osascript error ("N:M: execution error: wg-multi : … (1)"),

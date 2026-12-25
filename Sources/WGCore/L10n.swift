@@ -6,6 +6,8 @@ public struct Localization: @unchecked Sendable {
     public let language: String
     public let locale: Locale
     let bundle: Bundle
+    /// Keys of Localizable.stringsdict: texts with a count.
+    let pluralKeys: Set<String>
 
     /// Nil when there is no such translation.
     public init?(language: String) {
@@ -14,6 +16,8 @@ public struct Localization: @unchecked Sendable {
         self.language = language
         self.locale = Locale(identifier: language)
         self.bundle = bundle
+        let dict = bundle.path(forResource: "Localizable", ofType: "stringsdict").flatMap(NSDictionary.init(contentsOfFile:))
+        pluralKeys = Set(dict?.allKeys.compactMap { $0 as? String } ?? [])
     }
 
     /// The translation macOS picks for the app from the user's languages (the
@@ -61,7 +65,9 @@ public enum L10n {
     private static let missing = "\u{0}missing\u{0}"
 
     /// The text of `key` in the current language (English when it has none, the key
-    /// itself when no language has it), formatted with `args` by the language's rules.
+    /// itself when no language has it), formatted with `args`. A text with a count
+    /// takes the form (one, other…) the language's plural rules give; other numbers
+    /// are written plainly (no grouping: « 65536 octets », as before translations).
     public static func tr(_ key: String, _ args: CVarArg...) -> String { tr(key, arguments: args) }
 
     public static func tr(_ key: String, arguments args: [CVarArg]) -> String {
@@ -70,7 +76,9 @@ public enum L10n {
         if format == missing {
             format = english?.bundle.localizedString(forKey: key, value: key, table: nil) ?? key
         }
-        return args.isEmpty ? format : String(format: format, locale: loc.locale, arguments: args)
+        if args.isEmpty { return format }
+        let plural = loc.pluralKeys.contains(key) || english?.pluralKeys.contains(key) == true
+        return String(format: format, locale: plural ? loc.locale : nil, arguments: args)
     }
 
     /// A format argument: its position (1-based) and its type ("@", "lld"…).

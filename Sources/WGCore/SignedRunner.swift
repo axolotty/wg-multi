@@ -6,7 +6,7 @@ public enum TouchIDError: Error, Equatable, Sendable {
     case cancelled
     /// The user chose the password from the prompt.
     case fallback
-    /// Biometry locked out, absent or not set up (French reason).
+    /// Biometry locked out, absent or not set up (the reason, translated).
     case unavailable(String)
     /// The key no longer works: fingerprints changed since enrollment.
     case invalidated
@@ -14,13 +14,12 @@ public enum TouchIDError: Error, Equatable, Sendable {
 
     public var message: String {
         switch self {
-        case .cancelled: return "Touch ID annulé."
-        case .fallback: return "Mot de passe choisi."
+        case .cancelled: return L10n.tr("touchid.cancelled")
+        case .fallback: return L10n.tr("touchid.fallback")
         case .unavailable(let m): return m
         case .invalidated:
-            return "La clé Touch ID n'est plus utilisable : les empreintes ont changé depuis l'activation. "
-                + "Touch ID a été désactivé ; réactive-le avec « Activer Touch ID… »."
-        case .failed(let m): return m.isEmpty ? "Signature Touch ID impossible." : m
+            return L10n.tr("touchid.invalidated")
+        case .failed(let m): return m.isEmpty ? L10n.tr("touchid.sign_failed") : m
         }
     }
 }
@@ -116,7 +115,7 @@ public enum SignedRunner {
 
     private static func helperError(_ error: Error) -> SignedError {
         if let e = error as? SignedError { return e }
-        if error is SignedCommandError { return .failed("Réponse du helper illisible") }
+        if error is SignedCommandError { return .failed(L10n.tr("client.unreadable_reply")) }
         return .failed(error.localizedDescription)
     }
 }

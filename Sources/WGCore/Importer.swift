@@ -12,22 +12,22 @@ public indirect enum ImportError: Error, Equatable {
     public var message: String {
         switch self {
         case .invalidName:
-            return "Nom invalide : lettres, chiffres et _=+.- uniquement, 15 caractères maximum, sans point au début."
-        case .tooLarge: return "Fichier trop volumineux (\(Importer.maxBytes) octets maximum)."
-        case .notUTF8: return "Fichier illisible (texte UTF-8 attendu)."
-        case .emptyConfig: return "Configuration vide ou incomplète : une section [Interface] avec PrivateKey est attendue."
-        case .emptyBatch: return "Aucune configuration à importer."
-        case .batchTooLarge: return "Lot trop volumineux, à importer séparément."
-        case .tooManyItems: return "\(Importer.maxBatch) fichiers au maximum par import."
-        case .invalidUser(let u): return "Nom d'utilisateur invalide : « \(u) »."
-        case .duplicateName(let n): return "Deux fichiers du lot donnent le même nom « \(n) »."
-        case .item(let file, let e): return "\(file) : \(e.message)"
+            return L10n.tr("import.error.invalid_name")
+        case .tooLarge: return L10n.tr("import.error.too_large", Importer.maxBytes)
+        case .notUTF8: return L10n.tr("import.error.not_utf8")
+        case .emptyConfig: return L10n.tr("import.error.empty_config")
+        case .emptyBatch: return L10n.tr("import.error.empty_batch")
+        case .batchTooLarge: return L10n.tr("import.error.batch_too_large")
+        case .tooManyItems: return L10n.tr("import.error.too_many", Importer.maxBatch)
+        case .invalidUser(let u): return L10n.tr("import.error.invalid_user", u)
+        case .duplicateName(let n): return L10n.tr("import.error.duplicate", n)
+        case .item(let file, let e): return L10n.tr("common.item_reason", file, e.message)
         case .invalidConfig(let e):
             switch e {
-            case .forbiddenKey(let k, let line): return "Clé interdite : \(k) (ligne \(line))"
-            case .unknownSection(let s, let line): return "Section interdite : [\(s)] (ligne \(line))"
-            case .malformedLine(let line): return "Ligne \(line) illisible."
-            case .keyOutsideSection(let line): return "Ligne \(line) : clé hors d'une section."
+            case .forbiddenKey(let k, let line): return L10n.tr("config.error.forbidden_key", k, line)
+            case .unknownSection(let s, let line): return L10n.tr("config.error.forbidden_section", s, line)
+            case .malformedLine(let line): return L10n.tr("config.error.malformed", line)
+            case .keyOutsideSection(let line): return L10n.tr("config.error.outside_section", line)
             }
         }
     }
@@ -174,12 +174,12 @@ public enum Importer {
     public static func capped(_ lines: [String], limit: Int = 15) -> [String] {
         guard lines.count > limit else { return lines }
         let rest = lines.count - limit
-        return Array(lines.prefix(limit)) + [rest == 1 ? "… et 1 autre" : "… et \(rest) autres"]
+        return Array(lines.prefix(limit)) + [L10n.tr("common.and_more", rest)]
     }
 
     /// Short text for the menu's error line; the details go in the alert.
     public static func failureSummary(count: Int) -> String {
-        count == 1 ? "1 import en échec (détails dans l'alerte)" : "\(count) imports en échec (détails dans l'alerte)"
+        L10n.tr("import.failure_summary", count)
     }
 
     /// Reads the batch command's output (reasons in the user's language); other

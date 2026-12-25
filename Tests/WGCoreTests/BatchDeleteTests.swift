@@ -43,7 +43,7 @@ private func expectedStep(_ name: String, helper: String = helper) -> String {
     #expect(throws: DeleteError.tooLarge) { try BatchDelete.command(names: ["a"], helperPath: huge) }
 }
 
-@Test func batchDeleteErrorMessagesInFrench() {
+@Test(.fr) func batchDeleteErrorMessagesInFrench() {
     #expect(DeleteError.emptyBatch.message == "Aucun tunnel à supprimer.")
     #expect(DeleteError.tooManyItems.message == "64 tunnels au maximum par suppression.")
     #expect(DeleteError.invalidName("a b").message.hasPrefix("a b : Nom invalide"))
@@ -99,7 +99,7 @@ private func expectedStep(_ name: String, helper: String = helper) -> String {
     ])
 }
 
-@Test func batchDeleteReport() {
+@Test(.fr) func batchDeleteReport() {
     let all = BatchDelete.report(names: ["a", "b"], outcomes: [.deleted("a"), .deleted("b")])
     #expect(all.summary == "2 tunnels supprimés.")
     #expect(all.failures.isEmpty)
@@ -116,7 +116,7 @@ private func expectedStep(_ name: String, helper: String = helper) -> String {
 
 // MARK: Texts
 
-@Test func batchDeleteConfirmation() {
+@Test(.fr) func batchDeleteConfirmation() {
     let one = BatchDelete.confirmation(names: ["home"])
     #expect(one.title == "Supprimer « home » ?")
     #expect(one.lines == ["La configuration sera effacée définitivement. Pour la garder, utilise d'abord « Exporter… »."])
@@ -130,7 +130,7 @@ private func expectedStep(_ name: String, helper: String = helper) -> String {
     #expect(many.lines[15] == "… et 5 autres")
 }
 
-@Test func batchDeleteTouchIDReason() {
+@Test(.fr) func batchDeleteTouchIDReason() {
     #expect(BatchDelete.touchIDReason(names: ["home"]) == "supprimer « home »")
     #expect(BatchDelete.touchIDReason(names: ["a", "b", "c"]) == "supprimer 3 tunnels")
 }

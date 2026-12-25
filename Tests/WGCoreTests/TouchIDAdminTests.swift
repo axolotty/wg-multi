@@ -30,7 +30,7 @@ private let helper = "/usr/local/libexec/wg-multi/helper"
         == "do shell script \"'\(helper)' unenroll\" with administrator privileges")
 }
 
-@Test func enrollmentNeedsAnUpToDateHelper() {
+@Test(.fr) func enrollmentNeedsAnUpToDateHelper() {
     #expect(TouchIDAdmin.enrollBlocker(setup: .ok, helperOutdated: false) == nil)
     #expect(TouchIDAdmin.enrollBlocker(setup: .ok, helperOutdated: true)?.contains("Mettre à jour l'assistant") == true)
     #expect(TouchIDAdmin.enrollBlocker(setup: .helperMissing, helperOutdated: false)?.contains("Installer l'assistant") == true)
@@ -38,7 +38,7 @@ private let helper = "/usr/local/libexec/wg-multi/helper"
     #expect(TouchIDAdmin.enrollBlocker(setup: .toolsMissing, helperOutdated: false) != nil)
 }
 
-@Test func reasonsNameTheAction() {
+@Test(.fr) func reasonsNameTheAction() {
     #expect(TouchIDAdmin.importReason(count: 1) == "importer 1 tunnel")
     #expect(TouchIDAdmin.importReason(count: 4) == "importer 4 tunnels")
 }

@@ -69,7 +69,7 @@ final class FakeKeychain: KeychainReading, @unchecked Sendable {
     #expect(plan.skipped.isEmpty)
 }
 
-@Test func planSkipsOnlyTheItemThatFailsToRead() throws {
+@Test(.fr) func planSkipsOnlyTheItemThatFailsToRead() throws {
     let a = "a: \(uuid)", b = "b: \(uuid)", c = "c: \(uuid)", d = "d: \(uuid)"
     let kc = FakeKeychain(items: [a: .failure(.denied), b: .success(conf), d: .failure(.other(-50))])
     let plan = try OfficialTunnels.plan(accounts: [a, b, c, d], reader: kc, existing: [])
@@ -81,7 +81,7 @@ final class FakeKeychain: KeychainReading, @unchecked Sendable {
     ])
 }
 
-@Test func planValidatesKeychainContent() throws {
+@Test(.fr) func planValidatesKeychainContent() throws {
     let a = "evil: \(uuid)"
     let kc = FakeKeychain(items: [a: .success(Data("[Interface]\nPostUp = id\n".utf8))])
     let plan = try OfficialTunnels.plan(accounts: [a], reader: kc, existing: [])
@@ -97,7 +97,7 @@ final class FakeKeychain: KeychainReading, @unchecked Sendable {
     #expect(KeychainReadError(status: errSecParam) == .other(errSecParam))
 }
 
-@Test func keychainErrorMessagesInFrench() {
+@Test(.fr) func keychainErrorMessagesInFrench() {
     #expect(KeychainReadError.denied.message == "accès refusé au trousseau")
     #expect(KeychainReadError.notFound.message == "tunnel introuvable dans le trousseau")
     #expect(KeychainReadError.other(-50).message == "lecture du trousseau impossible (code -50)")

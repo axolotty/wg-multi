@@ -1,9 +1,101 @@
 /* Common */
 "common.cancel" = "Cancel";
 "common.ok" = "OK";
+"common.item_reason" = "%1$@: %2$@";
+"common.quoted" = "“%@”";
+"common.no_message" = "failed without a message";
+"common.action_failed" = "Action failed.";
 
 /* Delete */
+"delete.error.empty" = "No tunnel to delete.";
+"delete.error.too_many" = "At most %lld tunnels per deletion.";
+"delete.error.too_large" = "Batch too large: delete the tunnels separately.";
+"delete.error.duplicate" = "“%@” appears twice.";
 "delete.confirm.one.title" = "Delete “%@”?";
+"delete.confirm.one.text" = "The configuration will be erased for good. To keep it, use “Export…” first.";
+"delete.confirm.many.text" = "The configurations will be erased for good. To keep them, use “Export…” first.";
+"delete.touchid.one" = "delete “%@”";
+
+/* Import */
+"import.error.invalid_name" = "Invalid name: letters, digits and _=+.- only, 15 characters at most, no leading dot.";
+"import.error.too_large" = "File too large (%lld bytes at most).";
+"import.error.not_utf8" = "Unreadable file (UTF-8 text expected).";
+"import.error.empty_config" = "Empty or incomplete configuration: an [Interface] section with a PrivateKey is expected.";
+"import.error.empty_batch" = "No configuration to import.";
+"import.error.batch_too_large" = "Batch too large: import the files separately.";
+"import.error.too_many" = "At most %lld files per import.";
+"import.error.invalid_user" = "Invalid user name: “%@”.";
+"import.error.duplicate" = "Two files of the batch give the same name “%@”.";
+"config.error.forbidden_key" = "Forbidden key: %1$@ (line %2$lld)";
+"config.error.forbidden_section" = "Forbidden section: [%1$@] (line %2$lld)";
+"config.error.malformed" = "Line %lld is unreadable.";
+"config.error.outside_section" = "Line %lld: key outside a section.";
+"import.zip.temp_failed" = "Cannot create a temporary folder.";
+"import.zip.unreadable" = "Unreadable ZIP archive.";
+"import.skip.unreadable" = "Cannot read the file.";
+"import.skip.symlink" = "Symbolic link skipped.";
+"import.skip.special" = "Special file skipped.";
+"import.skip.invalid" = "Invalid file.";
+
+/* Edit */
+"edit.problem.case_only" = "Changing only the case of the name is not possible.";
+"edit.problem.exists" = "Tunnel “%@” already exists.";
+"edit.problem.unreadable" = "Unreadable configuration.";
+
+/* Conflicts */
+"conflict.dns" = "DNS already provided by “%@”: only one tunnel with DNS at a time.";
+"conflict.default_v4" = "Default route (IPv4) already used by “%@”.";
+"conflict.default_v6" = "Default route (IPv6) already used by “%@”.";
+"conflict.default_mixed" = "Default route %1$@ here, %2$@ in “%3$@”: %1$@ will go through this tunnel, %2$@ through the other one.";
+"conflict.pair" = "%1$@ and %2$@";
+"conflict.overlap" = "AllowedIPs overlapping with “%1$@”: %2$@.";
+"conflict.same_address" = "Same address as “%1$@”: %2$@.";
+"conflict.official_active" = "Tunnel active in the official WireGuard app: %@.";
+"conflict.official_unknown" = "Cannot check the official WireGuard app.";
+
+/* Helper and setup */
+"setup.untrusted" = "Untrusted install: reinstall the helper.";
+"setup.tools_missing" = "Tools missing: use the downloaded app (WG-Multi.app).";
+"client.not_installed" = "The helper is not installed.";
+"client.outdated" = "The installed helper does not know Touch ID: update it with “Update Helper…”.";
+"client.not_enrolled" = "Touch ID is not turned on in the helper.";
+"client.signature_refused" = "The helper refuses the Touch ID signature: its key no longer matches the app's.";
+"client.unreadable_reply" = "Unreadable reply from the helper";
+"client.invalid_name" = "Invalid tunnel name: %@";
+"client.unreadable_config" = "Unreadable configuration: %@";
+"keychain.denied" = "keychain access denied";
+"keychain.not_found" = "tunnel not found in the keychain";
+"keychain.other" = "cannot read the keychain (code %lld)";
+
+/* Touch ID */
+"touchid.cancelled" = "Touch ID cancelled.";
+"touchid.fallback" = "Password chosen.";
+"touchid.invalidated" = "The Touch ID key can no longer be used: the fingerprints changed since it was turned on. Touch ID has been turned off; turn it on again with “Turn On Touch ID…”.";
+"touchid.sign_failed" = "Touch ID signature failed.";
+"touchid.locked" = "Touch ID is locked after too many attempts. Unlock it by entering your login password (for example by locking and then unlocking the Mac).";
+"touchid.no_fingerprint" = "No fingerprint is enrolled: add one in System Settings › Touch ID & Password.";
+"touchid.no_password" = "No login password is set: Touch ID is not possible.";
+"touchid.unavailable" = "Touch ID is not available right now (no sensor, turned off, or Mac lid closed).";
+"touchid.not_recognized" = "Fingerprint not recognized.";
+"touchid.second_prompt" = "Touch ID would have asked for a second fingerprint for the same action: operation stopped.";
+"touchid.blocker.missing" = "Install the helper first with “Install Helper…”.";
+"touchid.blocker.untrusted" = "Untrusted install: reinstall the helper first.";
+"touchid.blocker.outdated" = "The installed helper is from another version: update it first with “Update Helper…”.";
+
+/* Tunnel list */
+"bytes.b" = "%lld B";
+"bytes.kb" = "%1$lld.%2$lld KB";
+"bytes.mb" = "%1$lld.%2$lld MB";
+"bytes.gb" = "%1$lld.%2$lld GB";
+"bytes.tb" = "%1$lld.%2$lld TB";
+"manage.state.active" = "● active";
+"manage.state.inactive" = "○ inactive";
+"manage.active_help" = "Turn the tunnel off to change it";
+
+/* Update checks */
+"update.refused.bundle_id" = "Update refused: the downloaded app has the wrong identifier.";
+"update.refused.version" = "Update refused: the downloaded app's version does not match the release.";
+"update.refused.not_newer" = "Update refused: the downloaded version is not newer.";
 
 /* Messages of the root helper and installer (French originals; the app matches them) */
 "helper.invalid_name" = "invalid tunnel name: “%@” (expected: 1 to 15 characters among a-z A-Z 0-9 _ = + . -, no leading dot)";

@@ -44,14 +44,15 @@ public struct MenuSnapshot: Equatable, Sendable {
 }
 
 public enum MenuModel {
-    /// French units, base 1000: no decimals for o, one decimal from Ko up.
+    /// Base 1000: no decimals for bytes, one decimal from kilobytes up (« 1,5 Ko »,
+    /// "1.5 KB").
     public static func formatBytes(_ n: UInt64) -> String {
-        if n < 1000 { return "\(n) o" }
-        let units = ["Ko", "Mo", "Go", "To"]
+        if n < 1000 { return L10n.tr("bytes.b", Int(n)) }
+        let units = ["bytes.kb", "bytes.mb", "bytes.gb", "bytes.tb"]
         var tenths = n / 100  // value in tenths of the first unit (Ko)
         var i = 0
         while tenths >= 10_000 && i < units.count - 1 { tenths /= 1000; i += 1 }
-        return "\(tenths / 10),\(tenths % 10) \(units[i])"
+        return L10n.tr(units[i], Int(tenths / 10), Int(tenths % 10))
     }
 
     public static func rows(names: [String], addresses: [String: String],
@@ -81,7 +82,7 @@ public enum MenuModel {
         switch error as? HelperError {
         case .notInstalled?: return nil
         case .untrustedInstall?:
-            return "Installation non fiable : réinstalle l'assistant."
+            return L10n.tr("setup.untrusted")
         case .failed(let message)?: return HelperMessages.localized(message)
         case nil: return error.localizedDescription
         }
@@ -104,7 +105,7 @@ public enum MenuModel {
                 } catch { unreadable.append(name) }
             }
             let note = unreadable.isEmpty ? nil
-                : "Configuration illisible : " + unreadable.joined(separator: ", ")
+                : L10n.tr("client.unreadable_config", unreadable.joined(separator: ", "))
             return MenuSnapshot(rows: rows(names: names, addresses: addresses, status: status),
                                 setup: .ok, error: note, activeConfigs: activeConfigs)
         } catch {

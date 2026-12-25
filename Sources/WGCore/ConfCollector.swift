@@ -31,8 +31,8 @@ public enum ConfCollector {
 
         public var message: String {
             switch self {
-            case .tempDirFailed: return "Dossier temporaire impossible à créer."
-            case .extractionFailed: return "Archive ZIP illisible."
+            case .tempDirFailed: return L10n.tr("import.zip.temp_failed")
+            case .extractionFailed: return L10n.tr("import.zip.unreadable")
             }
         }
     }
@@ -63,14 +63,14 @@ public enum ConfCollector {
                 guard let data = fm.contents(atPath: root.appendingPathComponent(rel).path),
                       data.count <= Importer.maxBytes
                 else {
-                    skipped.append(SkippedFile(path: rel, reason: "Lecture du fichier impossible."))
+                    skipped.append(SkippedFile(path: rel, reason: L10n.tr("import.skip.unreadable")))
                     continue
                 }
                 confs.append(CollectedConf(path: rel, content: data))
             case .typeSymbolicLink?:
-                skipped.append(SkippedFile(path: rel, reason: "Lien symbolique ignoré."))
+                skipped.append(SkippedFile(path: rel, reason: L10n.tr("import.skip.symlink")))
             default:
-                skipped.append(SkippedFile(path: rel, reason: "Fichier spécial ignoré."))
+                skipped.append(SkippedFile(path: rel, reason: L10n.tr("import.skip.special")))
             }
         }
         confs.sort { $0.path < $1.path }

@@ -1,9 +1,101 @@
 /* Common */
 "common.cancel" = "Annuler";
 "common.ok" = "OK";
+"common.item_reason" = "%1$@ : %2$@";
+"common.quoted" = "« %@ »";
+"common.no_message" = "échec sans message";
+"common.action_failed" = "Action impossible.";
 
 /* Delete */
+"delete.error.empty" = "Aucun tunnel à supprimer.";
+"delete.error.too_many" = "%lld tunnels au maximum par suppression.";
+"delete.error.too_large" = "Lot trop volumineux, à supprimer séparément.";
+"delete.error.duplicate" = "« %@ » apparaît deux fois.";
 "delete.confirm.one.title" = "Supprimer « %@ » ?";
+"delete.confirm.one.text" = "La configuration sera effacée définitivement. Pour la garder, utilise d'abord « Exporter… ».";
+"delete.confirm.many.text" = "Les configurations seront effacées définitivement. Pour les garder, utilise d'abord « Exporter… ».";
+"delete.touchid.one" = "supprimer « %@ »";
+
+/* Import */
+"import.error.invalid_name" = "Nom invalide : lettres, chiffres et _=+.- uniquement, 15 caractères maximum, sans point au début.";
+"import.error.too_large" = "Fichier trop volumineux (%lld octets maximum).";
+"import.error.not_utf8" = "Fichier illisible (texte UTF-8 attendu).";
+"import.error.empty_config" = "Configuration vide ou incomplète : une section [Interface] avec PrivateKey est attendue.";
+"import.error.empty_batch" = "Aucune configuration à importer.";
+"import.error.batch_too_large" = "Lot trop volumineux, à importer séparément.";
+"import.error.too_many" = "%lld fichiers au maximum par import.";
+"import.error.invalid_user" = "Nom d'utilisateur invalide : « %@ ».";
+"import.error.duplicate" = "Deux fichiers du lot donnent le même nom « %@ ».";
+"config.error.forbidden_key" = "Clé interdite : %1$@ (ligne %2$lld)";
+"config.error.forbidden_section" = "Section interdite : [%1$@] (ligne %2$lld)";
+"config.error.malformed" = "Ligne %lld illisible.";
+"config.error.outside_section" = "Ligne %lld : clé hors d'une section.";
+"import.zip.temp_failed" = "Dossier temporaire impossible à créer.";
+"import.zip.unreadable" = "Archive ZIP illisible.";
+"import.skip.unreadable" = "Lecture du fichier impossible.";
+"import.skip.symlink" = "Lien symbolique ignoré.";
+"import.skip.special" = "Fichier spécial ignoré.";
+"import.skip.invalid" = "Fichier invalide.";
+
+/* Edit */
+"edit.problem.case_only" = "Changer seulement la casse du nom est impossible.";
+"edit.problem.exists" = "Le tunnel « %@ » existe déjà.";
+"edit.problem.unreadable" = "Configuration illisible.";
+
+/* Conflicts */
+"conflict.dns" = "DNS déjà fourni par « %@ » : un seul tunnel avec DNS à la fois.";
+"conflict.default_v4" = "Route par défaut (IPv4) déjà utilisée par « %@ ».";
+"conflict.default_v6" = "Route par défaut (IPv6) déjà utilisée par « %@ ».";
+"conflict.default_mixed" = "Route par défaut %1$@ ici, %2$@ chez « %3$@ » : %1$@ passera par ce tunnel, %2$@ par l'autre.";
+"conflict.pair" = "%1$@ et %2$@";
+"conflict.overlap" = "AllowedIPs qui se chevauchent avec « %1$@ » : %2$@.";
+"conflict.same_address" = "Même adresse que « %1$@ » : %2$@.";
+"conflict.official_active" = "Tunnel actif dans l'app WireGuard officielle : %@.";
+"conflict.official_unknown" = "Impossible de vérifier l'app WireGuard officielle.";
+
+/* Helper and setup */
+"setup.untrusted" = "Installation non fiable : réinstalle l'assistant.";
+"setup.tools_missing" = "Outils absents : utilise l'app téléchargée (WG-Multi.app).";
+"client.not_installed" = "L'assistant n'est pas installé.";
+"client.outdated" = "L'assistant installé ne connaît pas Touch ID : mets-le à jour avec « Mettre à jour l'assistant… ».";
+"client.not_enrolled" = "Touch ID n'est pas activé dans l'assistant.";
+"client.signature_refused" = "L'assistant refuse la signature Touch ID : sa clé ne correspond plus à celle de l'app.";
+"client.unreadable_reply" = "Réponse du helper illisible";
+"client.invalid_name" = "Nom de tunnel invalide : %@";
+"client.unreadable_config" = "Configuration illisible : %@";
+"keychain.denied" = "accès refusé au trousseau";
+"keychain.not_found" = "tunnel introuvable dans le trousseau";
+"keychain.other" = "lecture du trousseau impossible (code %lld)";
+
+/* Touch ID */
+"touchid.cancelled" = "Touch ID annulé.";
+"touchid.fallback" = "Mot de passe choisi.";
+"touchid.invalidated" = "La clé Touch ID n'est plus utilisable : les empreintes ont changé depuis l'activation. Touch ID a été désactivé ; réactive-le avec « Activer Touch ID… ».";
+"touchid.sign_failed" = "Signature Touch ID impossible.";
+"touchid.locked" = "Touch ID est verrouillé après trop d'essais. Déverrouille-le en saisissant ton mot de passe de session (par exemple en verrouillant puis déverrouillant le Mac).";
+"touchid.no_fingerprint" = "Aucune empreinte n'est enregistrée : ajoute-en une dans Réglages Système › Touch ID et mot de passe.";
+"touchid.no_password" = "Aucun mot de passe de session n'est défini : Touch ID est impossible.";
+"touchid.unavailable" = "Touch ID n'est pas disponible en ce moment (capteur absent, désactivé ou Mac fermé).";
+"touchid.not_recognized" = "Empreinte non reconnue.";
+"touchid.second_prompt" = "Touch ID aurait demandé une seconde empreinte pour la même action : opération arrêtée.";
+"touchid.blocker.missing" = "Installe d'abord l'assistant avec « Installer l'assistant… ».";
+"touchid.blocker.untrusted" = "Installation non fiable : réinstalle d'abord l'assistant.";
+"touchid.blocker.outdated" = "L'assistant installé est d'une autre version : mets-le d'abord à jour avec « Mettre à jour l'assistant… ».";
+
+/* Tunnel list */
+"bytes.b" = "%lld o";
+"bytes.kb" = "%1$lld,%2$lld Ko";
+"bytes.mb" = "%1$lld,%2$lld Mo";
+"bytes.gb" = "%1$lld,%2$lld Go";
+"bytes.tb" = "%1$lld,%2$lld To";
+"manage.state.active" = "● actif";
+"manage.state.inactive" = "○ inactif";
+"manage.active_help" = "Désactive le tunnel pour le modifier";
+
+/* Update checks */
+"update.refused.bundle_id" = "Mise à jour refusée : l'identifiant de l'app téléchargée est incorrect.";
+"update.refused.version" = "Mise à jour refusée : la version de l'app téléchargée ne correspond pas à la release.";
+"update.refused.not_newer" = "Mise à jour refusée : la version téléchargée n'est pas plus récente.";
 
 /* Messages of the root helper and installer (French originals; the app matches them) */
 "helper.invalid_name" = "nom de tunnel invalide : « %@ » (attendu : 1 à 15 caractères parmi a-z A-Z 0-9 _ = + . -, sans point initial)";

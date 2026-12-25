@@ -7,11 +7,11 @@ public enum DeleteError: Error, Equatable {
 
     public var message: String {
         switch self {
-        case .emptyBatch: return "Aucun tunnel à supprimer."
-        case .tooManyItems: return "\(BatchDelete.maxItems) tunnels au maximum par suppression."
-        case .tooLarge: return "Lot trop volumineux, à supprimer séparément."
-        case .invalidName(let n): return "\(n) : \(ImportError.invalidName.message)"
-        case .duplicateName(let n): return "« \(n) » apparaît deux fois."
+        case .emptyBatch: return L10n.tr("delete.error.empty")
+        case .tooManyItems: return L10n.tr("delete.error.too_many", BatchDelete.maxItems)
+        case .tooLarge: return L10n.tr("delete.error.too_large")
+        case .invalidName(let n): return L10n.tr("common.item_reason", n, ImportError.invalidName.message)
+        case .duplicateName(let n): return L10n.tr("delete.error.duplicate", n)
         }
     }
 }
@@ -90,24 +90,22 @@ public enum BatchDelete {
         }
         let done = names.filter { deleted.contains($0) }.count
         let failures = names.filter { !deleted.contains($0) }.map { n in
-            "\(n) : \(reasons[n].flatMap { $0.isEmpty ? nil : $0 } ?? "échec sans message")"
+            L10n.tr("common.item_reason", n, reasons[n].flatMap { $0.isEmpty ? nil : $0 } ?? L10n.tr("common.no_message"))
         }
-        return (done <= 1 ? "\(done) tunnel supprimé." : "\(done) tunnels supprimés.", failures)
+        return (L10n.tr("delete.done", done), failures)
     }
 
     /// Title and text of the one confirmation; the names are capped.
     public static func confirmation(names: [String]) -> (title: String, lines: [String]) {
         if names.count == 1 {
-            return ("Supprimer « \(names[0]) » ?",
-                    ["La configuration sera effacée définitivement. Pour la garder, utilise d'abord « Exporter… »."])
+            return (L10n.tr("delete.confirm.one.title", names[0]), [L10n.tr("delete.confirm.one.text")])
         }
-        return ("Supprimer \(names.count) tunnels ?",
-                Importer.capped(names.map { "  " + $0 }) + ["",
-                    "Les configurations seront effacées définitivement. Pour les garder, utilise d'abord « Exporter… »."])
+        return (L10n.tr("delete.confirm.many.title", names.count),
+                Importer.capped(names.map { "  " + $0 }) + ["", L10n.tr("delete.confirm.many.text")])
     }
 
     /// Touch ID prompt text (« supprimer 3 tunnels »).
     public static func touchIDReason(names: [String]) -> String {
-        names.count == 1 ? "supprimer « \(names[0]) »" : "supprimer \(names.count) tunnels"
+        names.count == 1 ? L10n.tr("delete.touchid.one", names[0]) : L10n.tr("delete.touchid.many", names.count)
     }
 }

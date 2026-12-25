@@ -20,7 +20,7 @@ private func classify(_ domain: String, _ code: Int, changed: Bool = false) -> T
     #expect(classify(la, -3) == .fallback)
 }
 
-@Test func unavailableBiometryIsExplained() {
+@Test(.fr) func unavailableBiometryIsExplained() {
     for code in [-5, -6, -7, -8, -12, -13] {
         guard case .unavailable(let m) = classify(la, code) else {
             Issue.record("code \(code)")
@@ -32,7 +32,7 @@ private func classify(_ domain: String, _ code: Int, changed: Bool = false) -> T
     #expect(m.contains("verrouillé"))
 }
 
-@Test func aSecondPromptIsAFailureNotAnInvalidation() {
+@Test(.fr) func aSecondPromptIsAFailureNotAnInvalidation() {
     // interactionNotAllowed: LA -1004, Security -25308.
     for (d, c) in [(la, -1004), (osStatus, -25308)] {
         guard case .failed(let m) = classify(d, c) else {
@@ -43,7 +43,7 @@ private func classify(_ domain: String, _ code: Int, changed: Bool = false) -> T
     }
 }
 
-@Test func unknownErrorsOfferThePasswordAndKeepTheKey() {
+@Test(.fr) func unknownErrorsOfferThePasswordAndKeepTheKey() {
     #expect(classify("CryptoKit.CryptoKitError", 3) == .failed("boom"))
     #expect(classify(osStatus, -25300) == .failed("boom"))
     #expect(TouchIDFailure.classify(domain: "x", code: 1, message: "", stateChanged: false)

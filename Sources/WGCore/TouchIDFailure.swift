@@ -16,26 +16,23 @@ public enum TouchIDFailure {
         if la {
             switch code {
             case -8:
-                return .unavailable("Touch ID est verrouillé après trop d'essais. Déverrouille-le en saisissant "
-                    + "ton mot de passe de session (par exemple en verrouillant puis déverrouillant le Mac).")
+                return .unavailable(L10n.tr("touchid.locked"))
             case -7:
-                return .unavailable("Aucune empreinte n'est enregistrée : ajoute-en une dans Réglages Système "
-                    + "› Touch ID et mot de passe.")
+                return .unavailable(L10n.tr("touchid.no_fingerprint"))
             case -5:
-                return .unavailable("Aucun mot de passe de session n'est défini : Touch ID est impossible.")
+                return .unavailable(L10n.tr("touchid.no_password"))
             case -6, -12, -13:
-                return .unavailable("Touch ID n'est pas disponible en ce moment (capteur absent, désactivé "
-                    + "ou Mac fermé).")
+                return .unavailable(L10n.tr("touchid.unavailable"))
             case -1:
-                return .failed("Empreinte non reconnue.")
+                return .failed(L10n.tr("touchid.not_recognized"))
             default: break
             }
         }
         // notInteractive / errSecInteractionNotAllowed: a second prompt was needed.
         if (la && code == -1004) || (os && code == -25308) {
-            return .failed("Touch ID aurait demandé une seconde empreinte pour la même action : opération arrêtée.")
+            return .failed(L10n.tr("touchid.second_prompt"))
         }
-        return .failed(message.isEmpty ? "Signature Touch ID impossible." : message)
+        return .failed(message.isEmpty ? L10n.tr("touchid.sign_failed") : message)
     }
 
     /// True only when both states are known and differ.

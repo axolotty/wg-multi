@@ -8,7 +8,7 @@ import Testing
     #expect(try ConfReader.asUser("_a.b-c9").command("/f") == "/usr/bin/sudo -n -u '_a.b-c9' -- /bin/cat -- '/f'")
 }
 
-@Test func readerRefusesInvalidUser() {
+@Test(.fr) func readerRefusesInvalidUser() {
     for u in ["", "root", "Val", "9a", "a b", "a'b", "a;b", "$(id)", String(repeating: "a", count: 33)] {
         #expect(throws: ImportError.invalidUser(u)) { try ConfReader.asUser(u) }
     }

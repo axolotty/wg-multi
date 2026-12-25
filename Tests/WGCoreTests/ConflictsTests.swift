@@ -22,7 +22,7 @@ private func check(_ cand: WGConfig, active: [String: WGConfig] = [:],
     #expect(r.blocking.isEmpty && r.warnings.isEmpty)
 }
 
-@Test func dnsBlocks() {
+@Test(.fr) func dnsBlocks() {
     let r = check(cfg(dns: ["1.1.1.1"]), active: ["bureau": cfg(dns: ["9.9.9.9"])])
     #expect(r.blocking == ["DNS déjà fourni par « bureau » : un seul tunnel avec DNS à la fois."])
     #expect(check(cfg(dns: ["1.1.1.1"]), active: ["bureau": cfg()]).blocking.isEmpty)
@@ -33,7 +33,7 @@ private func check(_ cand: WGConfig, active: [String: WGConfig] = [:],
     #expect(r.blocking.count == 1)
 }
 
-@Test func defaultRouteBlocksSameFamily() {
+@Test(.fr) func defaultRouteBlocksSameFamily() {
     let v4 = check(cfg(allowed: ["0.0.0.0/0"]), active: ["bureau": cfg(allowed: ["0.0.0.0/0", "::/0"])])
     #expect(v4.blocking == ["Route par défaut (IPv4) déjà utilisée par « bureau »."])
     let v6 = check(cfg(allowed: ["::/0"]), active: ["bureau": cfg(allowed: ["10.0.0.0/8", "::/0"])])
@@ -42,7 +42,7 @@ private func check(_ cand: WGConfig, active: [String: WGConfig] = [:],
     #expect(both.blocking.count == 2)
 }
 
-@Test func defaultRouteAcrossFamiliesIsWarning() {
+@Test(.fr) func defaultRouteAcrossFamiliesIsWarning() {
     let r = check(cfg(allowed: ["0.0.0.0/0"]), active: ["bureau": cfg(allowed: ["::/0"])])
     #expect(r.blocking.isEmpty)
     #expect(r.warnings == ["Route par défaut IPv4 ici, IPv6 chez « bureau » : IPv4 passera par ce tunnel, IPv6 par l'autre."])
@@ -65,7 +65,7 @@ private func check(_ cand: WGConfig, active: [String: WGConfig] = [:],
     #expect(r.blocking.isEmpty && r.warnings.isEmpty)
 }
 
-@Test func tableOffIsLowercaseOnly() {
+@Test(.fr) func tableOffIsLowercaseOnly() {
     // darwin wg-quick compares `[[ $TABLE != off ]]` with case matching on:
     // "Off" or "OFF" install routes (or fail), so their routes still count.
     let act = ["bureau": cfg(allowed: ["0.0.0.0/0"])]
@@ -75,7 +75,7 @@ private func check(_ cand: WGConfig, active: [String: WGConfig] = [:],
     }
 }
 
-@Test func overlapWarns() {
+@Test(.fr) func overlapWarns() {
     let r = check(cfg(allowed: ["10.0.0.0/24", "192.168.1.0/24"]),
                   active: ["bureau": cfg(allowed: ["10.0.0.5/32", "172.16.0.0/12"])])
     #expect(r.blocking.isEmpty)
@@ -101,7 +101,7 @@ private func check(_ cand: WGConfig, active: [String: WGConfig] = [:],
     #expect(v6.warnings.count == 1)
 }
 
-@Test func officialConnectedWarns() {
+@Test(.fr) func officialConnectedWarns() {
     let r = check(cfg(), official: ["maison", "labo"])
     #expect(r.blocking.isEmpty)
     #expect(r.warnings.count == 1)
@@ -121,7 +121,7 @@ private func check(_ cand: WGConfig, active: [String: WGConfig] = [:],
     #expect(r.blocking.isEmpty)
 }
 
-@Test func failedOfficialCheckWarns() {
+@Test(.fr) func failedOfficialCheckWarns() {
     let r = check(cfg(), official: nil)
     #expect(r.blocking.isEmpty)
     #expect(r.warnings == ["Impossible de vérifier l'app WireGuard officielle."])

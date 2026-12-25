@@ -78,14 +78,14 @@ public enum SignedError: Error, Equatable, Sendable {
 
     public var message: String {
         switch self {
-        case .notInstalled: return "L'assistant n'est pas installé."
+        case .notInstalled: return L10n.tr("client.not_installed")
         case .helperOutdated:
-            return "L'assistant installé ne connaît pas Touch ID : mets-le à jour avec « Mettre à jour l'assistant… »."
-        case .untrustedInstall: return "Installation non fiable : réinstalle l'assistant."
-        case .notEnrolled: return "Touch ID n'est pas activé dans l'assistant."
+            return L10n.tr("client.outdated")
+        case .untrustedInstall: return L10n.tr("setup.untrusted")
+        case .notEnrolled: return L10n.tr("client.not_enrolled")
         case .signatureRefused:
-            return "L'assistant refuse la signature Touch ID : sa clé ne correspond plus à celle de l'app."
-        case .failed(let m): return m.isEmpty ? "Action impossible." : m
+            return L10n.tr("client.signature_refused")
+        case .failed(let m): return m.isEmpty ? L10n.tr("common.action_failed") : HelperMessages.localized(m)
         }
     }
 }
@@ -135,7 +135,7 @@ public final class HelperClient: SignedHelper, Sendable {
     public func challenge() throws -> String {
         let nonce = try callSigned(["challenge"], stdin: nil).trimmingCharacters(in: .newlines)
         guard nonce.range(of: "^[0-9a-f]{64}$", options: .regularExpression) != nil else {
-            throw SignedError.failed("Réponse du helper illisible")
+            throw SignedError.failed(L10n.tr("client.unreadable_reply"))
         }
         return nonce
     }
@@ -145,7 +145,7 @@ public final class HelperClient: SignedHelper, Sendable {
     }
 
     private func checked(_ name: String) throws {
-        guard isValidTunnelName(name) else { throw HelperError.failed("Nom de tunnel invalide : \(name)") }
+        guard isValidTunnelName(name) else { throw HelperError.failed(L10n.tr("client.invalid_name", name)) }
     }
 
     private func lines(_ text: String) -> [String] {
@@ -160,7 +160,7 @@ public final class HelperClient: SignedHelper, Sendable {
         try checked(name)
         let out = try call(["show", name])
         do { return try WGConfig.parse(out) } catch {
-            throw HelperError.failed("Configuration illisible : \(name)")
+            throw HelperError.failed(L10n.tr("client.unreadable_config", name))
         }
     }
 
@@ -168,7 +168,7 @@ public final class HelperClient: SignedHelper, Sendable {
         try lines(try call(["status"])).map { line in
             let f = line.split(separator: "\t", omittingEmptySubsequences: false).map(String.init)
             guard f.count == 4, let rx = UInt64(f[2]), let tx = UInt64(f[3]) else {
-                throw HelperError.failed("Réponse du helper illisible")
+                throw HelperError.failed(L10n.tr("client.unreadable_reply"))
             }
             return TunnelStatus(name: f[0], interface: f[1], rx: rx, tx: tx)
         }
@@ -187,7 +187,7 @@ public final class HelperClient: SignedHelper, Sendable {
     public func version() throws -> (version: String, sha256: String) {
         let f = try call(["version"]).trimmingCharacters(in: .whitespacesAndNewlines)
             .split(separator: "\t", omittingEmptySubsequences: false).map(String.init)
-        guard f.count == 2 else { throw HelperError.failed("Réponse du helper illisible") }
+        guard f.count == 2 else { throw HelperError.failed(L10n.tr("client.unreadable_reply")) }
         return (f[0], f[1])
     }
 }

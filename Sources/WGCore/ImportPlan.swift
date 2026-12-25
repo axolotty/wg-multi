@@ -43,7 +43,7 @@ extension Importer {
         for c in candidates {
             let name = suggestedName(for: c.wantedName, taken: taken)
             do { try validate(name: name, content: c.content) } catch {
-                plan.skipped.append(SkippedFile(path: c.label, reason: (error as? ImportError)?.message ?? "Fichier invalide."))
+                plan.skipped.append(SkippedFile(path: c.label, reason: (error as? ImportError)?.message ?? L10n.tr("import.skip.invalid")))
                 continue
             }
             guard plan.items.count < maxBatch else {

@@ -33,7 +33,7 @@ private let helper = "/usr/local/libexec/wg-multi/helper"
     }
 }
 
-@Test func validateRequiresInterfaceWithPrivateKey() {
+@Test(.fr) func validateRequiresInterfaceWithPrivateKey() {
     for text in ["", "# only a comment\n\n", "[Peer]\nPublicKey = p\nAllowedIPs = 10.0.0.0/24\n",
                  "[Interface]\nAddress = 10.0.0.2/32\n", "[Peer]\nPublicKey = p\n[Interface]\nMTU = 1\n"] {
         #expect(throws: ImportError.emptyConfig, "\(text)") {
@@ -44,7 +44,7 @@ private let helper = "/usr/local/libexec/wg-multi/helper"
         == "Configuration vide ou incomplète : une section [Interface] avec PrivateKey est attendue.")
 }
 
-@Test func importMessagesInFrench() {
+@Test(.fr) func importMessagesInFrench() {
     #expect(ImportError.invalidConfig(.forbiddenKey("PostUp", line: 4)).message == "Clé interdite : PostUp (ligne 4)")
     #expect(ImportError.invalidConfig(.unknownSection("Foo", line: 2)).message == "Section interdite : [Foo] (ligne 2)")
     #expect(ImportError.invalidConfig(.malformedLine(3)).message == "Ligne 3 illisible.")
@@ -200,13 +200,13 @@ private func expectedStep(_ name: String, _ file: String) -> String {
     #expect(throws: ImportError.tooManyItems) { try batch(full + [item("extra")]) }
 }
 
-@Test func batchOverBudgetRefused() {
+@Test(.fr) func batchOverBudgetRefused() {
     let huge = "/" + String(repeating: "h", count: Importer.maxScriptBytes)
     #expect(throws: ImportError.batchTooLarge) { try batch([item("a")], helperPath: huge) }
     #expect(ImportError.batchTooLarge.message == "Lot trop volumineux, à importer séparément.")
 }
 
-@Test func batchErrorMessagesInFrench() {
+@Test(.fr) func batchErrorMessagesInFrench() {
     #expect(ImportError.item("a b.conf", .invalidName).message.hasPrefix("a b.conf : Nom invalide"))
     #expect(ImportError.duplicateName("home").message == "Deux fichiers du lot donnent le même nom « home ».")
     #expect(ImportError.tooManyItems.message == "64 fichiers au maximum par import.")
@@ -271,12 +271,12 @@ private func expectedStep(_ name: String, _ file: String) -> String {
     #expect(try Data(contentsOf: dir.appendingPathComponent("c")) == Data(other.utf8))
 }
 
-@Test func failureSummaryForMenu() {
+@Test(.fr) func failureSummaryForMenu() {
     #expect(Importer.failureSummary(count: 1) == "1 import en échec (détails dans l'alerte)")
     #expect(Importer.failureSummary(count: 2) == "2 imports en échec (détails dans l'alerte)")
 }
 
-@Test func cappedLinesForAlert() {
+@Test(.fr) func cappedLinesForAlert() {
     let ten = (1...10).map { "l\($0)" }
     #expect(Importer.capped(ten) == ten)
     let fifteen = (1...15).map { "l\($0)" }

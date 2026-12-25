@@ -27,23 +27,23 @@ public enum TouchIDAdmin {
         script(Installer.shellQuoted(helperPath) + " unenroll")
     }
 
-    /// Why Touch ID cannot be turned on yet, in French; nil when it can. The
+    /// Why Touch ID cannot be turned on yet, translated; nil when it can. The
     /// signed commands need a helper and sudoers rule from this app's version.
     public static func enrollBlocker(setup: SetupState, helperOutdated: Bool) -> String? {
         switch setup {
-        case .helperMissing: return "Installe d'abord l'assistant avec « Installer l'assistant… »."
-        case .untrusted: return "Installation non fiable : réinstalle d'abord l'assistant."
-        case .toolsMissing: return "Outils absents : utilise l'app téléchargée (WG-Multi.app)."
+        case .helperMissing: return L10n.tr("touchid.blocker.missing")
+        case .untrusted: return L10n.tr("touchid.blocker.untrusted")
+        case .toolsMissing: return L10n.tr("setup.tools_missing")
         case .ok:
             return helperOutdated
-                ? "L'assistant installé est d'une autre version : mets-le d'abord à jour avec « Mettre à jour l'assistant… »."
+                ? L10n.tr("touchid.blocker.outdated")
                 : nil
         }
     }
 
     /// Touch ID prompt text for a batch import (« importer 4 tunnels »).
     public static func importReason(count: Int) -> String {
-        count == 1 ? "importer 1 tunnel" : "importer \(count) tunnels"
+        L10n.tr("import.touchid", count)
     }
 
     private static func script(_ shell: String) -> String {

@@ -36,7 +36,7 @@ public enum ConflictChecker {
             let theirs = routes(other)
 
             if !candidate.dns.isEmpty && !other.dns.isEmpty {
-                report.blocking.append("DNS déjà fourni par « \(name) » : un seul tunnel avec DNS à la fois.")
+                report.blocking.append(L10n.tr("conflict.dns", name))
             }
 
             let myV4 = mine.contains { $0.isDefaultRoute && !$0.isV6 }
@@ -44,45 +44,41 @@ public enum ConflictChecker {
             let theirV4 = theirs.contains { $0.isDefaultRoute && !$0.isV6 }
             let theirV6 = theirs.contains { $0.isDefaultRoute && $0.isV6 }
             if myV4 && theirV4 {
-                report.blocking.append("Route par défaut (IPv4) déjà utilisée par « \(name) ».")
+                report.blocking.append(L10n.tr("conflict.default_v4", name))
             }
             if myV6 && theirV6 {
-                report.blocking.append("Route par défaut (IPv6) déjà utilisée par « \(name) ».")
+                report.blocking.append(L10n.tr("conflict.default_v6", name))
             }
             if (myV4 && !theirV4 && theirV6 && !myV6) || (myV6 && !theirV6 && theirV4 && !myV4) {
                 let (here, there) = myV4 ? ("IPv4", "IPv6") : ("IPv6", "IPv4")
                 // wg-quick installs only the default route of each family it is given.
-                report.warnings.append(
-                    "Route par défaut \(here) ici, \(there) chez « \(name) » : "
-                        + "\(here) passera par ce tunnel, \(there) par l'autre.")
+                report.warnings.append(L10n.tr("conflict.default_mixed", here, there, name))
             }
 
             var pairs: [String] = []
             for a in mine where !a.isDefaultRoute {
                 for b in theirs where !b.isDefaultRoute && a.overlaps(b) {
-                    let pair = "\(a.text) et \(b.text)"
+                    let pair = L10n.tr("conflict.pair", a.text, b.text)
                     if !pairs.contains(pair) { pairs.append(pair) }
                 }
             }
             if !pairs.isEmpty {
-                report.warnings.append(
-                    "AllowedIPs qui se chevauchent avec « \(name) » : " + pairs.joined(separator: ", ") + ".")
+                report.warnings.append(L10n.tr("conflict.overlap", name, pairs.joined(separator: ", ")))
             }
 
             let shared = myAddresses.filter { hostAddresses(other).contains($0) }
             if !shared.isEmpty {
-                report.warnings.append(
-                    "Même adresse que « \(name) » : " + shared.joined(separator: ", ") + ".")
+                report.warnings.append(L10n.tr("conflict.same_address", name, shared.joined(separator: ", ")))
             }
         }
 
         if let officialConnected {
             if !officialConnected.isEmpty {
-                let list = officialConnected.map { "« \($0) »" }.joined(separator: ", ")
-                report.warnings.append("Tunnel actif dans l'app WireGuard officielle : \(list).")
+                let list = officialConnected.map { L10n.tr("common.quoted", $0) }.joined(separator: ", ")
+                report.warnings.append(L10n.tr("conflict.official_active", list))
             }
         } else {
-            report.warnings.append("Impossible de vérifier l'app WireGuard officielle.")
+            report.warnings.append(L10n.tr("conflict.official_unknown"))
         }
         return report
     }

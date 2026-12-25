@@ -226,7 +226,7 @@ private func signed(_ data: Data, by key: Curve25519.Signing.PrivateKey) -> Stri
     }
 }
 
-@Test func bundleRejectionMessagesAreFrench() {
+@Test(.fr) func bundleRejectionMessagesAreFrench() {
     #expect(BundleRejection.wrongBundleID.message.contains("identifiant"))
     #expect(BundleRejection.versionMismatch.message.contains("version"))
     #expect(BundleRejection.notNewer.message.contains("pas plus récente"))

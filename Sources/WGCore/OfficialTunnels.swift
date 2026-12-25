@@ -23,9 +23,9 @@ public enum KeychainReadError: Error, Equatable, Sendable {
 
     public var message: String {
         switch self {
-        case .denied: return "accès refusé au trousseau"
-        case .notFound: return "tunnel introuvable dans le trousseau"
-        case .other(let s): return "lecture du trousseau impossible (code \(s))"
+        case .denied: return L10n.tr("keychain.denied")
+        case .notFound: return L10n.tr("keychain.not_found")
+        case .other(let s): return L10n.tr("keychain.other", Int(s))
         }
     }
 }

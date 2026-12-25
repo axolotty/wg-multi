@@ -10,7 +10,7 @@ private let rows = [row("a"), row("b"), row("on", active: true, rx: 1, tx: 2)]
 
 // MARK: Columns
 
-@Test func manageColumnsTexts() {
+@Test(.fr) func manageColumnsTexts() {
     #expect(row("a").stateText == "○ inactif")
     #expect(row("a", active: true).stateText == "● actif")
     #expect(row("a", active: true, rx: 1_500_000, tx: 999).trafficText == "↓ 1,5 Mo ↑ 999 o")
@@ -29,7 +29,7 @@ private let rows = [row("a"), row("b"), row("on", active: true, rx: 1, tx: 2)]
     #expect(a == ManageActions(canEdit: true, canExport: true, canDelete: true, help: nil))
 }
 
-@Test func manageOneActive() {
+@Test(.fr) func manageOneActive() {
     let a = ManageActions(rows: rows, selection: ["on"])
     #expect(a == ManageActions(canEdit: false, canExport: true, canDelete: false,
                                help: "Désactive le tunnel pour le modifier"))
@@ -40,7 +40,7 @@ private let rows = [row("a"), row("b"), row("on", active: true, rx: 1, tx: 2)]
     #expect(a == ManageActions(canEdit: false, canExport: false, canDelete: true, help: nil))
 }
 
-@Test func manageSeveralWithAnActiveOne() {
+@Test(.fr) func manageSeveralWithAnActiveOne() {
     let a = ManageActions(rows: rows, selection: ["a", "on"])
     #expect(a == ManageActions(canEdit: false, canExport: false, canDelete: false,
                                help: "Désactive le tunnel pour le modifier"))

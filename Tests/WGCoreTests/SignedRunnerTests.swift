@@ -197,7 +197,7 @@ private func imports(_ names: [String]) throws -> [SignedCommand] {
     #expect(run.remaining(of: ops) == Array(ops.dropFirst()))
 }
 
-@Test func touchIDErrorMessagesAreFrench() {
+@Test(.fr) func touchIDErrorMessagesAreFrench() {
     #expect(TouchIDError.invalidated.message.contains("empreintes"))
     #expect(TouchIDError.unavailable("Touch ID est verrouillé.").message == "Touch ID est verrouillé.")
 }

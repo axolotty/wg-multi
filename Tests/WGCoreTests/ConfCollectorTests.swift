@@ -41,7 +41,7 @@ private func makeZip() throws -> (zip: URL, work: URL) {
     return (zip, work)
 }
 
-@Test func zipKeepsOnlyRegularConfFiles() throws {
+@Test(.fr) func zipKeepsOnlyRegularConfFiles() throws {
     let (zip, work) = try makeZip()
     defer { try? FileManager.default.removeItem(at: work) }
     let result = try ConfCollector.readZip(zip)
@@ -74,7 +74,7 @@ private func makeZip() throws -> (zip: URL, work: URL) {
     #expect(mode == 0o700)
 }
 
-@Test func badZipFailsAndCleansUp() throws {
+@Test(.fr) func badZipFailsAndCleansUp() throws {
     let work = try makeDir("badzip")
     defer { try? FileManager.default.removeItem(at: work) }
     let zip = work.appendingPathComponent("bad.zip")

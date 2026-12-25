@@ -42,9 +42,9 @@ public enum BundleRejection: Error, Equatable {
 
     public var message: String {
         switch self {
-        case .wrongBundleID: return "Mise à jour refusée : l'identifiant de l'app téléchargée est incorrect."
-        case .versionMismatch: return "Mise à jour refusée : la version de l'app téléchargée ne correspond pas à la release."
-        case .notNewer: return "Mise à jour refusée : la version téléchargée n'est pas plus récente."
+        case .wrongBundleID: return L10n.tr("update.refused.bundle_id")
+        case .versionMismatch: return L10n.tr("update.refused.version")
+        case .notNewer: return L10n.tr("update.refused.not_newer")
         }
     }
 }

@@ -14,7 +14,7 @@ private func client(_ r: ScriptedRunner, installed: Bool = true) -> HelperClient
     HelperClient(runner: r, helperPath: "/x/helper", fileExists: { _ in installed })
 }
 
-@Test func byteFormatFrenchUnits() {
+@Test(.fr) func byteFormatFrenchUnits() {
     #expect(MenuModel.formatBytes(0) == "0 o")
     #expect(MenuModel.formatBytes(999) == "999 o")
     #expect(MenuModel.formatBytes(1000) == "1,0 Ko")
@@ -23,7 +23,7 @@ private func client(_ r: ScriptedRunner, installed: Bool = true) -> HelperClient
     #expect(MenuModel.formatBytes(UInt64.max).hasSuffix(" To"))
 }
 
-@Test func labelActiveShowsTraffic() {
+@Test(.fr) func labelActiveShowsTraffic() {
     let row = TunnelRow(name: "home", address: "10.0.0.2/32", active: true, rx: 1_500_000, tx: 0)
     #expect(row.label == "● home  10.0.0.2/32  ↓1,5 Mo ↑0 o")
 }

@@ -2,7 +2,7 @@ import Foundation
 
 extension TunnelRow {
     /// State column of the « Gérer les tunnels » window.
-    public var stateText: String { active ? "● actif" : "○ inactif" }
+    public var stateText: String { L10n.tr(active ? "manage.state.active" : "manage.state.inactive") }
 
     /// Traffic column: "↓ x ↑ y" for an active tunnel, empty otherwise.
     public var trafficText: String {
@@ -18,7 +18,7 @@ public struct ManageActions: Equatable, Sendable {
     /// Why Modifier/Supprimer are greyed out, when an active tunnel is selected.
     public let help: String?
 
-    public static let activeHelp = "Désactive le tunnel pour le modifier"
+    public static var activeHelp: String { L10n.tr("manage.active_help") }
 
     public init(canEdit: Bool, canExport: Bool, canDelete: Bool, help: String?) {
         self.canEdit = canEdit

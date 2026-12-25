@@ -64,7 +64,7 @@ private func make(_ r: FakeRunner, installed: Bool = true) -> HelperClient {
     #expect(r.calls[1].args == ["-n", helper, "down", "home"])
 }
 
-@Test func invalidNameRunsNothing() {
+@Test(.fr) func invalidNameRunsNothing() {
     let r = FakeRunner()
     let c = make(r)
     #expect(throws: HelperError.failed("Nom de tunnel invalide : ../x")) { try c.up("../x") }
@@ -129,7 +129,7 @@ private let goodNonce = String(repeating: "0f", count: 32)
     #expect(r.calls[0].args == ["-n", helper, "challenge"])
 }
 
-@Test func challengeRefusesAMalformedNonce() {
+@Test(.fr) func challengeRefusesAMalformedNonce() {
     let r = FakeRunner()
     r.result = (0, "ABC\n", "")
     #expect(throws: SignedError.failed("Réponse du helper illisible")) { try make(r).challenge() }
@@ -170,7 +170,7 @@ private let goodNonce = String(repeating: "0f", count: 32)
     }
 }
 
-@Test func signedErrorMessagesAreFrench() {
+@Test(.fr) func signedErrorMessagesAreFrench() {
     for e in [SignedError.notInstalled, .helperOutdated, .untrustedInstall, .notEnrolled, .signatureRefused] {
         #expect(!e.message.isEmpty)
     }

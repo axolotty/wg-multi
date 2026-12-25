@@ -22,7 +22,7 @@ private let conf = Data("[Interface]\nPrivateKey = k\nAddress = 10.0.0.2/32\n".u
     #expect(plan.items.map(\.name) == ["Home-2"])
 }
 
-@Test func planSkipsInvalidWithoutUsingName() throws {
+@Test(.fr) func planSkipsInvalidWithoutUsingName() throws {
     let bad = Data("[Interface]\nPostUp = id\n".utf8)
     let plan = Importer.plan([
         ImportCandidate(label: "bad.conf", wantedName: "home", content: bad),
