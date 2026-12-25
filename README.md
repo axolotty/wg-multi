@@ -1,213 +1,216 @@
 # WG-Multi
 
-Application de barre des menus macOS qui active **plusieurs tunnels WireGuard en même temps**, ce que l'application officielle ne fait pas (un seul tunnel à la fois).
+**English** | [Français](README.fr.md)
 
-- macOS 14 ou plus récent, Apple Silicon (arm64).
-- Les tunnels sont lancés par un assistant root verrouillé ; le mot de passe administrateur n'est demandé qu'à l'installation de l'assistant, à sa mise à jour (« Mettre à jour l'assistant… »), à chaque import, et pour modifier, exporter ou supprimer un tunnel.
-- Licence MIT.
+macOS menu bar app that turns on **several WireGuard tunnels at the same time**, which the official app does not do (one tunnel at a time).
+
+- macOS 14 or later, Apple Silicon (arm64).
+- The tunnels are run by a locked-down root helper; the administrator password is asked for only when installing the helper, when updating it (“Update Helper…”), for each import, and to edit, export or delete a tunnel.
+- Interface in English and French: the app follows the language of macOS, English otherwise.
+- MIT License.
 
 ## Installation
 
-1. Télécharge `WG-Multi-X.Y.Z.zip` depuis la page [Releases](https://github.com/axolotty/wg-multi/releases) et décompresse-le.
-2. Glisse `WG-Multi.app` dans `/Applications`. Les mises à jour depuis l'app ont besoin d'écrire dans le dossier où elle se trouve.
+1. Download `WG-Multi-X.Y.Z.zip` from the [Releases](https://github.com/axolotty/wg-multi/releases) page and unzip it.
+2. Drag `WG-Multi.app` to `/Applications`. Updates from the app need to write to the folder it is in.
 
-Rien d'autre à installer : ni Homebrew, ni bash. Les outils nécessaires (`bash`, `wg`, `wg-quick`, `wireguard-go`) sont dans l'app.
+Nothing else to install: no Homebrew, no bash. The tools it needs (`bash`, `wg`, `wg-quick`, `wireguard-go`) are inside the app.
 
-### Premier lancement (Gatekeeper)
+### First launch (Gatekeeper)
 
-L'app est signée « ad hoc » et n'est pas notarisée par Apple. Sur macOS 15 et plus récent, le premier lancement est bloqué :
+The app is signed “ad hoc” and is not notarized by Apple. On macOS 15 and later, the first launch is blocked:
 
-1. Lance l'app une fois (elle est refusée).
-2. Ouvre Réglages Système > Confidentialité et sécurité, descends jusqu'au message sur WG-Multi et clique sur « Ouvrir quand même ».
+1. Launch the app once (it is refused).
+2. Open System Settings > Privacy & Security, scroll down to the message about WG-Multi and click “Open Anyway”.
 
-Alternative en terminal :
+Alternative in the terminal:
 
 ```
 xattr -dr com.apple.quarantine /Applications/WG-Multi.app
 ```
 
-Cette commande retire l'attribut de quarantaine : macOS ne vérifie plus l'origine de l'app. À n'utiliser que sur une app téléchargée depuis cette page Releases.
+This command removes the quarantine attribute: macOS no longer checks where the app comes from. Use it only on an app downloaded from this Releases page.
 
-### Installer l'assistant
+### Installing the helper
 
-Au premier lancement, le menu propose « Installer l'assistant… ». Le mot de passe administrateur est demandé une fois. L'installation crée :
+On first launch, the menu offers “Install Helper…”. The administrator password is asked for once. The installation creates:
 
-- `/usr/local/libexec/wg-multi/` (root:wheel, 755) : `helper` et `bin/` avec `bash`, `wg`, `wg-quick`, `wireguard-go`, copiés depuis l'app ;
-- `/etc/wireguard` (root, 700), le dossier des configurations ; son contenu existant n'est pas modifié ;
-- `/etc/sudoers.d/wg-multi` (0440, validé par `visudo`).
+- `/usr/local/libexec/wg-multi/` (root:wheel, 755): `helper` and `bin/` with `bash`, `wg`, `wg-quick`, `wireguard-go`, copied from the app;
+- `/etc/wireguard` (root, 700), the configurations folder; what it already holds is left unchanged;
+- `/etc/sudoers.d/wg-multi` (0440, checked by `visudo`).
 
-La règle sudoers a cette forme (`utilisateur` est ton compte) :
+The sudoers rule looks like this (`user` is your account):
 
 ```
-utilisateur ALL=(root) NOPASSWD: /usr/local/libexec/wg-multi/helper list, ... status, ... version, ... show *, ... up *, ... down *, ... challenge, ... signed *
+user ALL=(root) NOPASSWD: /usr/local/libexec/wg-multi/helper list, ... status, ... version, ... show *, ... up *, ... down *, ... challenge, ... signed *
 ```
 
-Seules ces sous-commandes de l'assistant s'exécutent sans mot de passe : `list`, `status`, `version`, `show NOM`, `up NOM`, `down NOM`, ainsi que `challenge` et `signed` (Touch ID, voir « Sécurité » : `signed` n'agit que sur présentation d'une signature valide).
+Only these helper subcommands run without a password: `list`, `status`, `version`, `show NAME`, `up NAME`, `down NAME`, plus `challenge` and `signed` (Touch ID, see “Security”: `signed` acts only when shown a valid signature).
 
-`import` n'est volontairement pas dans la règle : il écrit dans `/etc/wireguard` et demande donc toujours le mot de passe. L'assistant refuse d'ailleurs `import` s'il est lancé via `sudo`.
+`import` is left out of the rule on purpose: it writes to `/etc/wireguard` and so always asks for the password. The helper also refuses `import` when it is run through `sudo`.
 
-Quand l'assistant ou les outils installés diffèrent de ceux de l'app (par exemple après une mise à jour), le menu affiche « Mettre à jour l'assistant… (mot de passe administrateur) ».
+When the installed helper or tools differ from the app's (for example after an update), the menu shows “Update Helper… (administrator password)”.
 
-## Utilisation
+## Usage
 
-Le menu liste les tunnels de `/etc/wireguard` : `● nom  adresse  ↓reçu ↑envoyé` pour un tunnel actif, `○ nom  adresse` sinon. Un clic active ou désactive le tunnel. L'icône change quand au moins un tunnel est actif.
+The menu lists the tunnels of `/etc/wireguard`: `● name  address  ↓received ↑sent` for an active tunnel, `○ name  address` otherwise. A click turns the tunnel on or off. The icon changes when at least one tunnel is active.
 
-Autres entrées du menu :
+Other menu items:
 
-- « Gérer les tunnels… » : ouvre la fenêtre de gestion des tunnels (voir ci-dessous)
-- « Importer des configurations… »
-- « Importer depuis l'app WireGuard… »
-- « Ouvrir le dossier des configs »
-- « Lancer au démarrage »
-- « Rechercher les mises à jour » (devient « Mise à jour X.Y.Z disponible… » quand une version plus récente existe)
-- « Quitter »
+- “Manage Tunnels…”: opens the tunnel management window (see below)
+- “Import Configurations…”
+- “Import from the WireGuard App…”
+- “Open the Configs Folder”
+- “Launch at Login”
+- “Check for Updates” (becomes “Update X.Y.Z Available…” when a newer version exists)
+- “Quit”
 
-### Importer des configurations
+### Importing configurations
 
-Deux façons de reprendre les tunnels de l'app WireGuard officielle :
+Two ways to take over the tunnels of the official WireGuard app:
 
-- **Export ZIP** : dans l'app officielle, menu Fichier > « Exporter les tunnels en Zip… » (« Export Tunnels to Zip… » en anglais), aussi dans le menu d'action de la liste des tunnels, puis « Importer des configurations… » et choisis le ZIP.
-- **Import direct** : « Importer depuis l'app WireGuard… ». L'app officielle range chaque tunnel dans ton trousseau de session (élément « mot de passe générique », service `com.wireguard.macos`). WG-Multi liste ces éléments sans lire leur contenu, puis affiche les noms avec une case à cocher (toutes cochées). Pour chaque tunnel coché, macOS demande ton mot de passe de session, parfois plusieurs fois, car l'élément appartient à l'autre app. « Toujours autoriser » ajoute WG-Multi aux apps autorisées pour cet élément seulement (un tunnel à la fois), et cette autorisation est liée à la signature exacte de l'app : sans signature de développeur Apple, chaque mise à jour de WG-Multi la fait perdre. Pour plusieurs tunnels, l'export ZIP est donc plus simple (aucun mot de passe de session). Dans tous les cas, l'import n'est à faire qu'une fois : les tunnels restent ensuite dans WG-Multi. Un tunnel refusé est ignoré, les autres continuent. Si aucun tunnel n'est trouvé, un message l'indique.
+- **ZIP export**: in the official app, File menu > “Export Tunnels to Zip…” (« Exporter les tunnels en Zip… » in French), also in the action menu of the tunnel list, then “Import Configurations…” and choose the ZIP.
+- **Direct import**: “Import from the WireGuard App…”. The official app stores each tunnel in your login keychain (a “generic password” item, service `com.wireguard.macos`). WG-Multi lists these items without reading their content, then shows the names with a checkbox (all checked). For each checked tunnel, macOS asks for your login password, sometimes several times, because the item belongs to the other app. “Always Allow” adds WG-Multi to the apps allowed for that item only (one tunnel at a time), and this permission is tied to the app's exact signature: without an Apple developer signature, each WG-Multi update loses it. For several tunnels, the ZIP export is therefore simpler (no login password). Either way, the import is needed only once: the tunnels then stay in WG-Multi. A refused tunnel is skipped, the others go on. If no tunnel is found, a message says so.
 
-Dans les deux cas, les règles ci-dessous s'appliquent (noms corrigés, liste blanche, un seul mot de passe administrateur pour le lot). Le contenu des configurations n'est ni journalisé ni conservé par l'app. Il ne passe jamais sur une ligne de commande (visible de tous les utilisateurs du Mac avec `ps`) : l'app l'écrit dans un dossier temporaire privé (700, fichiers 600), l'assistant le lit avec tes droits (`sudo -u` ton compte, jamais en root), puis le dossier est supprimé. La commande administrateur elle-même est transmise à `osascript` sur son entrée standard. N'active pas le même tunnel dans les deux apps en même temps.
+In both cases, the rules below apply (corrected names, whitelist, a single administrator password for the batch). The content of the configurations is neither logged nor kept by the app. It never goes on a command line (visible to every user of the Mac with `ps`): the app writes it to a private temporary folder (700, files 600), the helper reads it with your rights (`sudo -u` your account, never as root), then the folder is deleted. The administrator command itself is passed to `osascript` on its standard input. Do not turn on the same tunnel in both apps at the same time.
 
-- Plusieurs fichiers `.conf` et/ou archives `.zip` à la fois (l'export de l'app WireGuard officielle est un ZIP de fichiers `NOM.conf`). 64 fichiers au maximum par import, un seul mot de passe administrateur pour le lot.
-- Chaque fichier : 65 536 octets au maximum, texte UTF-8, avec une section `[Interface]` contenant `PrivateKey` (une configuration vide ou incomplète est refusée, y compris par l'assistant).
-- Dans un ZIP, seuls les fichiers `.conf` ordinaires sont pris, à toute profondeur ; liens symboliques, fichiers cachés et dossier `__MACOSX` sont ignorés. L'archive est décompressée avec tes droits dans un dossier temporaire privé, supprimé ensuite.
-- Le nom du tunnel est le nom du fichier sans `.conf` : lettres, chiffres et `_=+.-`, 15 caractères au maximum, sans point au début. Sinon il est corrigé (accents retirés, autres caractères remplacés par `-`, raccourci à 15 caractères) ; un nom déjà utilisé reçoit `-2`, `-3`… Les noms corrigés et les fichiers ignorés sont listés avant l'import, qui peut être annulé.
-- Un fichier en échec n'empêche pas l'import des autres ; le résultat indique les tunnels importés et les échecs.
-- Seules ces clés sont acceptées (casse et espaces autour de `=` ignorés) :
-  - `[Interface]` : `PrivateKey`, `Address`, `DNS`, `MTU`, `ListenPort`, `Table`
-  - `[Peer]` : `PublicKey`, `PresharedKey`, `AllowedIPs`, `Endpoint`, `PersistentKeepalive`
-- Toute autre clé ou section est refusée, notamment `PostUp`, `PreUp`, `PostDown`, `PreDown` et `SaveConfig`. Raison : `wg-quick` exécute ces commandes en root ; une configuration modifiée pourrait donc lancer n'importe quoi avec les droits administrateur. La liste blanche est revérifiée par l'assistant à chaque activation et désactivation.
+- Several `.conf` files and/or `.zip` archives at once (the official WireGuard app's export is a ZIP of `NAME.conf` files). At most 64 files per import, a single administrator password for the batch.
+- Each file: at most 65,536 bytes, UTF-8 text, with an `[Interface]` section holding `PrivateKey` (an empty or incomplete configuration is refused, by the helper too).
+- In a ZIP, only regular `.conf` files are taken, at any depth; symbolic links, hidden files and the `__MACOSX` folder are skipped. The archive is unpacked with your rights into a private temporary folder, deleted afterwards.
+- The tunnel name is the file name without `.conf`: letters, digits and `_=+.-`, at most 15 characters, no leading dot. Otherwise it is corrected (accents removed, other characters replaced by `-`, cut to 15 characters); a name already in use gets `-2`, `-3`… The corrected names and the skipped files are listed before the import, which can be cancelled.
+- A failed file does not prevent the others from being imported; the result gives the imported tunnels and the failures.
+- Only these keys are accepted (case and spaces around `=` ignored):
+  - `[Interface]`: `PrivateKey`, `Address`, `DNS`, `MTU`, `ListenPort`, `Table`
+  - `[Peer]`: `PublicKey`, `PresharedKey`, `AllowedIPs`, `Endpoint`, `PersistentKeepalive`
+- Any other key or section is refused, in particular `PostUp`, `PreUp`, `PostDown`, `PreDown` and `SaveConfig`. Reason: `wg-quick` runs these commands as root; a tampered configuration could therefore run anything with administrator rights. The helper checks the whitelist again each time a tunnel is turned on or off.
 
-### Modifier, exporter, supprimer
+### Editing, exporting, deleting
 
-« Gérer les tunnels… » ouvre une fenêtre (la même si elle est déjà ouverte) avec un tableau des tunnels : nom, état (`● actif` / `○ inactif`), adresse et, pour un tunnel actif, le trafic `↓ reçu ↑ envoyé`. Tant que la fenêtre est ouverte et visible, l'état et le trafic sont rafraîchis toutes les 2 secondes (`helper status`, sans mot de passe) ; le rafraîchissement s'arrête à la fermeture. La fenêtre n'affiche ni ne lit aucune clé : elle se remplit comme le menu, sans exporter de configuration. L'activation et la désactivation restent dans le menu.
+“Manage Tunnels…” opens a window (the same one if it is already open) with a table of the tunnels: name, state (`● active` / `○ inactive`), address and, for an active tunnel, the traffic `↓ received ↑ sent`. While the window is open and visible, the state and traffic are refreshed every 2 seconds (`helper status`, no password); refreshing stops when it is closed. The window neither shows nor reads any key: it is filled like the menu, without exporting any configuration. Turning tunnels on and off stays in the menu.
 
-On peut sélectionner plusieurs tunnels (⌘ ou ⇧ clic). Boutons : « Importer… » (même import que le menu), « Modifier… » (un seul tunnel), « Exporter… » (un seul tunnel) et « Supprimer… » (un ou plusieurs). Chaque action, sauf l'import qui a ses propres règles, demande le mot de passe administrateur, car `/etc/wireguard` n'est lisible que par root, ou ton empreinte si Touch ID est activé (voir « Touch ID »). « Modifier… » et « Supprimer… » sont grisés dès qu'un tunnel actif est sélectionné (« Désactive le tunnel pour le modifier ») : désactive-le d'abord. « Exporter… » marche aussi pour un tunnel actif.
+Several tunnels can be selected (⌘ or ⇧ click). Buttons: “Import…” (the same import as the menu), “Edit…” (one tunnel), “Export…” (one tunnel) and “Delete…” (one or more). Each action, except the import which has its own rules, asks for the administrator password, because `/etc/wireguard` is readable by root only, or for your fingerprint if Touch ID is on (see “Touch ID”). “Edit…” and “Delete…” are greyed out as soon as an active tunnel is selected (“Turn the tunnel off to change it”): turn it off first. “Export…” also works for an active tunnel.
 
-- **Modifier…** : ouvre une fenêtre avec le nom du tunnel et sa configuration en texte (police à chasse fixe, sans correction automatique ni guillemets typographiques, qui abîmeraient les clés). Le nom et la configuration sont vérifiés pendant la saisie (mêmes règles et même liste blanche qu'à l'import ; un nom déjà pris, casse ignorée, est refusé) et « Enregistrer » reste grisé tant qu'il y a une erreur. Renommage et nouveau contenu passent par un seul mot de passe, et le contenu suit le même chemin qu'à l'import (fichier privé, jamais en ligne de commande) ; le contenu n'est remplacé que si le renommage a réussi. En cas d'échec, la fenêtre reste ouverte avec le message. Le texte n'est ni journalisé ni écrit sur le disque, et il est effacé à la fermeture de la fenêtre.
-- **Exporter…** : enregistre la configuration complète, **clé privée comprise**, dans le fichier de ton choix (`NOM.conf` par défaut), lisible par toi seul (permissions 600). Garde ce fichier en lieu sûr.
-- **Supprimer…** : après une seule confirmation listant les tunnels choisis, efface définitivement leurs configurations, avec un seul mot de passe ou une seule empreinte pour tout le lot (64 tunnels au maximum). Un échec n'arrête pas les autres suppressions ; un message donne le nombre de tunnels supprimés et la raison de chaque échec. Pour garder une configuration, exporte-la d'abord.
+- **Edit…**: opens a window with the tunnel's name and its configuration as text (monospaced font, without autocorrection or smart quotes, which would damage the keys). The name and the configuration are checked while typing (the same rules and the same whitelist as the import; a name already taken, case ignored, is refused) and “Save” stays greyed out while there is an error. Renaming and new content go through a single password, and the content takes the same path as for the import (private file, never on a command line); the content is replaced only if the rename succeeded. On failure, the window stays open with the message. The text is neither logged nor written to disk, and it is cleared when the window closes.
+- **Export…**: saves the full configuration, **private key included**, to the file of your choice (`NAME.conf` by default), readable by you only (permissions 600). Keep this file safe.
+- **Delete…**: after a single confirmation listing the chosen tunnels, erases their configurations for good, with a single password or a single fingerprint for the whole batch (at most 64 tunnels). A failure does not stop the other deletions; a message gives the number of tunnels deleted and the reason for each failure. To keep a configuration, export it first.
 
-### Dossier des configurations
+### Configurations folder
 
-`/etc/wireguard` est lisible uniquement par root : le Finder ne peut pas l'afficher. « Ouvrir le dossier des configs » explique cela et propose d'ouvrir `/etc` ; pour ajouter un tunnel, utilise l'import.
+`/etc/wireguard` is readable by root only: the Finder cannot show it. “Open the Configs Folder” explains this and offers to open `/etc`; to add a tunnel, use the import.
 
 ## Touch ID
 
-Touch ID peut remplacer le mot de passe administrateur pour les actions sur les configurations.
+Touch ID can replace the administrator password for the actions on configurations.
 
-- **Activer** : « Activer Touch ID… » dans le menu. L'assistant doit être installé et à jour (sinon, utilise d'abord « Installer l'assistant… » ou « Mettre à jour l'assistant… »), et le Mac doit avoir Touch ID avec au moins une empreinte enregistrée. L'app crée une clé dans la Secure Enclave du Mac, utilisable seulement après une lecture d'empreinte, puis enregistre sa clé publique dans l'assistant ; cet enregistrement demande une fois le mot de passe administrateur. Le menu affiche ensuite « Touch ID : activé ».
-- **Ce qui est protégé** : importer des configurations (fichiers, ZIP ou app WireGuard officielle), exporter, ouvrir dans l'éditeur, enregistrer une modification et supprimer des tunnels demandent ton empreinte au lieu du mot de passe. Une seule empreinte suffit par action, même pour un import ou une suppression de plusieurs tunnels, ou un renommage avec nouveau contenu ; chaque action demande sa propre empreinte, même juste après un déverrouillage du Mac par Touch ID. Activer et désactiver un tunnel n'ont jamais demandé de mot de passe et n'en demandent toujours pas.
-- **Repli sur le mot de passe** : si tu annules la demande d'empreinte, l'action est abandonnée sans rien modifier. Si Touch ID est indisponible (verrouillé après trop d'essais, capteur absent ou Mac fermé) ou si une autre erreur empêche la signature, l'app l'explique, sans désactiver Touch ID, et propose « Utiliser le mot de passe » ou « Annuler ». Si la demande d'empreinte propose « Utiliser le mot de passe », ce bouton mène directement au mot de passe administrateur.
-- **Empreintes modifiées** : ajouter ou supprimer une empreinte rend la clé inutilisable (protection voulue : une empreinte ajoutée plus tard ne donne pas accès aux actions). L'app le détecte en comparant l'état des empreintes enregistré à l'activation avec l'état actuel ; elle le signale, désactive Touch ID et passe au mot de passe si tu le choisis ; réactive Touch ID avec « Activer Touch ID… ». De même si l'assistant n'a plus de clé enregistrée ou refuse deux fois la signature de l'app.
-- **Désactiver** : « Désactiver Touch ID » efface la clé publique de l'assistant (mot de passe administrateur), puis la clé de l'app.
-- **Installer ou mettre à jour l'assistant** demande toujours le mot de passe administrateur. L'activation de Touch ID survit aux mises à jour de l'assistant : la clé publique est gardée dans `/etc/wireguard`, pas dans le dossier de l'assistant.
-- La clé de l'app est gardée chiffrée dans `~/Library/Application Support/WG-Multi/touchid.key` (lisible par toi seul) ; elle ne sert que sur la Secure Enclave de ce Mac. L'état des empreintes enregistré à l'activation (non secret) est dans `touchid.state`, à côté.
+- **Turning on**: “Turn On Touch ID…” in the menu. The helper must be installed and up to date (otherwise, first use “Install Helper…” or “Update Helper…”), and the Mac must have Touch ID with at least one fingerprint enrolled. The app creates a key in the Mac's Secure Enclave, usable only after a fingerprint read, then saves its public key in the helper; this enrollment asks for the administrator password once. The menu then shows “Touch ID: On”.
+- **What is protected**: importing configurations (files, ZIP or the official WireGuard app), exporting, opening in the editor, saving a change and deleting tunnels ask for your fingerprint instead of the password. One fingerprint is enough per action, even for an import or a deletion of several tunnels, or a rename with new content; each action asks for its own fingerprint, even right after unlocking the Mac with Touch ID. Turning a tunnel on and off never asked for a password and still does not.
+- **Falling back to the password**: if you cancel the fingerprint request, the action is dropped without changing anything. If Touch ID is unavailable (locked after too many attempts, no sensor, or Mac lid closed) or another error prevents the signature, the app explains it, without turning Touch ID off, and offers “Use Password” or “Cancel”. If the fingerprint request offers “Use Password”, this button leads straight to the administrator password.
+- **Changed fingerprints**: adding or removing a fingerprint makes the key unusable (on purpose: a fingerprint added later does not give access to the actions). The app detects it by comparing the fingerprint state saved when Touch ID was turned on with the current one; it says so, turns Touch ID off and moves to the password if you choose to; turn Touch ID on again with “Turn On Touch ID…”. The same happens if the helper no longer holds a key or refuses the app's signature twice.
+- **Turning off**: “Turn Off Touch ID” erases the public key from the helper (administrator password), then the app's key.
+- **Installing or updating the helper** always asks for the administrator password. Touch ID stays on across helper updates: the public key is kept in `/etc/wireguard`, not in the helper's folder.
+- The app's key is kept encrypted in `~/Library/Application Support/WG-Multi/touchid.key` (readable by you only); it only works with this Mac's Secure Enclave. The fingerprint state saved when Touch ID was turned on (not secret) is in `touchid.state`, next to it.
 
-## Règles de conflit
+## Conflict rules
 
-Vérifiées à l'activation d'un tunnel, par rapport aux tunnels déjà actifs.
+Checked when a tunnel is turned on, against the tunnels already active.
 
-**Bloquant** (le tunnel n'est pas activé) :
+**Blocking** (the tunnel is not turned on):
 
-- un second tunnel avec `DNS` (compte même avec `Table = off`) ;
-- une seconde route par défaut dans la même famille : `0.0.0.0/0` pour IPv4, `::/0` pour IPv6, dans les `AllowedIPs` d'un pair.
+- a second tunnel with `DNS` (counts even with `Table = off`);
+- a second default route in the same family: `0.0.0.0/0` for IPv4, `::/0` for IPv6, in a peer's `AllowedIPs`.
 
-**Avertissement** (tu peux activer quand même) :
+**Warning** (you can turn it on anyway):
 
-- `AllowedIPs` qui se chevauchent (routes par défaut exclues) ;
-- même adresse d'interface (comparée sans le préfixe) ;
-- un tunnel connecté dans l'app WireGuard officielle (détecté avec `scutil --nc list`) ;
-- une route par défaut IPv4 d'un côté et IPv6 de l'autre : IPv4 passe par le tunnel qui a la route IPv4, IPv6 par celui qui a la route IPv6.
+- overlapping `AllowedIPs` (default routes excluded);
+- the same interface address (compared without the prefix);
+- a tunnel connected in the official WireGuard app (detected with `scutil --nc list`);
+- an IPv4 default route on one side and an IPv6 one on the other: IPv4 goes through the tunnel with the IPv4 route, IPv6 through the one with the IPv6 route.
 
-Avec `Table = off` (en minuscules, comme l'exige `wg-quick`), `wg-quick` n'installe aucune route : les `AllowedIPs` de ce tunnel sont ignorés pour la règle de route par défaut et pour les chevauchements.
+With `Table = off` (lowercase, as `wg-quick` requires), `wg-quick` installs no route: that tunnel's `AllowedIPs` are ignored for the default route rule and for the overlaps.
 
-## Mises à jour
+## Updates
 
-- L'app interroge GitHub au lancement, puis toutes les 24 h, et propose la nouvelle version dans le menu. Elle n'installe rien sans ton clic.
-- Chaque mise à jour est vérifiée avant remplacement : signature Ed25519 de l'archive (clé publique intégrée à l'app), identifiant de bundle `io.github.axolotty.wg-multi`, version identique à la release et plus récente que la version installée, puis `codesign --verify`. En cas d'échec, l'app installée n'est pas touchée.
-- Les téléchargements viennent uniquement de `github.com/axolotty/wg-multi`. La seule donnée envoyée est la requête elle-même, avec l'en-tête `User-Agent: WG-Multi`.
-- L'app doit pouvoir écrire dans son dossier (d'où `/Applications`).
+- The app asks GitHub at launch, then every 24 h, and offers the new version in the menu. It installs nothing without your click.
+- Each update is checked before replacing the app: Ed25519 signature of the archive (public key built into the app), bundle identifier `io.github.axolotty.wg-multi`, a version equal to the release's and newer than the installed one, then `codesign --verify`. On failure, the installed app is left untouched.
+- Downloads come from `github.com/axolotty/wg-multi` only. The only data sent is the request itself, with the header `User-Agent: WG-Multi`.
+- The app must be able to write to its folder (hence `/Applications`).
 
-## Désinstallation
+## Uninstalling
 
-1. Désactive tous les tunnels depuis le menu (aucun `●`), décoche « Lancer au démarrage » si besoin, puis « Quitter ».
-2. Supprime l'assistant, ses outils et la règle sudoers (mot de passe administrateur) :
+1. Turn off every tunnel from the menu (no `●`), uncheck “Launch at Login” if needed, then “Quit”.
+2. Delete the helper, its tools and the sudoers rule (administrator password):
 
    ```
    sudo rm -rf /usr/local/libexec/wg-multi
    sudo rm -f /etc/sudoers.d/wg-multi
    ```
 
-3. Si Touch ID était activé, supprime aussi sa clé publique et la clé de l'app :
+3. If Touch ID was on, also delete its public key and the app's key:
 
    ```
    sudo rm -rf /etc/wireguard/.touchid.pem /etc/wireguard/.touchid-state
    rm -f ~/Library/Application\ Support/WG-Multi/touchid.key ~/Library/Application\ Support/WG-Multi/touchid.state
    ```
 
-4. Supprime l'app :
+4. Delete the app:
 
    ```
    sudo rm -rf /Applications/WG-Multi.app
    ```
 
-5. Facultatif, **attention** : `/etc/wireguard` contient tes configurations, clés privées comprises, et sert aussi à `wg-quick` utilisé sans l'app. Ne le supprime que si tu n'en as plus besoin ou que tu en as une copie :
+5. Optional, **careful**: `/etc/wireguard` holds your configurations, private keys included, and is also used by `wg-quick` without the app. Delete it only if you no longer need it or have a copy:
 
    ```
    sudo rm -rf /etc/wireguard
    ```
 
-## Sécurité
+## Security
 
-- Les outils sont copiés dans `/usr/local/libexec/wg-multi/` en root:wheel, parce que `wg-quick` s'exécute en root : il ne doit pas utiliser des fichiers modifiables par l'utilisateur (comme un Homebrew installé sous ton compte).
-- Avant toute action, l'assistant vérifie que lui-même, `bin/` et son contenu, `/etc/wireguard` et tous leurs dossiers parents appartiennent à root et ne sont modifiables ni par le groupe ni par les autres. Sinon il s'arrête (code de sortie 3) et le menu propose de réinstaller. Il lance les outils avec un environnement vide, sauf `PATH`.
-- Les noms de tunnel sont validés (code de sortie 2 sinon) et les configurations passent par la liste blanche ci-dessus.
-- Touch ID : `import`, `export`, `replace`, `rename` et `delete` demandent le mot de passe administrateur, ou une signature Touch ID. L'enrôlement (`helper enroll`, mot de passe administrateur) enregistre la clé publique P-256 de l'app (clé privée dans la Secure Enclave, utilisable seulement avec ton empreinte) dans `/etc/wireguard/.touchid.pem` (root, 600) ; `helper unenroll` l'efface, avec le dossier `.touchid-state`. Pour une action, l'app obtient de `helper challenge` un nonce aléatoire (32 octets, à usage unique, valable 60 secondes, gardé dans `/etc/wireguard/.touchid-state`, root, 700), signe la commande, ses arguments, le nonce et l'empreinte SHA-256 du contenu, puis appelle `helper signed COMMANDE ARGS…`. La signature passe sur l'entrée standard, en première ligne avant le contenu, jamais sur la ligne de commande (visible de tous avec `ps`). L'assistant consomme le nonce avant tout contrôle, garde l'entrée dans ce dossier privé, vérifie la signature avec `/usr/bin/openssl` et n'exécute la commande qu'ensuite, avec les mêmes vérifications que par mot de passe. Une signature fausse, d'une autre clé, ou portant sur une autre commande, d'autres arguments ou un autre contenu est refusée sans rien modifier. `enroll` et `unenroll` restent hors de la règle sudoers. Touch ID protège contre un autre utilisateur ou une action sans empreinte, pas contre un logiciel malveillant déjà lancé sous ta session : un tel logiciel pourrait utiliser la clé de l'app en affichant sa propre demande d'empreinte.
+- The tools are copied to `/usr/local/libexec/wg-multi/` as root:wheel, because `wg-quick` runs as root: it must not use files the user can modify (such as a Homebrew installed under your account).
+- Before any action, the helper checks that itself, `bin/` and its content, `/etc/wireguard` and all their parent folders belong to root and are writable neither by the group nor by others. Otherwise it stops (exit code 3) and the menu offers to reinstall. It runs the tools with an empty environment, except `PATH`.
+- Tunnel names are validated (exit code 2 otherwise) and configurations go through the whitelist above.
+- Touch ID: `import`, `export`, `replace`, `rename` and `delete` ask for the administrator password, or a Touch ID signature. Enrollment (`helper enroll`, administrator password) saves the app's P-256 public key (private key in the Secure Enclave, usable only with your fingerprint) in `/etc/wireguard/.touchid.pem` (root, 600); `helper unenroll` erases it, along with the `.touchid-state` folder. For an action, the app gets a random nonce from `helper challenge` (32 bytes, single use, valid for 60 seconds, kept in `/etc/wireguard/.touchid-state`, root, 700), signs the command, its arguments, the nonce and the SHA-256 digest of the content, then calls `helper signed COMMAND ARGS…`. The signature goes on standard input, as the first line before the content, never on the command line (visible to everyone with `ps`). The helper consumes the nonce before any check, keeps the input in that private folder, verifies the signature with `/usr/bin/openssl` and only then runs the command, with the same checks as with the password. A wrong signature, one from another key, or one covering another command, other arguments or other content is refused without changing anything. `enroll` and `unenroll` stay out of the sudoers rule. Touch ID protects against another user or an action without a fingerprint, not against malware already running in your session: such software could use the app's key by showing its own fingerprint request.
 
-Ce que WG-Multi ne protège pas : un programme déjà exécuté sous ton compte peut modifier `WG-Multi.app` lui-même (dans `/Applications` par exemple), y compris l'assistant et les outils qu'elle contient. Une réinstallation de l'assistant copie en root ce que contient l'app à ce moment-là : la confiance repose sur l'app que tu as téléchargée et sur le dossier où elle est installée.
+What WG-Multi does not protect against: a program already running under your account can modify `WG-Multi.app` itself (in `/Applications` for example), including the helper and the tools it contains. A reinstall of the helper copies as root what the app holds at that moment: trust rests on the app you downloaded and on the folder where it is installed.
 
-## Alternative en terminal
+## Alternative in the terminal
 
-Sans l'app :
+Without the app:
 
 ```
 brew install wireguard-tools
-sudo wg-quick up <fichier.conf>
+sudo wg-quick up <file.conf>
 ```
 
-`wg-quick` peut aussi activer plusieurs tunnels à la fois. L'app WireGuard officielle, elle, n'en active qu'un seul à la fois.
+`wg-quick` can also turn on several tunnels at once. The official WireGuard app, on the other hand, turns on only one at a time.
 
-## Compiler depuis les sources
+## Building from source
 
-Prérequis : macOS arm64, Command Line Tools ou Xcode avec Swift 6 ou plus, et Go 1.23.1 ou plus pour compiler wireguard-go.
+Requirements: macOS arm64, Command Line Tools or Xcode with Swift 6 or later, and Go 1.23.1 or later to build wireguard-go.
 
 ```
 swift test
-bash Tests/helper/test-helper.sh        # idem pour les autres Tests/helper/*.sh
+bash Tests/helper/test-helper.sh        # likewise for the other Tests/helper/*.sh
 scripts/build-app.sh X.Y.Z
 ```
 
-`scripts/build-app.sh` compile les outils depuis les sources épinglées dans `scripts/tools.lock` (vérifiées par sha256 ou par commit), puis produit `build/WG-Multi.app` et `build/WG-Multi-X.Y.Z.zip`. Sans Go, `scripts/build-app.sh X.Y.Z --incomplete` construit l'app sans wireguard-go, pour un usage local : aucun zip n'est produit et l'assistant ne peut pas être installé.
+`scripts/build-app.sh` builds the tools from the sources pinned in `scripts/tools.lock` (checked by sha256 or by commit), then produces `build/WG-Multi.app` and `build/WG-Multi-X.Y.Z.zip`. Without Go, `scripts/build-app.sh X.Y.Z --incomplete` builds the app without wireguard-go, for local use: no zip is produced and the helper cannot be installed.
 
-## Logiciels tiers inclus
+## Bundled third-party software
 
-| Logiciel | Version | Licence |
+| Software | Version | License |
 | --- | --- | --- |
-| bash | 5.3 + 20 patchs officiels (001 à 020) | GPL v3 ou ultérieure |
-| wireguard-tools : `wg-quick` | v1.0.20260223 | GPL-2.0 |
-| wireguard-tools : `wg` | v1.0.20260223 | GPL-2.0 OR MIT |
+| bash | 5.3 + 20 official patches (001 to 020) | GPL v3 or later |
+| wireguard-tools: `wg-quick` | v1.0.20260223 | GPL-2.0 |
+| wireguard-tools: `wg` | v1.0.20260223 | GPL-2.0 OR MIT |
 | wireguard-go | 0.0.20250522 | MIT |
 
-Les textes de licence sont dans [`Resources/licenses/`](Resources/licenses) et dans l'app. Les sources de bash (avec ses patchs) et de wireguard-tools sont jointes à chaque release.
+The license texts are in [`Resources/licenses/`](Resources/licenses) and in the app. The sources of bash (with its patches) and of wireguard-tools are attached to each release.
 
-## Marques et licence
+## Trademarks and license
 
-"WireGuard" et le logo "WireGuard" sont des marques déposées de Jason A. Donenfeld.
+"WireGuard" and the "WireGuard" logo are registered trademarks of Jason A. Donenfeld.
 
-WG-Multi n'est pas affilié à WireGuard ni à Jason A. Donenfeld, et n'est pas approuvé par eux.
+WG-Multi is not affiliated with WireGuard or Jason A. Donenfeld, and is not endorsed by them.
 
-WG-Multi est distribué sous licence MIT : voir [LICENSE](LICENSE).
+WG-Multi is distributed under the MIT License: see [LICENSE](LICENSE).
