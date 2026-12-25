@@ -91,3 +91,31 @@ private func scriptMessages(_ file: String) throws -> [String] {
         == [.failed("a", reason: "tunnel not found: a")])
     #expect(MenuModel.errorText(for: HelperError.failed("wg-multi : défi invalide")) == "wg-multi : invalid challenge")
 }
+
+/// Script messages that more than one pattern matches, and the entry that must
+/// win. The table's order decides; this pins it, so a reorder cannot silently
+/// pick another translation.
+private let ambiguous: [String: String] = [
+    "installation non fiable : x appartient à l'utilisateur x": "helper.untrusted",
+    "installation non fiable : x est modifiable par le groupe ou les autres (mode x)": "helper.untrusted",
+    "installation non fiable : x est un lien symbolique": "helper.untrusted",
+    "installation non fiable : x n'est pas un dossier": "helper.untrusted",
+    "suppression de « x » impossible": "helper.delete_failed",
+    "suppression de la clé impossible": "helper.key_delete",
+    "x existe et n'est pas un dossier": "helper.exists_not_folder",
+]
+
+@Test func ambiguousMessagesPickTheIntendedEntry() throws {
+    var seen = Set<String>()
+    for file in ["helper", "install.sh"] {
+        for msg in try scriptMessages(file) {
+            let matching = HelperMessages.entries.filter { $0.match(msg) != nil }.map(\.key)
+            #expect(!matching.isEmpty, "\(file): \(msg)")
+            guard matching.count > 1 else { continue }
+            seen.insert(msg)
+            #expect(ambiguous[msg] != nil, "\(file): \(msg) matches \(matching)")
+            #expect(HelperMessages.entry(for: msg)?.key == ambiguous[msg], "\(file): \(msg) matches \(matching)")
+        }
+    }
+    #expect(seen == Set(ambiguous.keys))
+}

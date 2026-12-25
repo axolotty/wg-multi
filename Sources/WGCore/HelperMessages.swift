@@ -109,11 +109,13 @@ public enum HelperMessages {
         }.joined(separator: "\n")
     }
 
+    /// The entry that translates `text`: the first that matches.
+    static func entry(for text: String) -> Entry? {
+        entries.first { $0.match(text) != nil }
+    }
+
     private static func message(_ text: String) -> String {
-        for e in entries {
-            guard let captured = e.match(text) else { continue }
-            return L10n.tr(e.key, arguments: captured.map { e.nested ? message($0) : $0 })
-        }
-        return text
+        guard let e = entry(for: text), let captured = e.match(text) else { return text }
+        return L10n.tr(e.key, arguments: captured.map { e.nested ? message($0) : $0 })
     }
 }
