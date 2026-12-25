@@ -38,7 +38,7 @@
 "import.skip.invalid" = "Archivo no válido.";
 
 /* Edit */
-"edit.problem.case_only" = "No se puede cambiar solo las mayúsculas y minúsculas del nombre.";
+"edit.problem.case_only" = "No se pueden cambiar solo las mayúsculas y minúsculas del nombre.";
 "edit.problem.exists" = "El túnel “%@” ya existe.";
 "edit.problem.unreadable" = "Configuración ilegible.";
 
