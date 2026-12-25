@@ -55,12 +55,15 @@ struct EditorView: View {
                 Spacer()
             }
             ConfTextView(text: $model.text)
-                .frame(minWidth: 480, minHeight: 300)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .border(Color(nsColor: .separatorColor))
             if let message = model.saveError ?? model.problem {
+                // No fixedSize: measured at zero width it wraps one letter per line,
+                // a minimum height taller than the screen.
                 Text(message)
                     .foregroundStyle(.red)
-                    .fixedSize(horizontal: false, vertical: true)
+                    .lineLimit(1...3)
+                    .frame(maxWidth: .infinity, alignment: .leading)
             }
             HStack {
                 if model.saving { ProgressView().controlSize(.small) }
@@ -134,16 +137,25 @@ final class EditorWindowController: NSObject, NSWindowDelegate {
 
     init(model: EditorModel) {
         self.model = model
-        window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 560, height: 420),
+        window = NSWindow(contentRect: NSRect(origin: .zero, size: Self.initialSize),
                           styleMask: [.titled, .closable, .resizable, .miniaturizable],
                           backing: .buffered, defer: false)
         super.init()
         window.title = Self.title(model.oldName)
         window.isReleasedWhenClosed = false
-        window.contentViewController = NSHostingController(rootView: EditorView(model: model))
+        // The window owns its size: with the default sizing options SwiftUI would drive
+        // the window's min/max size from the content and resize it as the text changes.
+        let hosting = NSHostingController(rootView: EditorView(model: model))
+        hosting.sizingOptions = []
+        window.contentViewController = hosting
+        window.setContentSize(Self.initialSize)
+        window.contentMinSize = Self.minSize
         window.delegate = self
         window.center()
     }
+
+    static let initialSize = NSSize(width: 560, height: 480)
+    static let minSize = NSSize(width: 480, height: 320)
 
     private static func title(_ name: String) -> String { "Modifier « \(name) »" }
 
