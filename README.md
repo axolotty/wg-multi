@@ -6,7 +6,7 @@ macOS menu bar app that turns on **several WireGuard tunnels at the same time**,
 
 - macOS 14 or later, Apple Silicon (arm64).
 - The tunnels are run by a locked-down root helper; the administrator password is asked for only when installing the helper, when updating it (“Update Helper…”), for each import, and to edit, export or delete a tunnel.
-- Interface in English and French: the app follows the language of macOS, English otherwise.
+- Interface in English, French, Spanish, Italian, German, Simplified Chinese and Japanese: the app follows the language of macOS, English otherwise. The Spanish, Italian, German, Chinese and Japanese translations have not been reviewed by native speakers yet: corrections are welcome.
 - MIT License.
 
 ## Installation

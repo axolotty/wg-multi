@@ -6,7 +6,7 @@ Application de barre des menus macOS qui active **plusieurs tunnels WireGuard en
 
 - macOS 14 ou plus récent, Apple Silicon (arm64).
 - Les tunnels sont lancés par un assistant root verrouillé ; le mot de passe administrateur n'est demandé qu'à l'installation de l'assistant, à sa mise à jour (« Mettre à jour l'assistant… »), à chaque import, et pour modifier, exporter ou supprimer un tunnel.
-- Interface en français et en anglais : l'app suit la langue de macOS, l'anglais sinon.
+- Interface en français, anglais, espagnol, italien, allemand, chinois simplifié et japonais : l'app suit la langue de macOS, l'anglais sinon. Les traductions espagnole, italienne, allemande, chinoise et japonaise n'ont pas encore été relues par des locuteurs natifs : les corrections sont les bienvenues.
 - Licence MIT.
 
 ## Installation
