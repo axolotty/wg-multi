@@ -65,12 +65,25 @@ public struct Localization: @unchecked Sendable {
 /// development language and the fallback.
 public enum L10n {
     public static let development = "en"
-    /// WGCore's resource bundle, found where SwiftPM's generated `Bundle.module`
-    /// looks (the app's Contents/Resources first), but without its fatalError
-    /// when it is missing: the main bundle then stands in, and texts show as keys.
-    static let resources: Bundle = resourceBundle(in: [
-        Bundle.main.resourceURL, Bundle(for: BundleFinder.self).resourceURL, Bundle.main.bundleURL,
-    ]) ?? Bundle.main
+    /// WGCore's resource bundle. Looked for first where the app keeps it
+    /// (Contents/Resources) and where a test or command-line build puts it (next
+    /// to the executable or the .xctest). Otherwise: in a debug build, SwiftPM's
+    /// generated `Bundle.module`, whose other candidates depend on the toolchain
+    /// (Xcode's bakes in the build folder); in a release build, the main bundle,
+    /// so that a damaged app shows keys instead of crashing (`Bundle.module`
+    /// calls fatalError when it finds nothing).
+    static let resources: Bundle = {
+        let own = Bundle(for: BundleFinder.self)
+        if let found = resourceBundle(in: [
+            Bundle.main.resourceURL, own.resourceURL, own.bundleURL.deletingLastPathComponent(),
+            Bundle.main.bundleURL, Bundle.main.executableURL?.deletingLastPathComponent(),
+        ]) { return found }
+        #if DEBUG
+        return Bundle.module
+        #else
+        return Bundle.main
+        #endif
+    }()
 
     static let resourceBundleName = "WGMulti_WGCore.bundle"
     private final class BundleFinder {}

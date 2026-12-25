@@ -24,5 +24,9 @@ extension Trait where Self == LanguageTrait {
 
 /// Runs `body` with WGCore's messages in `language`.
 func inLanguage<T>(_ language: String, _ body: () throws -> T) rethrows -> T {
-    try L10n.$current.withValue(Localization(language: language)!, operation: body)
+    guard let localization = Localization(language: language) else {
+        Issue.record("no \(language) translation")
+        return try body()
+    }
+    return try L10n.$current.withValue(localization, operation: body)
 }
