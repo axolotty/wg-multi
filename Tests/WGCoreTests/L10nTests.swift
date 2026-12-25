@@ -84,3 +84,29 @@ import Testing
                                                        L10n.Placeholder(position: 2, type: "@")])
     #expect(L10n.placeholders("100 %% sûr").isEmpty)
 }
+
+/// The Swift sources of the app and of WGCore.
+private func sources() throws -> String {
+    let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+        .deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("Sources")
+    let files = FileManager.default.enumerator(at: root, includingPropertiesForKeys: nil)!
+        .compactMap { $0 as? URL }.filter { $0.pathExtension == "swift" }
+    #expect(files.count > 10)
+    return try files.map { try String(contentsOf: $0, encoding: .utf8) }.joined(separator: "\n")
+}
+
+@Test func everyKeyInTheCodeExistsAndEveryKeyIsUsed() throws {
+    let code = try sources()
+    let en = try #require(Localization(language: "en"))
+    let known = Set(en.strings.keys).union(en.plurals.keys)
+    let used = try NSRegularExpression(pattern: #"L10n\.tr\("([^"]+)""#)
+    let ns = code as NSString
+    #expect(used.numberOfMatches(in: code, range: NSRange(location: 0, length: ns.length)) > 200)
+    for m in used.matches(in: code, range: NSRange(location: 0, length: ns.length)) {
+        let key = ns.substring(with: m.range(at: 1))
+        #expect(known.contains(key), "missing key \(key)")
+    }
+    for key in known {
+        #expect(code.contains("\"\(key)\""), "unused key \(key)")
+    }
+}
