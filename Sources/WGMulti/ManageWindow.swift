@@ -89,10 +89,16 @@ final class ManageWindowController: NSObject, NSWindowDelegate {
     }
 
     func show() {
+        bringToFront()
+        startTicker()
+    }
+
+    /// After a system prompt (Touch ID, password) the app is no longer active and
+    /// the window sits behind other apps' windows: bring both back.
+    func bringToFront() {
         NSApp.activate(ignoringOtherApps: true)
         window.makeKeyAndOrderFront(nil)
         window.orderFrontRegardless()
-        startTicker()
     }
 
     private func startTicker() {

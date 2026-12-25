@@ -165,7 +165,11 @@ final class EditorWindowController: NSObject, NSWindowDelegate {
         window.title = Self.title(name)
     }
 
-    func show() {
+    func show() { bringToFront() }
+
+    /// After a system prompt (Touch ID, password) the app is no longer active and
+    /// the window sits behind other apps' windows: bring both back.
+    func bringToFront() {
         NSApp.activate(ignoringOtherApps: true)
         window.makeKeyAndOrderFront(nil)
         window.orderFrontRegardless()

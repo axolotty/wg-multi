@@ -208,6 +208,7 @@ final class TunnelStore: ObservableObject {
         conflictLog.notice("present before runModal title=\(title, privacy: .public) isActive=\(NSApp.isActive, privacy: .public) windows=\(NSApp.windows.count, privacy: .public) mode=\(mode, privacy: .public)")
         let start = Date()
         let response = alert.runModal()
+        bringWindowsToFront()
         let ms = Int(Date().timeIntervalSince(start) * 1000)
         conflictLog.notice("present after runModal response=\(response.rawValue, privacy: .public) ms=\(ms, privacy: .public)")
         return response == .alertFirstButtonReturn
@@ -251,7 +252,16 @@ final class TunnelStore: ObservableObject {
     /// Runs an administrator AppleScript (on osascript's stdin). The output (an
     /// exported config) is never logged.
     private func runAdmin(_ script: String) async -> AdminOutcome {
-        await Task.detached { AdminScript.run(script, runner: ProcessRunner()) }.value
+        let outcome = await Task.detached { AdminScript.run(script, runner: ProcessRunner()) }.value
+        bringWindowsToFront()
+        return outcome
+    }
+
+    /// The system's Touch ID / password UI deactivates the app and buries its
+    /// windows: bring them back, whatever the outcome, before any alert.
+    private func bringWindowsToFront() {
+        manager?.bringToFront()
+        editor?.bringToFront()
     }
 
     /// Reads a tunnel's full config through Touch ID or the administrator prompt;
@@ -584,7 +594,9 @@ final class TunnelStore: ObservableObject {
                            stopOnFailure: Bool = false) async -> SignedFlow {
         guard touchIDEnabled, !ops.isEmpty else { return .disabled }
         let signer: SecureEnclaveSigner
-        switch await TouchIDKey.authorize(reason: reason) {
+        let auth = await TouchIDKey.authorize(reason: reason)
+        bringWindowsToFront()
+        switch auth {
         case .success(let s): signer = s
         case .failure(let e): return touchIDProblem(.touchID(e), done: [], title: title)
         }
