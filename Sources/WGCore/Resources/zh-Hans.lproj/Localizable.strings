@@ -1,0 +1,291 @@
+/* Common */
+"common.cancel" = "取消";
+"common.ok" = "好";
+"common.item_reason" = "%1$@：%2$@";
+"common.quoted" = "“%@”";
+"common.no_message" = "失败，无消息";
+"common.action_failed" = "无法执行操作。";
+
+/* Delete */
+"delete.error.empty" = "没有要删除的隧道。";
+"delete.error.too_many" = "每次最多删除 %lld 个隧道。";
+"delete.error.too_large" = "批量过大：请分别删除隧道。";
+"delete.error.duplicate" = "“%@”出现了两次。";
+"delete.confirm.one.title" = "删除“%@”？";
+"delete.confirm.one.text" = "配置将被永久抹掉。如需保留，请先使用“导出…”。";
+"delete.confirm.many.text" = "这些配置将被永久抹掉。如需保留，请先使用“导出…”。";
+"delete.touchid.one" = "删除“%@”";
+
+/* Import */
+"import.error.invalid_name" = "名称无效：只能包含字母、数字和 _=+.-，最多 15 个字符，且不能以句点开头。";
+"import.error.too_large" = "文件过大（最多 %lld 字节）。";
+"import.error.not_utf8" = "无法读取文件（需要 UTF-8 文本）。";
+"import.error.empty_config" = "配置为空或不完整：需要一个包含 PrivateKey 的 [Interface] 部分。";
+"import.error.empty_batch" = "没有要导入的配置。";
+"import.error.batch_too_large" = "批量过大：请分别导入文件。";
+"import.error.too_many" = "每次最多导入 %lld 个文件。";
+"import.error.invalid_user" = "用户名无效：“%@”。";
+"import.error.duplicate" = "这批文件中有两个文件得到相同的名称“%@”。";
+"config.error.forbidden_key" = "禁止的键：%1$@（第 %2$lld 行）";
+"config.error.forbidden_section" = "禁止的部分：[%1$@]（第 %2$lld 行）";
+"config.error.malformed" = "无法读取第 %lld 行。";
+"config.error.outside_section" = "第 %lld 行：键不在任何部分中。";
+"import.zip.temp_failed" = "无法创建临时文件夹。";
+"import.zip.unreadable" = "无法读取 ZIP 归档。";
+"import.skip.unreadable" = "无法读取文件。";
+"import.skip.symlink" = "已跳过符号链接。";
+"import.skip.special" = "已跳过特殊文件。";
+"import.skip.invalid" = "文件无效。";
+
+/* Edit */
+"edit.problem.case_only" = "不能只更改名称的大小写。";
+"edit.problem.exists" = "隧道“%@”已存在。";
+"edit.problem.unreadable" = "无法读取配置。";
+
+/* Conflicts */
+"conflict.dns" = "DNS 已由“%@”提供：同一时间只能有一个带 DNS 的隧道。";
+"conflict.default_v4" = "默认路由（IPv4）已被“%@”使用。";
+"conflict.default_v6" = "默认路由（IPv6）已被“%@”使用。";
+"conflict.default_mixed" = "此处的默认路由为 %1$@，“%3$@”中为 %2$@：%1$@ 将经过此隧道，%2$@ 将经过另一个隧道。";
+"conflict.pair" = "%1$@ 和 %2$@";
+"conflict.overlap" = "AllowedIPs 与“%1$@”重叠：%2$@。";
+"conflict.same_address" = "与“%1$@”的地址相同：%2$@。";
+"conflict.official_active" = "官方 WireGuard App 中有活跃的隧道：%@。";
+"conflict.official_unknown" = "无法检查官方 WireGuard App。";
+
+/* Helper and setup */
+"setup.untrusted" = "安装不可信：请重新安装辅助程序。";
+"setup.tools_missing" = "缺少工具：请使用下载的 App（WG-Multi.app）。";
+"client.not_installed" = "辅助程序未安装。";
+"client.outdated" = "已安装的辅助程序不支持 Touch ID：请使用“更新辅助程序…”进行更新。";
+"client.not_enrolled" = "辅助程序中未启用 Touch ID。";
+"client.signature_refused" = "辅助程序拒绝了 Touch ID 签名：其密钥与 App 的密钥不再匹配。";
+"client.unreadable_reply" = "无法读取辅助程序的回复";
+"client.invalid_name" = "隧道名称无效：%@";
+"client.unreadable_config" = "无法读取配置：%@";
+"keychain.denied" = "钥匙串访问被拒绝";
+"keychain.not_found" = "在钥匙串中找不到隧道";
+"keychain.other" = "无法读取钥匙串（代码 %lld）";
+
+/* Touch ID */
+"touchid.cancelled" = "Touch ID 已取消。";
+"touchid.fallback" = "已选择密码。";
+"touchid.invalidated" = "Touch ID 密钥已无法使用：自启用以来指纹已更改。Touch ID 已停用；请通过“启用 Touch ID…”重新启用。";
+"touchid.sign_failed" = "Touch ID 签名失败。";
+"touchid.locked" = "尝试次数过多，Touch ID 已锁定。请输入登录密码以解锁（例如先锁定再解锁 Mac）。";
+"touchid.no_fingerprint" = "未录入指纹：请在“系统设置” › “触控 ID 与密码”中添加。";
+"touchid.no_password" = "未设置登录密码：无法使用 Touch ID。";
+"touchid.unavailable" = "Touch ID 当前不可用（没有传感器、已停用或 Mac 已合盖）。";
+"touchid.not_recognized" = "未能识别指纹。";
+"touchid.second_prompt" = "Touch ID 会为同一操作要求第二次指纹：操作已停止。";
+"touchid.blocker.missing" = "请先使用“安装辅助程序…”安装辅助程序。";
+"touchid.blocker.untrusted" = "安装不可信：请先重新安装辅助程序。";
+"touchid.blocker.outdated" = "已安装的辅助程序版本不同：请先使用“更新辅助程序…”进行更新。";
+
+/* Tunnel list */
+"bytes.b" = "%lld B";
+"bytes.kb" = "%1$lld.%2$lld KB";
+"bytes.mb" = "%1$lld.%2$lld MB";
+"bytes.gb" = "%1$lld.%2$lld GB";
+"bytes.tb" = "%1$lld.%2$lld TB";
+"manage.state.active" = "● 已启用";
+"manage.state.inactive" = "○ 未启用";
+"manage.active_help" = "停用隧道后才能更改";
+
+/* Update checks */
+"update.refused.bundle_id" = "更新被拒绝：下载的 App 标识符错误。";
+"update.refused.version" = "更新被拒绝：下载的 App 版本与发布版本不符。";
+"update.refused.not_newer" = "更新被拒绝：下载的版本并不更新。";
+
+/* Messages of the root helper and installer (French originals; the app matches them) */
+"helper.invalid_name" = "隧道名称无效：“%@”（要求：1 到 15 个字符，取自 a-z A-Z 0-9 _ = + . -，不能以句点开头）";
+"helper.untrusted" = "安装不可信：%@";
+"helper.cannot_read" = "无法读取 %@";
+"helper.owned_by" = "%@ 属于用户 %@";
+"helper.writable" = "%@ 可被群组或其他用户写入（模式 %@）";
+"helper.too_many_links" = "符号链接过多：%@";
+"helper.folder_not_found_for" = "找不到 %@ 的文件夹";
+"helper.unreadable_link" = "无法读取链接：%@";
+"helper.not_found" = "找不到：%@";
+"helper.unreadable_folder" = "无法读取文件夹：%@";
+"helper.unreadable_folder_for" = "无法读取 %@ 的文件夹";
+"helper.unknown_helper_path" = "未知的辅助程序路径：%@";
+"helper.is_symlink" = "%@ 是符号链接";
+"helper.missing_tool" = "缺少工具：%@";
+"helper.exists_not_folder" = "%@ 已存在且不是文件夹";
+"helper.not_folder" = "%@ 不是文件夹";
+"helper.tunnel_not_found" = "找不到隧道：%@";
+"helper.conf_malformed" = "配置被拒绝：第 %@ 行格式错误";
+"helper.conf_section" = "配置被拒绝：第 %2$@ 行有禁止的部分“%1$@”";
+"helper.conf_outside" = "配置被拒绝：第 %@ 行的键不在任何部分中";
+"helper.conf_key" = "配置被拒绝：第 %2$@ 行有禁止的键“%1$@”";
+"helper.wg_quick_failed" = "“%2$@”的 wg-quick %1$@ 失败";
+"helper.interface_skipped" = "无法读取接口 %@（%@），已跳过";
+"helper.wg_output" = "wg 对 %@ 的输出异常";
+"helper.sha256" = "无法计算 sha256";
+"helper.via_sudo" = "辅助程序通过 sudo 运行时拒绝 %@";
+"helper.active" = "隧道“%@”处于活跃状态：请先停用";
+"helper.temp_file" = "无法创建临时文件";
+"helper.temp_folder" = "无法创建临时文件夹";
+"helper.conf_too_large" = "配置过大（最多 %@ 字节）";
+"helper.conf_empty" = "配置为空或不完整";
+"helper.exists" = "隧道“%@”已存在";
+"helper.replace_failed" = "无法替换“%@”";
+"helper.rename_incomplete" = "将“%@”重命名为“%@”未完成：请删除 %@";
+"helper.delete_failed" = "无法删除“%@”";
+"helper.subcommand" = "子命令不可用：%@";
+"helper.key_too_large" = "公钥过大（最多 %@ 字节）";
+"helper.key_unreadable" = "无法读取公钥（需要 PEM）";
+"helper.key_refused" = "公钥被拒绝：需要 P-256";
+"helper.key_save" = "无法存储密钥";
+"helper.key_delete" = "无法删除密钥";
+"helper.path_delete" = "无法删除 %@";
+"helper.not_enrolled" = "未启用 Touch ID";
+"helper.create_failed" = "无法创建：%@";
+"helper.challenge_gen" = "无法生成质询";
+"helper.challenge_save" = "无法存储质询";
+"helper.no_challenge" = "没有待处理的质询：请重试";
+"helper.bad_challenge" = "质询无效";
+"helper.challenge_expired" = "质询已过期：请重试";
+"helper.bad_signature" = "签名缺失或格式错误";
+"helper.no_content" = "%@ 不需要内容";
+"helper.signature_refused" = "签名被拒绝";
+"helper.untrusted_file_symlink" = "文件不可信（符号链接）：%@";
+"helper.untrusted_file_hardlink" = "文件不可信（硬链接）：%@";
+"helper.untrusted_file" = "文件不可信：%@";
+"helper.untrusted_folder_symlink" = "文件夹不可信（符号链接）：%@";
+"helper.app_incomplete" = "App 不完整，请重新下载（缺少：%@）";
+"helper.invalid_user" = "用户无效：“%@”";
+"helper.unknown_user" = "未知用户：“%@”";
+"helper.system_user" = "拒绝系统用户：“%@”";
+"helper.copy_failed" = "无法拷贝：%@";
+"helper.needs_root" = "必须以 root 身份运行安装";
+"helper.install_path" = "不支持的安装路径：%@";
+"helper.visudo" = "sudoers 规则被 visudo 拒绝";
+"helper.replace_path_failed" = "无法替换：%@";
+"helper.sudoers_install" = "无法安装 sudoers 规则";
+
+/* Menu */
+"menu.manage" = "管理隧道…";
+"menu.update_helper" = "更新辅助程序…（管理员密码）";
+"menu.install_helper" = "安装辅助程序…";
+"menu.tools_missing" = "缺少工具：请使用下载的 App（WG-Multi.app）";
+"menu.import" = "导入配置…";
+"menu.import_official" = "从 WireGuard App 导入…";
+"menu.touchid_on" = "Touch ID：已启用";
+"menu.touchid_disable" = "停用 Touch ID";
+"menu.touchid_enable" = "启用 Touch ID…";
+"menu.config_folder" = "打开配置文件夹";
+"menu.launch_at_login" = "登录时打开";
+"menu.update_available" = "有可用更新 %@…";
+"menu.check_updates" = "检查更新";
+"menu.quit" = "退出";
+
+/* Windows */
+"manage.title" = "管理隧道";
+"manage.column.name" = "名称";
+"manage.column.state" = "状态";
+"manage.column.address" = "地址";
+"manage.column.traffic" = "流量";
+"manage.import" = "导入…";
+"manage.edit" = "编辑…";
+"manage.export" = "导出…";
+"manage.delete" = "删除…";
+"editor.title" = "编辑“%@”";
+"editor.name" = "名称：";
+"editor.name_placeholder" = "隧道名称";
+"editor.save" = "存储";
+
+/* Alerts */
+"alert.action_failed" = "无法执行操作";
+"alert.action_failed_named" = "无法对“%@”执行操作";
+"alert.update" = "更新";
+"alert.up_failed" = "无法启用“%@”";
+"alert.conflicts" = "“%@”可能存在冲突";
+"alert.up_anyway" = "仍然启用";
+"install.failed" = "安装失败。";
+"install.title" = "无法安装";
+"export.read_failed" = "无法读取配置。";
+"edit.busy.text" = "请先存储或取消对“%@”的更改。";
+"edit.busy.title" = "正在更改";
+"edit.failed.title" = "无法编辑“%@”";
+"edit.touchid" = "打开“%@”以进行编辑";
+"edit.save_failed" = "无法存储。";
+"edit.touchid_save" = "更改“%@”";
+"edit.save_failed.title" = "无法存储“%@”";
+"export.failed.title" = "无法导出“%@”";
+"export.touchid" = "导出“%@”";
+"export.panel" = "此文件将包含隧道的私钥。";
+"export.write_failed" = "无法写入 %1$@：%2$@。";
+"export.done.text" = "%@ 包含隧道的私钥：请妥善保管（仅限你本人可读），不要分享。";
+"export.done.title" = "配置已导出";
+"export.replace.title" = "“%@”已存在。要替换吗？";
+"export.replace" = "替换";
+"delete.failed.title.one" = "无法删除“%@”";
+"delete.failed.title" = "无法删除";
+"delete.button" = "删除";
+"delete.failed" = "无法删除。";
+"delete.failed_run" = "删除失败。";
+"delete.already_touchid" = "已通过 Touch ID 删除：%@";
+"delete.done.title" = "删除完成";
+"common.failures" = "失败：";
+"delete.incomplete.title" = "删除未完成";
+"touchid.turned_off" = "因此已在 App 中停用 Touch ID。如需再次使用，请选择“启用 Touch ID…”：将存储一个新的密钥（管理员密码）。";
+"touchid.continue_password" = "你可以使用管理员密码继续。";
+"touchid.use_password" = "使用密码";
+"touchid.enable_failed.title" = "无法启用 Touch ID";
+"touchid.unavailable.title" = "Touch ID 不可用";
+"touchid.key_create_failed" = "无法创建 Touch ID 密钥：%@。";
+"touchid.enable_failed" = "启用失败。";
+"touchid.key_save_failed" = "无法存储 Touch ID 密钥：%@。请再次尝试“启用 Touch ID…”。";
+"touchid.enabled.text" = "导入、导出、编辑和删除隧道时将要求你的指纹，而不是管理员密码。";
+"touchid.enabled.title" = "Touch ID 已启用";
+"touchid.disable_failed" = "停用失败。";
+"touchid.disable_failed.title" = "无法停用 Touch ID";
+"touchid.no_secure_enclave" = "这台 Mac 没有安全隔区：无法使用 Touch ID。";
+"touchid.not_on_mac" = "这台 Mac 上不可用 Touch ID。";
+"touchid.key_read_failed" = "无法读取 Touch ID 密钥：%@。";
+
+/* Import (app) */
+"import.panel" = "选择 WireGuard 配置（.conf）或 ZIP 归档";
+"import.skipped_files" = "已跳过的文件：";
+"import.none_found" = "未找到 .conf 配置。";
+"official.title" = "从 WireGuard App 导入";
+"official.keychain_failed" = "无法读取钥匙串";
+"official.list_failed" = "无法列出隧道：%@。";
+"official.none" = "在官方 WireGuard App 中未找到隧道。";
+"import.failed" = "导入失败。";
+"import.failed.title" = "无法导入";
+"official.skipped" = "已跳过的隧道：";
+"official.nothing" = "没有要导入的隧道。";
+"official.note" = "请勿同时在两个 App 中启用同一个隧道。";
+"official.pick.title" = "WireGuard App 的隧道";
+"official.pick.text" = "勾选要导入的隧道。macOS 可能会为每个隧道要求一次或多次登录密码，并会在每次更新 WG-Multi 后再次要求。\n\n如有多个隧道，更简单的方法是：在 WireGuard App 中选择“导出隧道为Zip…”，然后在这里选择“导入配置…”（无需登录密码）。\n\n只需执行一次：导入后，隧道会保留在 WG-Multi 中。";
+"import.button" = "导入";
+"import.renamed" = "已更正的名称：";
+"import.failed_run" = "导入失败。";
+"import.already_touchid" = "已通过 Touch ID 导入：%@";
+"import.temp_failed" = "无法创建临时文件：%@。";
+"import.done.title" = "导入完成";
+"import.incomplete.title" = "导入未完成";
+"import.skip.no_conf_in_zip" = "归档中没有 .conf 文件。";
+"import.skip.not_regular" = "需要普通文件。";
+"import.skip.wrong_type" = "需要 .conf 或 .zip 文件。";
+"folder.title" = "配置文件夹";
+"folder.where" = "配置位于 /etc/wireguard，仅管理员可读。";
+"folder.finder" = "访达无法显示该文件夹：请使用“导入配置…”添加配置。";
+"folder.open_etc" = "在访达中打开 /etc";
+"login.failed" = "无法设置登录时打开：%@";
+
+/* Updates (app) */
+"update.unknown_version" = "App 版本未知：没有可用的更新。";
+"update.check_failed_network" = "无法检查更新（网络）。";
+"update.up_to_date" = "WG-Multi 已是最新版本（%@）。";
+"update.check_failed" = "无法检查更新。";
+"update.installed_relaunch" = "更新已安装：请退出并重新打开 WG-Multi。";
+"update.not_writable" = "无法更新：App 所在的文件夹不可写入。请将 WG-Multi 移到你可以写入的文件夹（例如 /Applications），然后重新打开。";
+"update.download_failed" = "无法更新：下载失败。";
+"update.bad_signature" = "更新被拒绝：签名无效。";
+"update.bad_archive" = "更新被拒绝：归档异常。";
+"update.bad_codesign" = "更新被拒绝：代码签名无效。";
+"update.replace_failed" = "无法更新：替换 App 失败。";
