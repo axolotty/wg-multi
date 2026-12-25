@@ -1,0 +1,101 @@
+import Foundation
+
+/// One translation of the app: the `<language>.lproj` folder of WGCore's
+/// resources, and the locale whose plural rules its counts follow.
+public struct Localization: @unchecked Sendable {
+    public let language: String
+    public let locale: Locale
+    let bundle: Bundle
+
+    /// Nil when there is no such translation.
+    public init?(language: String) {
+        guard let path = L10n.resources.path(forResource: language, ofType: "lproj"),
+              let bundle = Bundle(path: path) else { return nil }
+        self.language = language
+        self.locale = Locale(identifier: language)
+        self.bundle = bundle
+    }
+
+    /// The translation macOS picks for the app from the user's languages (the
+    /// app's Info.plist lists them in CFBundleLocalizations); English otherwise.
+    public static let system: Localization = {
+        let preferred = L10n.resources.preferredLocalizations.first ?? L10n.development
+        return Localization(language: preferred) ?? Localization(language: L10n.development)!
+    }()
+
+    /// Localizable.strings as a table (for the completeness tests).
+    var strings: [String: String] {
+        guard let path = bundle.path(forResource: "Localizable", ofType: "strings") else { return [:] }
+        return NSDictionary(contentsOfFile: path) as? [String: String] ?? [:]
+    }
+
+    /// Localizable.stringsdict: for each key, the forms (one, other…) of its count.
+    var plurals: [String: [String: String]] {
+        guard let path = bundle.path(forResource: "Localizable", ofType: "stringsdict"),
+              let table = NSDictionary(contentsOfFile: path) as? [String: [String: Any]] else { return [:] }
+        return table.mapValues { entry in
+            var forms: [String: String] = [:]
+            for (key, value) in entry where key != "NSStringLocalizedFormatKey" {
+                guard let rule = value as? [String: String] else { continue }
+                for (form, text) in rule where !form.hasPrefix("NSString") { forms[form] = text }
+            }
+            return forms
+        }
+    }
+}
+
+/// The app's texts, all in WGCore's resources: `<language>.lproj/Localizable.strings`
+/// and, for texts with a count, `Localizable.stringsdict`. English is the
+/// development language and the fallback.
+public enum L10n {
+    public static let development = "en"
+    static let resources = Bundle.module
+
+    /// The translations present, e.g. ["en", "fr"].
+    public static var languages: [String] { resources.localizations.filter { $0 != "Base" }.sorted() }
+
+    /// The translation in use; tests pin one with `$current.withValue`.
+    @TaskLocal public static var current: Localization = .system
+
+    private static let english = Localization(language: development)
+    private static let missing = "\u{0}missing\u{0}"
+
+    /// The text of `key` in the current language (English when it has none, the key
+    /// itself when no language has it), formatted with `args` by the language's rules.
+    public static func tr(_ key: String, _ args: CVarArg...) -> String { tr(key, arguments: args) }
+
+    public static func tr(_ key: String, arguments args: [CVarArg]) -> String {
+        let loc = current
+        var format = loc.bundle.localizedString(forKey: key, value: missing, table: nil)
+        if format == missing {
+            format = english?.bundle.localizedString(forKey: key, value: key, table: nil) ?? key
+        }
+        return args.isEmpty ? format : String(format: format, locale: loc.locale, arguments: args)
+    }
+
+    /// A format argument: its position (1-based) and its type ("@", "lld"…).
+    public struct Placeholder: Hashable, Sendable {
+        public let position: Int
+        public let type: String
+        public init(position: Int, type: String) {
+            self.position = position
+            self.type = type
+        }
+    }
+
+    /// The arguments a format string expects; "%%" is not one.
+    public static func placeholders(_ format: String) -> Set<Placeholder> {
+        let pattern = #"%(?:%|(?:([0-9]+)\$)?[-+ #0']*[0-9]*(?:\.[0-9]+)?(hh|h|ll|l|q|z|t|j|L)?([@dDiuUxXoOfFeEgGaAcCsSp]))"#
+        let regex = try! NSRegularExpression(pattern: pattern)
+        var result = Set<Placeholder>(), next = 1
+        let ns = format as NSString
+        for m in regex.matches(in: format, range: NSRange(location: 0, length: ns.length)) {
+            guard m.range(at: 3).location != NSNotFound else { continue }  // "%%"
+            let group = { (i: Int) in m.range(at: i).location == NSNotFound ? "" : ns.substring(with: m.range(at: i)) }
+            let position = Int(group(1)) ?? next
+            next = position + 1
+            result.insert(Placeholder(position: position, type: group(2) + group(3)))
+        }
+        return result
+    }
+}

@@ -1,0 +1,86 @@
+import Foundation
+import Testing
+@testable import WGCore
+
+@Test func translationsIncludeEnglishAndFrench() {
+    #expect(L10n.languages.contains("en"))
+    #expect(L10n.languages.contains("fr"))
+    #expect(L10n.development == "en")
+    #expect(Localization(language: "xx") == nil)
+}
+
+@Test func pinnedLanguageChoosesTheText() {
+    #expect(inLanguage("fr") { L10n.tr("common.cancel") } == "Annuler")
+    #expect(inLanguage("en") { L10n.tr("common.cancel") } == "Cancel")
+}
+
+@Test(.fr) func traitPinsFrench() {
+    #expect(L10n.tr("common.cancel") == "Annuler")
+}
+
+@Test(.en) func traitPinsEnglish() {
+    #expect(L10n.tr("common.cancel") == "Cancel")
+}
+
+@Test func argumentsAreFormatted() {
+    #expect(inLanguage("fr") { L10n.tr("delete.confirm.one.title", "vpn") } == "Supprimer « vpn » ?")
+    #expect(inLanguage("en") { L10n.tr("delete.confirm.one.title", "vpn") } == "Delete “vpn”?")
+}
+
+@Test func pluralsFollowTheLanguageRules() {
+    // French: 0 and 1 are singular; English: only 1.
+    #expect(inLanguage("fr") { [0, 1, 2].map { L10n.tr("delete.done", $0) } }
+        == ["0 tunnel supprimé.", "1 tunnel supprimé.", "2 tunnels supprimés."])
+    #expect(inLanguage("en") { [0, 1, 2].map { L10n.tr("delete.done", $0) } }
+        == ["0 tunnels deleted.", "1 tunnel deleted.", "2 tunnels deleted."])
+}
+
+@Test func unknownKeyIsReturnedAsIs() {
+    #expect(inLanguage("fr") { L10n.tr("no.such.key") } == "no.such.key")
+}
+
+@Test func everyKeyHasATranslationInEveryLanguage() throws {
+    let en = try #require(Localization(language: "en"))
+    #expect(en.strings.count > 0 && en.plurals.count > 0)
+    for lang in L10n.languages {
+        let loc = try #require(Localization(language: lang))
+        #expect(Set(loc.strings.keys) == Set(en.strings.keys), "\(lang): keys differ from en")
+        #expect(Set(loc.plurals.keys) == Set(en.plurals.keys), "\(lang): plural keys differ from en")
+        #expect(Set(loc.strings.keys).isDisjoint(with: loc.plurals.keys), "\(lang): key in both tables")
+        for (k, v) in loc.strings {
+            #expect(!v.trimmingCharacters(in: .whitespaces).isEmpty, "\(lang): \(k) is empty")
+        }
+        for (k, forms) in loc.plurals {
+            #expect(forms["other"].map { !$0.isEmpty } == true, "\(lang): \(k) has no other form")
+            for (form, v) in forms { #expect(!v.isEmpty, "\(lang): \(k).\(form) is empty") }
+        }
+    }
+}
+
+@Test func placeholdersMatchEnglish() throws {
+    let en = try #require(Localization(language: "en"))
+    for lang in L10n.languages {
+        let loc = try #require(Localization(language: lang))
+        for (k, v) in loc.strings {
+            guard let ref = en.strings[k] else { continue }
+            #expect(L10n.placeholders(v) == L10n.placeholders(ref), "\(lang): \(k)")
+        }
+        for (k, forms) in loc.plurals {
+            guard let ref = en.plurals[k]?["other"] else { continue }
+            for (form, v) in forms {
+                // A form may leave the count out ("one" → « un tunnel »), never add one.
+                let mine = L10n.placeholders(v), theirs = L10n.placeholders(ref)
+                #expect(mine.isSubset(of: theirs), "\(lang): \(k).\(form)")
+            }
+            #expect(L10n.placeholders(forms["other"] ?? "") == L10n.placeholders(ref), "\(lang): \(k).other")
+        }
+    }
+}
+
+@Test func placeholderParsing() {
+    #expect(L10n.placeholders("a %@ b %lld") == [L10n.Placeholder(position: 1, type: "@"),
+                                                 L10n.Placeholder(position: 2, type: "lld")])
+    #expect(L10n.placeholders("%2$@ puis %1$lld") == [L10n.Placeholder(position: 1, type: "lld"),
+                                                       L10n.Placeholder(position: 2, type: "@")])
+    #expect(L10n.placeholders("100 %% sûr").isEmpty)
+}

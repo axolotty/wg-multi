@@ -1,0 +1,6 @@
+/* Common */
+"common.cancel" = "Annuler";
+"common.ok" = "OK";
+
+/* Delete */
+"delete.confirm.one.title" = "Supprimer « %@ » ?";
