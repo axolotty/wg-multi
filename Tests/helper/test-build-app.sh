@@ -130,10 +130,12 @@ for l in en fr; do
   expect "translations: $l in the sources" sh -c 'case " $1" in *" $2 "*) ;; *) exit 1 ;; esac' _ "$LANGS" "$l"
 done
 expect "resource bundle in Contents/Resources" [ -d "$RB" ]
+# The layout inside the bundle depends on the toolchain (Command Line Tools:
+# Contents/Resources/; Xcode's SwiftPM may differ), so look anywhere in it.
+# The probes below check that the texts and plurals actually resolve.
 for l in $LANGS; do
-  for f in Localizable.strings Localizable.stringsdict; do
-    expect "resource bundle: $l.lproj/$f" [ -f "$RB/Contents/Resources/$l.lproj/$f" ]
-  done
+  expect "resource bundle: $l.lproj with Localizable texts" \
+    sh -c 'find "$1" -type d -name "$2.lproj" -exec sh -c "ls \"\$1\"/Localizable.* >/dev/null 2>&1" _ {} \; -print | grep -q .' _ "$RB" "$l"
 done
 expect "Info.plist development region en" [ "$(plist CFBundleDevelopmentRegion)" = en ]
 DECLARED="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleLocalizations' "$C/Info.plist" 2>/dev/null \
@@ -150,15 +152,17 @@ import Foundation
 let url = Bundle.main.resourceURL!.appendingPathComponent("WGMulti_WGCore.bundle")
 guard let b = Bundle(url: url), let lang = b.preferredLocalizations.first,
       let path = b.path(forResource: lang, ofType: "lproj"), let l = Bundle(path: path) else { print("none"); exit(1) }
-print(lang, l.localizedString(forKey: "common.cancel", value: "?", table: nil))
+let plural = String(format: l.localizedString(forKey: "delete.done", value: "?", table: nil),
+                    locale: Locale(identifier: lang), 2)
+print(lang, l.localizedString(forKey: "common.cancel", value: "?", table: nil), "|", plural)
 SWIFT
 if swiftc -O -o "$PROBE/Contents/MacOS/WGMulti" "$ROOT/probe.swift" 2>"$ROOT/probe.err"; then
   probe() { "$PROBE/Contents/MacOS/WGMulti" -AppleLanguages "($1)" 2>&1; }
-  expect "language fr -> French" [ "$(probe fr)" = "fr Annuler" ]
-  expect "language fr-CA -> French" [ "$(probe fr-CA)" = "fr Annuler" ]
-  expect "language en -> English" [ "$(probe en)" = "en Cancel" ]
-  expect "language without translation (sv) -> English" [ "$(probe sv)" = "en Cancel" ]
-  expect "languages sv, fr -> French (first translated)" [ "$(probe 'sv, fr')" = "fr Annuler" ]
+  expect "language fr -> French" [ "$(probe fr)" = "fr Annuler | 2 tunnels supprimés." ]
+  expect "language fr-CA -> French" [ "$(probe fr-CA)" = "fr Annuler | 2 tunnels supprimés." ]
+  expect "language en -> English" [ "$(probe en)" = "en Cancel | 2 tunnels deleted." ]
+  expect "language without translation (sv) -> English" [ "$(probe sv)" = "en Cancel | 2 tunnels deleted." ]
+  expect "languages sv, fr -> French (first translated)" [ "$(probe 'sv, fr')" = "fr Annuler | 2 tunnels supprimés." ]
 else
   fail "probe compiles" "$(cat "$ROOT/probe.err")"
 fi
