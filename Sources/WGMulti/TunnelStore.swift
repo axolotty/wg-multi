@@ -91,15 +91,15 @@ final class TunnelStore: ObservableObject {
 
     /// A user action failed: kept in the menu and shown at once in an alert.
     /// `menuMessage` replaces a long message in the menu (the alert keeps it all).
-    func fail(_ message: String, title: String = "Action impossible", menuMessage: String? = nil) {
+    func fail(_ message: String, title: String = L10n.tr("alert.action_failed"), menuMessage: String? = nil) {
         actionError = menuMessage ?? message
         lastError = menuMessage ?? message
-        present(title: title, lines: [message], buttons: ["OK"])
+        present(title: title, lines: [message], buttons: [L10n.tr("common.ok")])
     }
 
     /// An informational outcome: an alert only, nothing in the error line.
     func inform(_ message: String, title: String) {
-        present(title: title, lines: [message], buttons: ["OK"])
+        present(title: title, lines: [message], buttons: [L10n.tr("common.ok")])
     }
 
     static let installDir = "/usr/local/libexec/wg-multi"
@@ -153,12 +153,12 @@ final class TunnelStore: ObservableObject {
                     if wasActive { try client.down(name) } else { try client.up(name) }
                     return nil
                 } catch {
-                    return MenuModel.errorText(for: error) ?? "Action impossible."
+                    return MenuModel.errorText(for: error) ?? L10n.tr("common.action_failed")
                 }
             }.value
             await refresh()
             busy = false
-            if let failure { fail(failure, title: "Action impossible « \(name) »") }
+            if let failure { fail(failure, title: L10n.tr("alert.action_failed_named", name)) }
         }
     }
 
@@ -181,17 +181,17 @@ final class TunnelStore: ObservableObject {
         switch result {
         case .success(let r): report = r
         case .failure(let error):
-            fail(MenuModel.errorText(for: error) ?? "Action impossible.", title: "Activation impossible « \(name) »")
+            fail(MenuModel.errorText(for: error) ?? L10n.tr("common.action_failed"), title: L10n.tr("alert.up_failed", name))
             return false
         }
         conflictLog.notice("report blocking=\(report.blocking.count, privacy: .public) warnings=\(report.warnings.count, privacy: .public)")
         if !report.blocking.isEmpty {
-            present(title: "Activation impossible « \(name) »", lines: report.blocking, buttons: ["OK"])
+            present(title: L10n.tr("alert.up_failed", name), lines: report.blocking, buttons: [L10n.tr("common.ok")])
             return false
         }
         if !report.warnings.isEmpty {
-            return present(title: "Conflits possibles pour « \(name) »", lines: report.warnings,
-                           buttons: ["Activer quand même", "Annuler"])
+            return present(title: L10n.tr("alert.conflicts", name), lines: report.warnings,
+                           buttons: [L10n.tr("alert.up_anyway"), L10n.tr("common.cancel")])
         }
         return true
     }
@@ -231,7 +231,7 @@ final class TunnelStore: ObservableObject {
             checkInstalledFiles()
             busy = false
             if case .failed(let msg) = result {
-                fail(msg.isEmpty ? "Installation échouée." : msg, title: "Installation impossible")
+                fail(msg.isEmpty ? L10n.tr("install.failed") : msg, title: L10n.tr("install.title"))
             }
         }
     }
@@ -275,7 +275,7 @@ final class TunnelStore: ObservableObject {
                 switch results.first {
                 case .ok(let out)?: return ConfEditor.exportedText(osascriptOutput: out)
                 case .failed(let msg)?:
-                    fail(msg.isEmpty ? "Lecture de la configuration impossible." : msg, title: title)
+                    fail(msg.isEmpty ? L10n.tr("export.read_failed") : msg, title: title)
                     return nil
                 case nil: return nil
                 }
@@ -290,7 +290,7 @@ final class TunnelStore: ObservableObject {
         case .ok(let out): return ConfEditor.exportedText(osascriptOutput: out)
         case .cancelled: return nil
         case .failed(let msg):
-            fail(msg.isEmpty ? "Lecture de la configuration impossible." : msg, title: title)
+            fail(msg.isEmpty ? L10n.tr("export.read_failed") : msg, title: title)
             return nil
         }
     }
@@ -303,8 +303,8 @@ final class TunnelStore: ObservableObject {
         if let editor {
             // One editor at a time: say why another tunnel's editor comes up.
             if editor.model.oldName != name {
-                inform("Enregistre ou annule d'abord la modification de « \(editor.model.oldName) ».",
-                       title: "Modification en cours")
+                inform(L10n.tr("edit.busy.text", editor.model.oldName),
+                       title: L10n.tr("edit.busy.title"))
             }
             editor.show()
             return
@@ -313,8 +313,8 @@ final class TunnelStore: ObservableObject {
         beginAction()
         busy = true
         Task {
-            let text = await exportText(name, title: "Modification impossible « \(name) »",
-                                        reason: "ouvrir « \(name) » pour le modifier")
+            let text = await exportText(name, title: L10n.tr("edit.failed.title", name),
+                                        reason: L10n.tr("edit.touchid", name))
             busy = false
             guard let text else { return }
             let model = EditorModel(name: name, text: text, existing: tunnels.map(\.name))
@@ -357,7 +357,7 @@ final class TunnelStore: ObservableObject {
             if newName != oldName { ops.append(try .rename(from: oldName, to: newName)) }
             if content != model.original { ops.append(try .replace(newName, content: content)) }
         } catch {
-            model.saveError = Self.stagingMessage(error) ?? "Enregistrement impossible."
+            model.saveError = Self.stagingMessage(error) ?? L10n.tr("edit.save_failed")
             return
         }
         guard !ops.isEmpty else {
@@ -368,8 +368,8 @@ final class TunnelStore: ObservableObject {
         busy = true
         model.saving = true
         Task {
-            let flow = await runSigned(ops, reason: "modifier « \(oldName) »",
-                                       title: "Enregistrement impossible « \(oldName) »", stopOnFailure: true)
+            let flow = await runSigned(ops, reason: L10n.tr("edit.touchid_save", oldName),
+                                       title: L10n.tr("edit.save_failed.title", oldName), stopOnFailure: true)
             var done: [SignedOpResult] = [], password = false
             switch flow {
             case .disabled: password = true
@@ -383,7 +383,7 @@ final class TunnelStore: ObservableObject {
             if ops[0].verb == .rename, case .ok? = done.first { controller.renamed(to: newName) }
             model.existing = tunnels.map(\.name)
             if case .failed(let msg)? = done.last {
-                model.saveError = msg.isEmpty ? "Enregistrement impossible." : msg
+                model.saveError = msg.isEmpty ? L10n.tr("edit.save_failed") : msg
             } else if done.count == ops.count {
                 controller.close()
             } else if password {
@@ -409,7 +409,7 @@ final class TunnelStore: ObservableObject {
                 throw error
             }
         } catch {
-            model.saveError = Self.stagingMessage(error) ?? "Enregistrement impossible."
+            model.saveError = Self.stagingMessage(error) ?? L10n.tr("edit.save_failed")
             return
         }
         guard let script else {
@@ -439,7 +439,7 @@ final class TunnelStore: ObservableObject {
                     controller.renamed(to: newName)
                 }
                 model.existing = tunnels.map(\.name)
-                model.saveError = msg.isEmpty ? "Enregistrement impossible." : msg
+                model.saveError = msg.isEmpty ? L10n.tr("edit.save_failed") : msg
             }
         }
     }
@@ -450,8 +450,8 @@ final class TunnelStore: ObservableObject {
         beginAction()
         busy = true
         Task {
-            let title = "Export impossible « \(name) »"
-            let text = await exportText(name, title: title, reason: "exporter « \(name) »")
+            let title = L10n.tr("export.failed.title", name)
+            let text = await exportText(name, title: title, reason: L10n.tr("export.touchid", name))
             busy = false
             guard let text else { return }
             NSApp.activate(ignoringOtherApps: true)
@@ -460,7 +460,7 @@ final class TunnelStore: ObservableObject {
             // appends the extension again (NAME.conf.conf). The name is normalised below.
             panel.nameFieldStringValue = exportFileName(name)
             panel.isExtensionHidden = false
-            panel.message = "Le fichier contiendra la clé privée du tunnel."
+            panel.message = L10n.tr("export.panel")
             guard panel.runModal() == .OK, let chosen = panel.url else { return }
             let url = chosen.deletingLastPathComponent()
                 .appendingPathComponent(exportFileName(chosen.lastPathComponent))
@@ -469,20 +469,20 @@ final class TunnelStore: ObservableObject {
                !confirmReplace(url.lastPathComponent) { return }
             do { try PrivateFile.write(Data(text.utf8), to: url) } catch {
                 let reason = (error as? PrivateFileError)?.message ?? error.localizedDescription
-                fail("Écriture de \(url.lastPathComponent) impossible : \(reason).", title: title)
+                fail(L10n.tr("export.write_failed", url.lastPathComponent, reason), title: title)
                 return
             }
-            inform("\(url.lastPathComponent) contient la clé privée du tunnel : garde-le en lieu sûr "
-                + "(lisible par toi seul) et ne le partage pas.", title: "Configuration exportée")
+            inform(L10n.tr("export.done.text", url.lastPathComponent),
+                   title: L10n.tr("export.done.title"))
         }
     }
 
     private func confirmReplace(_ file: String) -> Bool {
         let alert = NSAlert()
         alert.alertStyle = .warning
-        alert.messageText = "« \(file) » existe déjà. Le remplacer ?"
-        alert.addButton(withTitle: "Remplacer").hasDestructiveAction = true
-        alert.addButton(withTitle: "Annuler")
+        alert.messageText = L10n.tr("export.replace.title", file)
+        alert.addButton(withTitle: L10n.tr("export.replace")).hasDestructiveAction = true
+        alert.addButton(withTitle: L10n.tr("common.cancel"))
         return alert.runModal() == .alertFirstButtonReturn
     }
 
@@ -491,7 +491,7 @@ final class TunnelStore: ObservableObject {
     func delete(_ names: [String]) {
         guard !busy, setup == .ok, !names.isEmpty, names.allSatisfy({ inactiveRow($0) != nil }) else { return }
         beginAction()
-        let title = names.count == 1 ? "Suppression impossible « \(names[0]) »" : "Suppression impossible"
+        let title = names.count == 1 ? L10n.tr("delete.failed.title.one", names[0]) : L10n.tr("delete.failed.title")
         let ops: [SignedCommand]
         do {
             try BatchDelete.check(names: names)
@@ -505,8 +505,8 @@ final class TunnelStore: ObservableObject {
         alert.alertStyle = .warning
         alert.messageText = confirm.title
         alert.informativeText = confirm.lines.joined(separator: "\n")
-        alert.addButton(withTitle: "Supprimer").hasDestructiveAction = true
-        alert.addButton(withTitle: "Annuler")
+        alert.addButton(withTitle: L10n.tr("delete.button")).hasDestructiveAction = true
+        alert.addButton(withTitle: L10n.tr("common.cancel"))
         NSApp.activate(ignoringOtherApps: true)
         guard alert.runModal() == .alertFirstButtonReturn else { return }
         busy = true
@@ -537,7 +537,7 @@ final class TunnelStore: ObservableObject {
             do { script = try BatchDelete.command(names: rest) } catch {
                 if !outcomes.isEmpty { await refresh() }
                 busy = false
-                fail((error as? DeleteError)?.message ?? "Suppression impossible.", title: title)
+                fail((error as? DeleteError)?.message ?? L10n.tr("delete.failed"), title: title)
                 return
             }
             let result = await runAdmin(script)
@@ -547,11 +547,11 @@ final class TunnelStore: ObservableObject {
             case .cancelled:
                 if !outcomes.isEmpty { reportDelete(signed, outcomes: outcomes) }
             case .failed(let msg):
-                var text = msg.isEmpty ? "Suppression échouée." : msg
+                var text = msg.isEmpty ? L10n.tr("delete.failed_run") : msg
                 let already = outcomes.compactMap { o -> String? in
                     if case .deleted(let n) = o { return n } else { return nil }
                 }
-                if !already.isEmpty { text += "\nDéjà supprimés avec Touch ID : " + already.joined(separator: ", ") }
+                if !already.isEmpty { text += "\n" + L10n.tr("delete.already_touchid", already.joined(separator: ", ")) }
                 fail(text, title: title)
             case .ok(let out):
                 reportDelete(names, outcomes: outcomes + BatchDelete.parseOutput(out))
@@ -562,13 +562,12 @@ final class TunnelStore: ObservableObject {
     private func reportDelete(_ names: [String], outcomes: [DeleteOutcome]) {
         let r = BatchDelete.report(names: names, outcomes: outcomes)
         if r.failures.isEmpty {
-            inform(r.summary, title: "Suppression terminée")
+            inform(r.summary, title: L10n.tr("delete.done.title"))
         } else {
             let n = r.failures.count
-            fail(([r.summary, "Échecs :"] + Importer.capped(r.failures)).joined(separator: "\n"),
-                 title: "Suppression incomplète",
-                 menuMessage: n == 1 ? "1 suppression en échec (détails dans l'alerte)"
-                     : "\(n) suppressions en échec (détails dans l'alerte)")
+            fail(([r.summary, L10n.tr("common.failures")] + Importer.capped(r.failures)).joined(separator: "\n"),
+                 title: L10n.tr("delete.incomplete.title"),
+                 menuMessage: L10n.tr("delete.failure_summary", n))
         }
     }
 
@@ -621,15 +620,13 @@ final class TunnelStore: ObservableObject {
         case .helper(let e) where e == .notEnrolled || e == .signatureRefused:
             // The helper will never accept this key again: start over.
             forgetTouchIDKey()
-            lines = [e.message, "Touch ID a donc été désactivé dans l'app. Pour l'utiliser de nouveau, "
-                + "choisis « Activer Touch ID… » : une nouvelle clé sera enregistrée (mot de passe administrateur)."]
+            lines = [e.message, L10n.tr("touchid.turned_off")]
         case .helper(let e):
             lines = [e.message]
         }
-        if done.count == 1 { lines.append("La première opération a déjà été traitée.") }
-        if done.count > 1 { lines.append("Les \(done.count) premières opérations ont déjà été traitées.") }
-        lines.append("Tu peux continuer avec le mot de passe administrateur.")
-        let usePassword = present(title: title, lines: lines, buttons: ["Utiliser le mot de passe", "Annuler"])
+        if !done.isEmpty { lines.append(L10n.tr("touchid.done_before", done.count)) }
+        lines.append(L10n.tr("touchid.continue_password"))
+        let usePassword = present(title: title, lines: lines, buttons: [L10n.tr("touchid.use_password"), L10n.tr("common.cancel")])
         return usePassword ? .password(done) : .abandoned(done)
     }
 
@@ -638,7 +635,7 @@ final class TunnelStore: ObservableObject {
         touchIDEnabled = false
     }
 
-    static let touchIDTitle = "Activation de Touch ID impossible"
+    static var touchIDTitle: String { L10n.tr("touchid.enable_failed.title") }
 
     /// Makes a Secure Enclave key and enrolls its public key in the helper
     /// (administrator password); the key is kept only once the helper has it.
@@ -647,7 +644,7 @@ final class TunnelStore: ObservableObject {
         beginAction()
         if let why = TouchIDAdmin.enrollBlocker(setup: setup, helperOutdated: helperOutdated)
             ?? TouchIDKey.unavailableReason() {
-            inform(why, title: "Touch ID indisponible")
+            inform(why, title: L10n.tr("touchid.unavailable.title"))
             return
         }
         let key: SecureEnclave.P256.Signing.PrivateKey
@@ -667,7 +664,7 @@ final class TunnelStore: ObservableObject {
                 throw error
             }
         } catch {
-            let msg = Self.stagingMessage(error) ?? "Création de la clé Touch ID impossible : \(error.localizedDescription)."
+            let msg = Self.stagingMessage(error) ?? L10n.tr("touchid.key_create_failed", error.localizedDescription)
             fail(msg, title: Self.touchIDTitle)
             return
         }
@@ -679,17 +676,16 @@ final class TunnelStore: ObservableObject {
             switch result {
             case .cancelled: return
             case .failed(let msg):
-                fail(msg.isEmpty ? "Activation échouée." : msg, title: Self.touchIDTitle)
+                fail(msg.isEmpty ? L10n.tr("touchid.enable_failed") : msg, title: Self.touchIDTitle)
             case .ok:
                 do { try TouchIDKey.save(key, state: state) } catch {
                     let reason = (error as? PrivateFileError)?.message ?? error.localizedDescription
-                    fail("Enregistrement de la clé Touch ID impossible : \(reason). Réessaie « Activer Touch ID… ».",
+                    fail(L10n.tr("touchid.key_save_failed", reason),
                          title: Self.touchIDTitle)
                     return
                 }
                 touchIDEnabled = true
-                inform("Importer, exporter, modifier et supprimer des tunnels demandera ton empreinte "
-                    + "au lieu du mot de passe administrateur.", title: "Touch ID activé")
+                inform(L10n.tr("touchid.enabled.text"), title: L10n.tr("touchid.enabled.title"))
             }
         }
     }
@@ -710,7 +706,7 @@ final class TunnelStore: ObservableObject {
             switch result {
             case .cancelled: return
             case .failed(let msg):
-                fail(msg.isEmpty ? "Désactivation échouée." : msg, title: "Désactivation de Touch ID impossible")
+                fail(msg.isEmpty ? L10n.tr("touchid.disable_failed") : msg, title: L10n.tr("touchid.disable_failed.title"))
             case .ok: forgetTouchIDKey()
             }
         }
@@ -727,7 +723,7 @@ final class TunnelStore: ObservableObject {
         let panel = NSOpenPanel()
         panel.allowsMultipleSelection = true
         panel.canChooseDirectories = false
-        panel.message = "Choisis des configurations WireGuard (.conf) ou une archive ZIP"
+        panel.message = L10n.tr("import.panel")
         panel.allowedContentTypes = [UTType(filenameExtension: "conf"), .zip].compactMap { $0 }
         guard panel.runModal() == .OK, !panel.urls.isEmpty else { return }
         let urls = panel.urls
@@ -736,12 +732,12 @@ final class TunnelStore: ObservableObject {
         Task {
             let (found, unread) = await Task.detached { Self.gatherConfs(urls) }.value
             let plan = Importer.plan(found.map(ImportCandidate.init(file:)), existing: existing)
-            await runImport(plan, unread: unread, skippedTitle: "Fichiers ignorés :",
-                            nothingFound: "Aucune configuration .conf trouvée.")
+            await runImport(plan, unread: unread, skippedTitle: L10n.tr("import.skipped_files"),
+                            nothingFound: L10n.tr("import.none_found"))
         }
     }
 
-    static let officialTitle = "Import depuis l'app WireGuard"
+    static var officialTitle: String { L10n.tr("official.title") }
 
     /// Lists the official app's tunnels (keychain attributes only), lets the user
     /// tick some, reads them (macOS asks for each), then imports them like files.
@@ -759,13 +755,13 @@ final class TunnelStore: ObservableObject {
             case .success(let e): entries = e
             case .failure(let error):
                 busy = false
-                let msg = (error as? KeychainReadError)?.message ?? "lecture du trousseau impossible"
-                fail("Liste des tunnels impossible : \(msg).", title: Self.officialTitle)
+                let msg = (error as? KeychainReadError)?.message ?? L10n.tr("official.keychain_failed")
+                fail(L10n.tr("official.list_failed", msg), title: Self.officialTitle)
                 return
             }
             guard !entries.isEmpty else {
                 busy = false
-                inform("Aucun tunnel trouvé dans l'app WireGuard officielle.", title: Self.officialTitle)
+                inform(L10n.tr("official.none"), title: Self.officialTitle)
                 return
             }
             let chosen = chooseOfficial(entries)
@@ -781,12 +777,12 @@ final class TunnelStore: ObservableObject {
             case .success(let p): plan = p
             case .failure(let error):
                 busy = false
-                fail((error as? ImportError)?.message ?? "Import impossible.", title: "Import impossible")
+                fail((error as? ImportError)?.message ?? L10n.tr("import.failed"), title: L10n.tr("import.failed.title"))
                 return
             }
-            await runImport(plan, unread: [], skippedTitle: "Tunnels ignorés :",
-                            nothingFound: "Aucun tunnel à importer.",
-                            note: "N'active pas le même tunnel dans les deux apps en même temps.")
+            await runImport(plan, unread: [], skippedTitle: L10n.tr("official.skipped"),
+                            nothingFound: L10n.tr("official.nothing"),
+                            note: L10n.tr("official.note"))
         }
     }
 
@@ -817,15 +813,11 @@ final class TunnelStore: ObservableObject {
         scroll.documentView = doc
 
         let alert = NSAlert()
-        alert.messageText = "Tunnels de l'app WireGuard"
-        alert.informativeText = "Coche les tunnels à importer. macOS peut demander ton mot de passe de session "
-            + "une ou plusieurs fois par tunnel, et redemandera après chaque mise à jour de WG-Multi.\n\n"
-            + "Pour plusieurs tunnels, plus simple : dans l'app WireGuard, « Exporter les tunnels en Zip… », "
-            + "puis « Importer des configurations… » ici (aucun mot de passe de session).\n\n"
-            + "C'est à faire une seule fois : une fois importés, les tunnels restent dans WG-Multi."
+        alert.messageText = L10n.tr("official.pick.title")
+        alert.informativeText = L10n.tr("official.pick.text")
         alert.accessoryView = scroll
-        alert.addButton(withTitle: "Importer")
-        alert.addButton(withTitle: "Annuler")
+        alert.addButton(withTitle: L10n.tr("import.button"))
+        alert.addButton(withTitle: L10n.tr("common.cancel"))
         NSApp.activate(ignoringOtherApps: true)
         guard alert.runModal() == .alertFirstButtonReturn else { return [] }
         return zip(entries, boxes).filter { $0.1.state == .on }.map(\.0.account)
@@ -839,23 +831,23 @@ final class TunnelStore: ObservableObject {
         guard !plan.items.isEmpty else {
             busy = false
             let lines = skipped.isEmpty ? [nothingFound]
-                : Importer.capped(skipped.map { "\($0.path) : \($0.reason)" })
-            present(title: "Import impossible", lines: lines, buttons: ["OK"])
+                : Importer.capped(skipped.map { L10n.tr("common.item_reason", $0.path, $0.reason) })
+            present(title: L10n.tr("import.failed.title"), lines: lines, buttons: [L10n.tr("common.ok")])
             return
         }
         if !plan.renamed.isEmpty || !skipped.isEmpty {
             var lines: [String] = []
             if !plan.renamed.isEmpty {
-                lines.append("Noms corrigés :")
+                lines.append(L10n.tr("import.renamed"))
                 lines += plan.renamed.map { "  \($0.from) → \($0.to)" }
             }
             if !skipped.isEmpty {
                 if !lines.isEmpty { lines.append("") }
                 lines.append(skippedTitle)
-                lines += skipped.map { "  \($0.path) : \($0.reason)" }
+                lines += skipped.map { "  " + L10n.tr("common.item_reason", $0.path, $0.reason) }
             }
-            let go = present(title: "Importer \(Self.tunnelCount(plan.items.count)) ?",
-                             lines: Importer.capped(lines), buttons: ["Importer", "Annuler"])
+            let go = present(title: L10n.tr("import.confirm.title", plan.items.count),
+                             lines: Importer.capped(lines), buttons: [L10n.tr("import.button"), L10n.tr("common.cancel")])
             guard go else {
                 busy = false
                 return
@@ -871,11 +863,11 @@ final class TunnelStore: ObservableObject {
                 ops = try items.map { try SignedCommand.import($0.name, content: $0.content) }
             } catch {
                 busy = false
-                fail(Self.stagingMessage(error) ?? "Import impossible.", title: "Import impossible")
+                fail(Self.stagingMessage(error) ?? L10n.tr("import.failed"), title: L10n.tr("import.failed.title"))
                 return
             }
             let flow = await runSigned(ops, reason: TouchIDAdmin.importReason(count: ops.count),
-                                       title: "Import impossible")
+                                       title: L10n.tr("import.failed.title"))
             var password = false
             switch flow {
             case .disabled: password = true
@@ -910,7 +902,7 @@ final class TunnelStore: ObservableObject {
         } catch {
             if !outcomes.isEmpty { await refresh() }
             busy = false
-            fail(Self.stagingMessage(error) ?? "Import impossible.", title: "Import impossible")
+            fail(Self.stagingMessage(error) ?? L10n.tr("import.failed"), title: L10n.tr("import.failed.title"))
             return
         }
         defer { staging.remove() }
@@ -923,12 +915,12 @@ final class TunnelStore: ObservableObject {
         case .cancelled:
             if !outcomes.isEmpty { reportBatch(signed, outcomes: outcomes, note: note) }
         case .failed(let msg):
-            var text = msg.isEmpty ? "Import échoué." : msg
+            var text = msg.isEmpty ? L10n.tr("import.failed_run") : msg
             let already = outcomes.compactMap { o -> String? in
                 if case .imported(let n) = o { return n } else { return nil }
             }
-            if !already.isEmpty { text += "\nDéjà importés avec Touch ID : " + already.joined(separator: ", ") }
-            fail(text, title: "Import impossible")
+            if !already.isEmpty { text += "\n" + L10n.tr("import.already_touchid", already.joined(separator: ", ")) }
+            fail(text, title: L10n.tr("import.failed.title"))
         case .ok(let out):
             reportBatch(signed + items, outcomes: outcomes + Importer.parseBatchOutput(out), note: note)
         }
@@ -937,7 +929,7 @@ final class TunnelStore: ObservableObject {
     /// French text for a failure while staging or building an admin command.
     private nonisolated static func stagingMessage(_ error: Error) -> String? {
         if let e = error as? ImportError { return e.message }
-        if let e = error as? PrivateFileError { return "Fichier temporaire impossible : \(e.message)." }
+        if let e = error as? PrivateFileError { return L10n.tr("import.temp_failed", e.message) }
         return nil
     }
 
@@ -951,22 +943,19 @@ final class TunnelStore: ObservableObject {
         }
         let done = items.filter { imported.contains($0.name) }.count
         let failures = items.filter { !imported.contains($0.name) }.map { it in
-            let reason = reasons[it.name].flatMap { $0.isEmpty ? nil : $0 } ?? "échec sans message"
-            return "\(it.name) : \(reason)"
+            let reason = reasons[it.name].flatMap { $0.isEmpty ? nil : $0 } ?? L10n.tr("common.no_message")
+            return L10n.tr("common.item_reason", it.name, reason)
         }
-        var summary = done == 1 ? "1 tunnel importé." : "\(done) tunnels importés."
+        var summary = L10n.tr("import.done", done)
         if let note, done > 0 { summary += "\n" + note }
         if failures.isEmpty {
-            inform(summary, title: "Import terminé")
+            inform(summary, title: L10n.tr("import.done.title"))
         } else {
-            fail(([summary, "Échecs :"] + Importer.capped(failures)).joined(separator: "\n"), title: "Import incomplet",
+            fail(([summary, L10n.tr("common.failures")] + Importer.capped(failures)).joined(separator: "\n"), title: L10n.tr("import.incomplete.title"),
                  menuMessage: Importer.failureSummary(count: failures.count))
         }
     }
 
-    private nonisolated static func tunnelCount(_ n: Int) -> String {
-        n == 1 ? "1 configuration" : "\(n) configurations"
-    }
 
     /// Reads the chosen files (user rights): .conf as is, ZIPs extracted to a temp folder.
     private nonisolated static func gatherConfs(_ urls: [URL]) -> ([CollectedConf], [SkippedFile]) {
@@ -980,16 +969,16 @@ final class TunnelStore: ObservableObject {
                     confs += r.confs.map { CollectedConf(path: file + "/" + $0.path, content: $0.content) }
                     skipped += r.skipped.map { SkippedFile(path: file + "/" + $0.path, reason: $0.reason) }
                     if r.confs.isEmpty && r.skipped.isEmpty {
-                        skipped.append(SkippedFile(path: file, reason: "Aucun fichier .conf dans l'archive."))
+                        skipped.append(SkippedFile(path: file, reason: L10n.tr("import.skip.no_conf_in_zip")))
                     }
                 } catch {
-                    let msg = (error as? ConfCollector.ZipError)?.message ?? "Archive ZIP illisible."
+                    let msg = (error as? ConfCollector.ZipError)?.message ?? L10n.tr("import.zip.unreadable")
                     skipped.append(SkippedFile(path: file, reason: msg))
                 }
             case "conf":
                 let values = try? url.resourceValues(forKeys: [.fileSizeKey, .isRegularFileKey])
                 guard values?.isRegularFile == true else {
-                    skipped.append(SkippedFile(path: file, reason: "Fichier ordinaire attendu."))
+                    skipped.append(SkippedFile(path: file, reason: L10n.tr("import.skip.not_regular")))
                     continue
                 }
                 guard (values?.fileSize ?? 0) <= Importer.maxBytes else {
@@ -997,12 +986,12 @@ final class TunnelStore: ObservableObject {
                     continue
                 }
                 guard let data = try? Data(contentsOf: url), data.count <= Importer.maxBytes else {
-                    skipped.append(SkippedFile(path: file, reason: "Lecture du fichier impossible."))
+                    skipped.append(SkippedFile(path: file, reason: L10n.tr("import.skip.unreadable")))
                     continue
                 }
                 confs.append(CollectedConf(path: file, content: data))
             default:
-                skipped.append(SkippedFile(path: file, reason: "Fichier .conf ou .zip attendu."))
+                skipped.append(SkippedFile(path: file, reason: L10n.tr("import.skip.wrong_type")))
             }
         }
         return (confs, skipped)
@@ -1011,10 +1000,9 @@ final class TunnelStore: ObservableObject {
     /// The configs folder is root 700: the Finder cannot list it, so explain instead.
     func showConfigFolderInfo() {
         let open = present(
-            title: "Dossier des configurations",
-            lines: ["Les configurations sont dans /etc/wireguard, lisible uniquement par l'administrateur.",
-                    "Le Finder ne peut pas l'afficher : utilise « Importer des configurations… » pour en ajouter."],
-            buttons: ["Ouvrir /etc dans le Finder", "OK"])
+            title: L10n.tr("folder.title"),
+            lines: [L10n.tr("folder.where"), L10n.tr("folder.finder")],
+            buttons: [L10n.tr("folder.open_etc"), L10n.tr("common.ok")])
         if open { NSWorkspace.shared.open(URL(fileURLWithPath: "/etc")) }
     }
 
@@ -1025,7 +1013,7 @@ final class TunnelStore: ObservableObject {
         do {
             if launchAtLogin { try SMAppService.mainApp.unregister() } else { try SMAppService.mainApp.register() }
         } catch {
-            fail("Lancement au démarrage impossible : \(error.localizedDescription)")
+            fail(L10n.tr("login.failed", error.localizedDescription))
         }
         objectWillChange.send()
     }

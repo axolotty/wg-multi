@@ -36,15 +36,15 @@ enum TouchIDKey {
         TouchIDFailure.stateChanged(stored: try? Data(contentsOf: stateURL), current: currentDomainState())
     }
 
-    /// Why Touch ID cannot be used on this Mac now, in French; nil when it can.
+    /// Why Touch ID cannot be used on this Mac now, translated; nil when it can.
     static func unavailableReason() -> String? {
-        guard SecureEnclave.isAvailable else { return "Ce Mac n'a pas de Secure Enclave : Touch ID est impossible." }
+        guard SecureEnclave.isAvailable else { return L10n.tr("touchid.no_secure_enclave") }
         var error: NSError?
         guard LAContext().canEvaluatePolicy(.deviceOwnerAuthenticationWithBiometrics, error: &error) else {
             if case .unavailable(let m) = classify(error ?? NSError(domain: LAError.errorDomain, code: LAError.biometryNotAvailable.rawValue), keyError: false) {
                 return m
             }
-            return "Touch ID n'est pas disponible sur ce Mac."
+            return L10n.tr("touchid.not_on_mac")
         }
         return nil
     }
@@ -91,7 +91,7 @@ enum TouchIDKey {
         touchLog.notice("authorize: evaluate start")
         let started = Date()
         let context = LAContext()
-        context.localizedFallbackTitle = "Utiliser le mot de passe"
+        context.localizedFallbackTitle = L10n.tr("touchid.use_password")
         context.localizedReason = reason
         do {
             try await context.evaluateAccessControl(try accessControl(), operation: .useKeySign,
@@ -103,7 +103,7 @@ enum TouchIDKey {
         context.interactionNotAllowed = true
         let blob: Data
         do { blob = try Data(contentsOf: fileURL) } catch {
-            return .failure(.failed("Lecture de la clé Touch ID impossible : \(error.localizedDescription)."))
+            return .failure(.failed(L10n.tr("touchid.key_read_failed", error.localizedDescription)))
         }
         do {
             let key = try SecureEnclave.P256.Signing.PrivateKey(dataRepresentation: blob, authenticationContext: context)

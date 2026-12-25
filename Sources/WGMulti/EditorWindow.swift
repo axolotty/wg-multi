@@ -47,8 +47,8 @@ struct EditorView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack {
-                Text("Nom :")
-                TextField("Nom du tunnel", text: $model.name)
+                Text(L10n.tr("editor.name"))
+                TextField(L10n.tr("editor.name_placeholder"), text: $model.name)
                     .textFieldStyle(.roundedBorder)
                     .autocorrectionDisabled()
                     .frame(maxWidth: 220)
@@ -68,10 +68,10 @@ struct EditorView: View {
             HStack {
                 if model.saving { ProgressView().controlSize(.small) }
                 Spacer()
-                Button("Annuler") { model.onCancel() }
+                Button(L10n.tr("common.cancel")) { model.onCancel() }
                     .keyboardShortcut(.cancelAction)
                     .disabled(model.saving)
-                Button("Enregistrer") { model.onSave(model) }
+                Button(L10n.tr("editor.save")) { model.onSave(model) }
                     .keyboardShortcut(.defaultAction)
                     .disabled(model.problem != nil || model.saving)
             }
@@ -157,7 +157,7 @@ final class EditorWindowController: NSObject, NSWindowDelegate {
     static let initialSize = NSSize(width: 560, height: 480)
     static let minSize = NSSize(width: 480, height: 320)
 
-    private static func title(_ name: String) -> String { "Modifier « \(name) »" }
+    private static func title(_ name: String) -> String { L10n.tr("editor.title", name) }
 
     /// After a rename that went through while the replace failed.
     func renamed(to name: String) {

@@ -21,8 +21,8 @@ struct WGMultiApp: App {
                     store.startPolling()
                     let store = store
                     updater.onBegin = { store.beginAction() }
-                    updater.onFailure = { store.fail($0, title: "Mise à jour") }
-                    updater.onInfo = { store.inform($0, title: "Mise à jour") }
+                    updater.onFailure = { store.fail($0, title: L10n.tr("alert.update")) }
+                    updater.onInfo = { store.inform($0, title: L10n.tr("alert.update")) }
                     updater.start()
                 }
         }

@@ -104,5 +104,73 @@
 			<string>import %lld tunnels</string>
 		</dict>
 	</dict>
+	<!-- Alerts -->
+	<key>delete.failure_summary</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld deletion failed (details in the alert)</string>
+			<key>other</key>
+			<string>%lld deletions failed (details in the alert)</string>
+		</dict>
+	</dict>
+	<!-- Alerts -->
+	<key>touchid.done_before</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>The first operation has already been processed.</string>
+			<key>other</key>
+			<string>The first %lld operations have already been processed.</string>
+		</dict>
+	</dict>
+	<!-- Import (app) -->
+	<key>import.confirm.title</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>Import %lld configuration?</string>
+			<key>other</key>
+			<string>Import %lld configurations?</string>
+		</dict>
+	</dict>
+	<!-- Import (app) -->
+	<key>import.done</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld tunnel imported.</string>
+			<key>other</key>
+			<string>%lld tunnels imported.</string>
+		</dict>
+	</dict>
 </dict>
 </plist>

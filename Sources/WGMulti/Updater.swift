@@ -61,7 +61,7 @@ final class Updater: ObservableObject {
         guard !working else { return }
         if userInitiated { onBegin() }
         guard let current = Self.currentVersion else {
-            if userInitiated { onFailure("Version de l'app inconnue : mise à jour indisponible.") }
+            if userInitiated { onFailure(L10n.tr("update.unknown_version")) }
             return
         }
         working = true
@@ -76,24 +76,24 @@ final class Updater: ObservableObject {
             data = d
             status = (response as? HTTPURLResponse)?.statusCode ?? 0
         } catch {
-            if userInitiated { onFailure("Vérification des mises à jour impossible (réseau).") }
+            if userInitiated { onFailure(L10n.tr("update.check_failed_network")) }
             return
         }
         UserDefaults.standard.set(Date(), forKey: Self.lastCheckKey)
         if status == 404 {  // no release published yet
             available = nil
-            if userInitiated { onInfo("WG-Multi est à jour (\(current)).") }
+            if userInitiated { onInfo(L10n.tr("update.up_to_date", current.description)) }
             return
         }
         guard status == 200, let release = try? ReleaseInfo.parse(json: data) else {
-            if userInitiated { onFailure("Vérification des mises à jour impossible.") }
+            if userInitiated { onFailure(L10n.tr("update.check_failed")) }
             return
         }
         if UpdatePolicy.isOffered(latest: release.version, current: current) {
             available = Available(version: release.version, zipURL: release.zipURL, sigURL: release.sigURL)
         } else {
             available = nil
-            if userInitiated { onInfo("WG-Multi est à jour (\(current)).") }
+            if userInitiated { onInfo(L10n.tr("update.up_to_date", current.description)) }
         }
     }
 
@@ -119,7 +119,7 @@ final class Updater: ObservableObject {
                 if !Self.relaunch(installed) {
                     working = false
                     available = nil
-                    onFailure("Mise à jour installée : quitte et relance WG-Multi.")
+                    onFailure(L10n.tr("update.installed_relaunch"))
                 }
             case .failure(let f):
                 working = false
@@ -148,13 +148,13 @@ enum UpdateInstall {
         var message: String {
             switch self {
             case .notWritable:
-                return "Mise à jour impossible : le dossier de l'app n'est pas modifiable. Déplace WG-Multi dans un dossier où tu peux écrire (par exemple /Applications), puis relance-la."
-            case .download: return "Mise à jour impossible : téléchargement échoué."
-            case .signature: return "Mise à jour refusée : signature invalide."
-            case .archive: return "Mise à jour refusée : archive inattendue."
+                return L10n.tr("update.not_writable")
+            case .download: return L10n.tr("update.download_failed")
+            case .signature: return L10n.tr("update.bad_signature")
+            case .archive: return L10n.tr("update.bad_archive")
             case .bundle(let r): return r.message
-            case .codesign: return "Mise à jour refusée : signature de code invalide."
-            case .replace: return "Mise à jour impossible : remplacement de l'app échoué."
+            case .codesign: return L10n.tr("update.bad_codesign")
+            case .replace: return L10n.tr("update.replace_failed")
             }
         }
     }

@@ -21,16 +21,16 @@ struct ManageView: View {
     var body: some View {
         VStack(spacing: 0) {
             Table(store.tunnels, selection: $selection.names) {
-                TableColumn("Nom", value: \.name)
-                TableColumn("État") { Text($0.stateText) }
+                TableColumn(L10n.tr("manage.column.name"), value: \.name)
+                TableColumn(L10n.tr("manage.column.state")) { Text($0.stateText) }
                     .width(min: 70, ideal: 80)
-                TableColumn("Adresse") { Text($0.address ?? "") }
-                TableColumn("Trafic") { Text($0.trafficText).monospacedDigit() }
+                TableColumn(L10n.tr("manage.column.address")) { Text($0.address ?? "") }
+                TableColumn(L10n.tr("manage.column.traffic")) { Text($0.trafficText).monospacedDigit() }
                     .width(min: 120, ideal: 160)
             }
             Divider()
             HStack(spacing: 8) {
-                Button("Importer…") { store.importConfigs() }
+                Button(L10n.tr("manage.import")) { store.importConfigs() }
                     .disabled(!ready)
                 if let help = actions.help {
                     Text(help)
@@ -40,12 +40,12 @@ struct ManageView: View {
                 }
                 Spacer(minLength: 8)
                 if store.busy { ProgressView().controlSize(.small) }
-                Button("Modifier…") { if let name = selected.first { store.edit(name) } }
+                Button(L10n.tr("manage.edit")) { if let name = selected.first { store.edit(name) } }
                     .disabled(!ready || !actions.canEdit)
                     .help(actions.help ?? "")
-                Button("Exporter…") { if let name = selected.first { store.export(name) } }
+                Button(L10n.tr("manage.export")) { if let name = selected.first { store.export(name) } }
                     .disabled(!ready || !actions.canExport)
-                Button("Supprimer…") { store.delete(selected) }
+                Button(L10n.tr("manage.delete")) { store.delete(selected) }
                     .disabled(!ready || !actions.canDelete)
                     .help(actions.help ?? "")
             }
@@ -75,7 +75,7 @@ final class ManageWindowController: NSObject, NSWindowDelegate {
                           styleMask: [.titled, .closable, .resizable, .miniaturizable],
                           backing: .buffered, defer: false)
         super.init()
-        window.title = "Gérer les tunnels"
+        window.title = L10n.tr("manage.title")
         window.isReleasedWhenClosed = false
         // The window owns its size: with the default sizing options SwiftUI would
         // drive the window's size from the table's content and resize it on updates.

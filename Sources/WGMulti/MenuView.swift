@@ -17,51 +17,51 @@ struct MenuView: View {
                     .disabled(store.busy)
             }
             if store.setup == .ok {
-                Button("Gérer les tunnels…") { store.manageTunnels() }
+                Button(L10n.tr("menu.manage")) { store.manageTunnels() }
             }
             switch store.setup {
             case .ok:
                 if store.helperOutdated {
                     Divider()
-                    Button("Mettre à jour l'assistant… (mot de passe administrateur)") { store.install() }
+                    Button(L10n.tr("menu.update_helper")) { store.install() }
                         .disabled(store.busy)
                 }
             case .helperMissing, .untrusted:
                 Divider()
-                Button("Installer l'assistant…") { store.install() }
+                Button(L10n.tr("menu.install_helper")) { store.install() }
                     .disabled(store.busy)
             case .toolsMissing:
                 Divider()
-                Text("Outils absents : utilise l'app téléchargée (WG-Multi.app)").disabled(true)
+                Text(L10n.tr("menu.tools_missing")).disabled(true)
             }
             Divider()
-            Button("Importer des configurations…") { store.importConfigs() }
+            Button(L10n.tr("menu.import")) { store.importConfigs() }
                 .disabled(store.busy || store.setup != .ok)
-            Button("Importer depuis l'app WireGuard…") { store.importFromOfficialApp() }
+            Button(L10n.tr("menu.import_official")) { store.importFromOfficialApp() }
                 .disabled(store.busy || store.setup != .ok)
             Divider()
             if store.touchIDEnabled {
-                Text("Touch ID : activé").disabled(true)
-                Button("Désactiver Touch ID") { store.disableTouchID() }
+                Text(L10n.tr("menu.touchid_on")).disabled(true)
+                Button(L10n.tr("menu.touchid_disable")) { store.disableTouchID() }
                     .disabled(store.busy)
             } else {
-                Button("Activer Touch ID…") { store.enableTouchID() }
+                Button(L10n.tr("menu.touchid_enable")) { store.enableTouchID() }
                     .disabled(store.busy || store.setup != .ok)
             }
             Divider()
-            Button("Ouvrir le dossier des configs") { store.showConfigFolderInfo() }
-            Toggle("Lancer au démarrage", isOn: Binding(
+            Button(L10n.tr("menu.config_folder")) { store.showConfigFolderInfo() }
+            Toggle(L10n.tr("menu.launch_at_login"), isOn: Binding(
                 get: { store.launchAtLogin }, set: { _ in store.toggleLaunchAtLogin() }))
             Divider()
             if let update = updater.available {
-                Button("Mise à jour " + update.version.description + " disponible…") { updater.install() }
+                Button(L10n.tr("menu.update_available", update.version.description)) { updater.install() }
                     .disabled(updater.working)
             } else {
-                Button("Rechercher les mises à jour") { Task { await updater.check(userInitiated: true) } }
+                Button(L10n.tr("menu.check_updates")) { Task { await updater.check(userInitiated: true) } }
                     .disabled(updater.working)
             }
             Divider()
-            Button("Quitter") { NSApplication.shared.terminate(nil) }
+            Button(L10n.tr("menu.quit")) { NSApplication.shared.terminate(nil) }
         }
         .onAppear { Task { await store.refresh() } }
     }
