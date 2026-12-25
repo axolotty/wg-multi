@@ -126,7 +126,7 @@ expect "app passes codesign --verify --strict" codesign --verify --strict "$APP"
 # Translations: WGCore's resource bundle, where Bundle.module looks in an app.
 RB="$C/Resources/WGMulti_WGCore.bundle"
 LANGS="$(cd "$REPO/Sources/WGCore/Resources" && ls -d *.lproj | sed 's/\.lproj$//' | sort | tr '\n' ' ')"
-for l in en fr; do
+for l in de en es fr it ja zh-Hans; do
   expect "translations: $l in the sources" sh -c 'case " $1" in *" $2 "*) ;; *) exit 1 ;; esac' _ "$LANGS" "$l"
 done
 expect "resource bundle in Contents/Resources" [ -d "$RB" ]
@@ -163,6 +163,12 @@ if swiftc -O -o "$PROBE/Contents/MacOS/WGMulti" "$ROOT/probe.swift" 2>"$ROOT/pro
   expect "language en -> English" [ "$(probe en)" = "en Cancel | 2 tunnels deleted." ]
   expect "language without translation (sv) -> English" [ "$(probe sv)" = "en Cancel | 2 tunnels deleted." ]
   expect "languages sv, fr -> French (first translated)" [ "$(probe 'sv, fr')" = "fr Annuler | 2 tunnels supprimés." ]
+  expect "language es -> Spanish" [ "$(probe es)" = "es Cancelar | 2 túneles eliminados." ]
+  expect "language it -> Italian" [ "$(probe it)" = "it Annulla | 2 tunnel eliminati." ]
+  expect "language de -> German" [ "$(probe de)" = "de Abbrechen | 2 Tunnel gelöscht." ]
+  expect "language ja -> Japanese" [ "$(probe ja)" = "ja キャンセル | 2個のトンネルを削除しました。" ]
+  expect "language zh-Hans -> Simplified Chinese" [ "$(probe zh-Hans)" = "zh-Hans 取消 | 已删除 2 个隧道。" ]
+  expect "language zh-Hans-CN -> Simplified Chinese" [ "$(probe zh-Hans-CN)" = "zh-Hans 取消 | 已删除 2 个隧道。" ]
 else
   fail "probe compiles" "$(cat "$ROOT/probe.err")"
 fi

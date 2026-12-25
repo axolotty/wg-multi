@@ -30,10 +30,13 @@ private func scriptMessages(_ file: String) throws -> [String] {
     #expect(try scriptMessages("helper").contains("le tunnel « x » existe déjà"))
 }
 
-@Test(.en) func everyScriptMessageIsTranslated() throws {
-    for file in ["helper", "install.sh"] {
-        for msg in try scriptMessages(file) {
-            #expect(HelperMessages.localized(msg) != msg, "\(file): \(msg)")
+@Test func everyScriptMessageIsTranslated() throws {
+    #expect(L10n.languages.count > 2)
+    for lang in L10n.languages where lang != "fr" {
+        for file in ["helper", "install.sh"] {
+            for msg in try scriptMessages(file) {
+                #expect(inLanguage(lang) { HelperMessages.localized(msg) } != msg, "\(lang): \(file): \(msg)")
+            }
         }
     }
 }
