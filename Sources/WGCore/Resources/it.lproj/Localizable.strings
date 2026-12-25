@@ -69,7 +69,7 @@
 
 /* Touch ID */
 "touchid.cancelled" = "Touch ID annullato.";
-"touchid.fallback" = "Scelta la password.";
+"touchid.fallback" = "Password scelta.";
 "touchid.invalidated" = "La chiave Touch ID non è più utilizzabile: le impronte sono cambiate dall'attivazione. Touch ID è stato disattivato; riattivalo con “Attiva Touch ID…”.";
 "touchid.sign_failed" = "Firma Touch ID non riuscita.";
 "touchid.locked" = "Touch ID è bloccato dopo troppi tentativi. Sbloccalo inserendo la password di login (ad esempio bloccando e poi sbloccando il Mac).";
