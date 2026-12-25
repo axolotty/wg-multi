@@ -141,3 +141,23 @@ private func sources() throws -> String {
     #expect(loc.language == "en")
     #expect(loc.bundle.localizedString(forKey: "common.cancel", value: nil, table: nil) == "common.cancel")
 }
+
+@Test func lowercasedLprojFoldersStillMatch() throws {
+    // Xcode's SwiftPM writes zh-hans.lproj for zh-Hans.lproj; the code is the same language.
+    let root = FileManager.default.temporaryDirectory.appendingPathComponent("wgm-l10n-\(UUID().uuidString)")
+    defer { try? FileManager.default.removeItem(at: root) }
+    for (folder, cancel) in [("en", "Cancel"), ("zh-hans", "取消")] {
+        let dir = root.appendingPathComponent("\(folder).lproj")
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        try "\"common.cancel\" = \"\(cancel)\";\n".write(to: dir.appendingPathComponent("Localizable.strings"),
+                                                         atomically: true, encoding: .utf8)
+    }
+    let resources = try #require(Bundle(url: root))
+    #expect(L10n.languages(in: resources) == ["en", "zh-Hans"])
+    for code in ["zh-Hans", "zh-hans", "ZH-HANS"] {
+        let loc = try #require(Localization(language: code, resources: resources), "\(code)")
+        #expect(loc.language == "zh-Hans")
+        #expect(loc.strings["common.cancel"] == "取消")
+    }
+    #expect(L10n.canonical("zh-hans") == "zh-Hans" && L10n.canonical("en") == "en")
+}

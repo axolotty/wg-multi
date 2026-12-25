@@ -12,10 +12,13 @@ public struct Localization: @unchecked Sendable {
     /// Nil when there is no such translation.
     public init?(language: String) { self.init(language: language, resources: L10n.resources) }
 
+    /// `language` matches its `.lproj` folder whatever the case: Xcode's SwiftPM
+    /// writes zh-hans.lproj for zh-Hans.lproj. `language` is then the canonical code.
     init?(language: String, resources: Bundle) {
-        guard let path = resources.path(forResource: language, ofType: "lproj"),
+        let folder = resources.localizations.first { $0.caseInsensitiveCompare(language) == .orderedSame } ?? language
+        guard let path = resources.path(forResource: folder, ofType: "lproj"),
               let bundle = Bundle(path: path) else { return nil }
-        self.init(language: language, bundle: bundle)
+        self.init(language: L10n.canonical(language), bundle: bundle)
     }
 
     private init(language: String, bundle: Bundle) {
@@ -93,8 +96,15 @@ public enum L10n {
         folders.lazy.compactMap { $0.flatMap { Bundle(url: $0.appendingPathComponent(resourceBundleName)) } }.first
     }
 
-    /// The translations present, e.g. ["en", "fr"].
-    public static var languages: [String] { resources.localizations.filter { $0 != "Base" }.sorted() }
+    /// The translations present, e.g. ["en", "fr"], as canonical codes ("zh-Hans").
+    public static var languages: [String] { languages(in: resources) }
+
+    static func languages(in resources: Bundle) -> [String] {
+        resources.localizations.filter { $0 != "Base" }.map(canonical).sorted()
+    }
+
+    /// The canonical form of a language code: "zh-hans" → "zh-Hans".
+    static func canonical(_ code: String) -> String { Locale.canonicalLanguageIdentifier(from: code) }
 
     /// The translation in use; tests pin one with `$current.withValue`.
     @TaskLocal public static var current: Localization = .system
