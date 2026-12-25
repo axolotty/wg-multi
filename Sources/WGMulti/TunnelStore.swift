@@ -818,8 +818,11 @@ final class TunnelStore: ObservableObject {
 
         let alert = NSAlert()
         alert.messageText = "Tunnels de l'app WireGuard"
-        alert.informativeText = "Coche les tunnels à importer. macOS va demander ton mot de passe de session "
-            + "pour chaque tunnel : « Toujours autoriser » évite les prochaines demandes."
+        alert.informativeText = "Coche les tunnels à importer. macOS peut demander ton mot de passe de session "
+            + "une ou plusieurs fois par tunnel, et redemandera après chaque mise à jour de WG-Multi.\n\n"
+            + "Pour plusieurs tunnels, plus simple : dans l'app WireGuard, « Exporter les tunnels en Zip… », "
+            + "puis « Importer des configurations… » ici (aucun mot de passe de session).\n\n"
+            + "C'est à faire une seule fois : une fois importés, les tunnels restent dans WG-Multi."
         alert.accessoryView = scroll
         alert.addButton(withTitle: "Importer")
         alert.addButton(withTitle: "Annuler")
