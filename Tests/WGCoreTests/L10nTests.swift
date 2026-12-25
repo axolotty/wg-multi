@@ -121,3 +121,23 @@ private func sources() throws -> String {
         #expect(L10n.hasStrayPercent(bad), "\(bad)")
     }
 }
+
+@Test func resourcesAreFoundWithoutBundleModule() throws {
+    // The lookup that replaces Bundle.module's (which calls fatalError).
+    #expect(L10n.resources.localizations.contains("fr"))
+    let empty = FileManager.default.temporaryDirectory.appendingPathComponent("wgm-l10n-\(UUID().uuidString)")
+    try FileManager.default.createDirectory(at: empty, withIntermediateDirectories: true)
+    defer { try? FileManager.default.removeItem(at: empty) }
+    #expect(L10n.resourceBundle(in: [nil, empty]) == nil)
+    #expect(L10n.resourceBundle(in: [empty, L10n.resources.bundleURL.deletingLastPathComponent()])?.bundleURL
+        == L10n.resources.bundleURL)
+}
+
+@Test func missingResourcesShowKeysInsteadOfCrashing() throws {
+    let empty = FileManager.default.temporaryDirectory.appendingPathComponent("wgm-l10n-\(UUID().uuidString)")
+    try FileManager.default.createDirectory(at: empty, withIntermediateDirectories: true)
+    defer { try? FileManager.default.removeItem(at: empty) }
+    let loc = Localization.preferred(in: try #require(Bundle(url: empty)))
+    #expect(loc.language == "en")
+    #expect(loc.bundle.localizedString(forKey: "common.cancel", value: nil, table: nil) == "common.cancel")
+}

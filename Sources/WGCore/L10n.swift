@@ -10,9 +10,15 @@ public struct Localization: @unchecked Sendable {
     let pluralKeys: Set<String>
 
     /// Nil when there is no such translation.
-    public init?(language: String) {
-        guard let path = L10n.resources.path(forResource: language, ofType: "lproj"),
+    public init?(language: String) { self.init(language: language, resources: L10n.resources) }
+
+    init?(language: String, resources: Bundle) {
+        guard let path = resources.path(forResource: language, ofType: "lproj"),
               let bundle = Bundle(path: path) else { return nil }
+        self.init(language: language, bundle: bundle)
+    }
+
+    private init(language: String, bundle: Bundle) {
         self.language = language
         self.locale = Locale(identifier: language)
         self.bundle = bundle
@@ -22,10 +28,16 @@ public struct Localization: @unchecked Sendable {
 
     /// The translation macOS picks for the app from the user's languages (the
     /// app's Info.plist lists them in CFBundleLocalizations); English otherwise.
-    public static let system: Localization = {
-        let preferred = L10n.resources.preferredLocalizations.first ?? L10n.development
-        return Localization(language: preferred) ?? Localization(language: L10n.development)!
-    }()
+    public static let system = preferred(in: L10n.resources)
+
+    /// With no translations at all (resources missing), English with no texts:
+    /// the app shows the keys rather than crash.
+    static func preferred(in resources: Bundle) -> Localization {
+        let language = resources.preferredLocalizations.first ?? L10n.development
+        return Localization(language: language, resources: resources)
+            ?? Localization(language: L10n.development, resources: resources)
+            ?? Localization(language: L10n.development, bundle: resources)
+    }
 
     /// Localizable.strings as a table (for the completeness tests).
     var strings: [String: String] {
@@ -53,7 +65,20 @@ public struct Localization: @unchecked Sendable {
 /// development language and the fallback.
 public enum L10n {
     public static let development = "en"
-    static let resources = Bundle.module
+    /// WGCore's resource bundle, found where SwiftPM's generated `Bundle.module`
+    /// looks (the app's Contents/Resources first), but without its fatalError
+    /// when it is missing: the main bundle then stands in, and texts show as keys.
+    static let resources: Bundle = resourceBundle(in: [
+        Bundle.main.resourceURL, Bundle(for: BundleFinder.self).resourceURL, Bundle.main.bundleURL,
+    ]) ?? Bundle.main
+
+    static let resourceBundleName = "WGMulti_WGCore.bundle"
+    private final class BundleFinder {}
+
+    /// The first `WGMulti_WGCore.bundle` in `folders`.
+    static func resourceBundle(in folders: [URL?]) -> Bundle? {
+        folders.lazy.compactMap { $0.flatMap { Bundle(url: $0.appendingPathComponent(resourceBundleName)) } }.first
+    }
 
     /// The translations present, e.g. ["en", "fr"].
     public static var languages: [String] { resources.localizations.filter { $0 != "Base" }.sorted() }
