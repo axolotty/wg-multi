@@ -73,11 +73,11 @@
 "touchid.invalidated" = "Touch ID 密钥已无法使用：自启用以来指纹已更改。Touch ID 已停用；请通过“启用 Touch ID…”重新启用。";
 "touchid.sign_failed" = "Touch ID 签名失败。";
 "touchid.locked" = "尝试次数过多，Touch ID 已锁定。请输入登录密码以解锁（例如先锁定再解锁 Mac）。";
-"touchid.no_fingerprint" = "未录入指纹：请在“系统设置” › “触控 ID 与密码”中添加。";
+"touchid.no_fingerprint" = "未录入指纹：请在“系统设置” › “触控ID与密码”中添加。";
 "touchid.no_password" = "未设置登录密码：无法使用 Touch ID。";
 "touchid.unavailable" = "Touch ID 当前不可用（没有传感器、已停用或 Mac 已合盖）。";
 "touchid.not_recognized" = "未能识别指纹。";
-"touchid.second_prompt" = "Touch ID 会为同一操作要求第二次指纹：操作已停止。";
+"touchid.second_prompt" = "Touch ID 本将为同一操作再次要求指纹：操作已停止。";
 "touchid.blocker.missing" = "请先使用“安装辅助程序…”安装辅助程序。";
 "touchid.blocker.untrusted" = "安装不可信：请先重新安装辅助程序。";
 "touchid.blocker.outdated" = "已安装的辅助程序版本不同：请先使用“更新辅助程序…”进行更新。";
@@ -95,7 +95,7 @@
 /* Update checks */
 "update.refused.bundle_id" = "更新被拒绝：下载的 App 标识符错误。";
 "update.refused.version" = "更新被拒绝：下载的 App 版本与发布版本不符。";
-"update.refused.not_newer" = "更新被拒绝：下载的版本并不更新。";
+"update.refused.not_newer" = "更新被拒绝：下载的版本并不比当前版本新。";
 
 /* Messages of the root helper and installer (French originals; the app matches them) */
 "helper.invalid_name" = "隧道名称无效：“%@”（要求：1 到 15 个字符，取自 a-z A-Z 0-9 _ = + . -，不能以句点开头）";
@@ -137,13 +137,13 @@
 "helper.key_too_large" = "公钥过大（最多 %@ 字节）";
 "helper.key_unreadable" = "无法读取公钥（需要 PEM）";
 "helper.key_refused" = "公钥被拒绝：需要 P-256";
-"helper.key_save" = "无法存储密钥";
+"helper.key_save" = "无法保存密钥";
 "helper.key_delete" = "无法删除密钥";
 "helper.path_delete" = "无法删除 %@";
 "helper.not_enrolled" = "未启用 Touch ID";
 "helper.create_failed" = "无法创建：%@";
 "helper.challenge_gen" = "无法生成质询";
-"helper.challenge_save" = "无法存储质询";
+"helper.challenge_save" = "无法保存质询";
 "helper.no_challenge" = "没有待处理的质询：请重试";
 "helper.bad_challenge" = "质询无效";
 "helper.challenge_expired" = "质询已过期：请重试";
@@ -194,7 +194,7 @@
 "editor.title" = "编辑“%@”";
 "editor.name" = "名称：";
 "editor.name_placeholder" = "隧道名称";
-"editor.save" = "存储";
+"editor.save" = "保存";
 
 /* Alerts */
 "alert.action_failed" = "无法执行操作";
@@ -206,13 +206,13 @@
 "install.failed" = "安装失败。";
 "install.title" = "无法安装";
 "export.read_failed" = "无法读取配置。";
-"edit.busy.text" = "请先存储或取消对“%@”的更改。";
+"edit.busy.text" = "请先保存或取消对“%@”的更改。";
 "edit.busy.title" = "正在更改";
 "edit.failed.title" = "无法编辑“%@”";
 "edit.touchid" = "打开“%@”以进行编辑";
-"edit.save_failed" = "无法存储。";
+"edit.save_failed" = "无法保存。";
 "edit.touchid_save" = "更改“%@”";
-"edit.save_failed.title" = "无法存储“%@”";
+"edit.save_failed.title" = "无法保存“%@”";
 "export.failed.title" = "无法导出“%@”";
 "export.touchid" = "导出“%@”";
 "export.panel" = "此文件将包含隧道的私钥。";
@@ -230,14 +230,14 @@
 "delete.done.title" = "删除完成";
 "common.failures" = "失败：";
 "delete.incomplete.title" = "删除未完成";
-"touchid.turned_off" = "因此已在 App 中停用 Touch ID。如需再次使用，请选择“启用 Touch ID…”：将存储一个新的密钥（管理员密码）。";
+"touchid.turned_off" = "因此已在 App 中停用 Touch ID。如需再次使用，请选择“启用 Touch ID…”：将保存一个新的密钥（管理员密码）。";
 "touchid.continue_password" = "你可以使用管理员密码继续。";
 "touchid.use_password" = "使用密码";
 "touchid.enable_failed.title" = "无法启用 Touch ID";
 "touchid.unavailable.title" = "Touch ID 不可用";
 "touchid.key_create_failed" = "无法创建 Touch ID 密钥：%@。";
 "touchid.enable_failed" = "启用失败。";
-"touchid.key_save_failed" = "无法存储 Touch ID 密钥：%@。请再次尝试“启用 Touch ID…”。";
+"touchid.key_save_failed" = "无法保存 Touch ID 密钥：%@。请再次尝试“启用 Touch ID…”。";
 "touchid.enabled.text" = "导入、导出、编辑和删除隧道时将要求你的指纹，而不是管理员密码。";
 "touchid.enabled.title" = "Touch ID 已启用";
 "touchid.disable_failed" = "停用失败。";
