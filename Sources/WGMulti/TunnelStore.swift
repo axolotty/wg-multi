@@ -132,7 +132,7 @@ final class TunnelStore: ObservableObject {
     }
 
     func toggle(_ name: String) {
-        guard !busy, let row = tunnels.first(where: { $0.name == name }) else { return }
+        guard !busy, !quitting, let row = tunnels.first(where: { $0.name == name }) else { return }
         busy = true
         beginAction()
         let client = client
@@ -223,56 +223,73 @@ final class TunnelStore: ObservableObject {
 
     // MARK: Quit
 
-    private var quitting = false
+    /// A Quit is running (alert or downs): tunnels cannot be toggled meanwhile.
+    @Published private(set) var quitting = false
+
+    private static let statusLimit = 15.0
+    private static let downLimit = 30.0
 
     /// The menu's Quit. Active tunnels (fresh status) outlive the app, so ask
     /// first. Logout, shutdown and the updater's relaunch never come here.
     func quit() {
         guard !quitting else { return }
         quitting = true
-        let client = client
         Task {
-            let status = await Task.detached { try? client.status() }.value
-            let active = QuitGuard.activeNames(rows: tunnels, status: status)
-            guard case .ask(let prompt) = QuitGuard.decide(active: active) else {
-                return NSApplication.shared.terminate(nil)
-            }
-            let button = choose(title: prompt.title, lines: [prompt.text], buttons: prompt.buttons,
-                                escapeCancels: true)
-            switch QuitGuard.choice(button: button) {
-            case .cancel:
-                quitting = false
-            case .leaveOnAndQuit:
-                NSApplication.shared.terminate(nil)
-            case .turnOffAndQuit:
-                let wasBusy = busy
-                busy = true
-                beginAction()
-                // The state may have changed during the alert.
-                let now = await Task.detached { try? client.status() }.value
-                let names = now.map { QuitGuard.activeNames(rows: tunnels, status: $0) } ?? prompt.names
-                let results: [DownResult] = await Task.detached {
-                    names.map { name in
-                        do {
-                            try client.down(name)
-                            return .down(name)
-                        } catch {
-                            return .failed(name, reason: MenuModel.errorText(for: error) ?? L10n.tr("common.action_failed"))
-                        }
-                    }
-                }.value
-                let after = await Task.detached { try? client.status() }.value
-                await refresh()
-                if !wasBusy { busy = false }
-                let stillActive = after.map { QuitGuard.activeNames(rows: tunnels, status: $0) }
-                switch QuitGuard.afterDown(results, stillActive: stillActive) {
-                case .quit:
-                    NSApplication.shared.terminate(nil)
-                case .stayOpen(let title, let message, let menuMessage):
-                    quitting = false
-                    fail(message, title: title, menuMessage: menuMessage)
+            await runQuit()
+            quitting = false  // the app stayed open
+        }
+    }
+
+    /// `helper status`, nil when it fails or does not answer in time.
+    private func freshStatus() async -> [TunnelStatus]? {
+        let client = client
+        return await Deadline.run(seconds: Self.statusLimit) { try? client.status() } ?? nil
+    }
+
+    private func runQuit() async {
+        let active = QuitGuard.activeNames(rows: tunnels, status: await freshStatus())
+        guard case .ask(let prompt) = QuitGuard.decide(active: active) else {
+            return NSApplication.shared.terminate(nil)
+        }
+        let button = choose(title: prompt.title, lines: [prompt.text], buttons: prompt.buttons,
+                            escapeCancels: true)
+        switch QuitGuard.choice(button: button) {
+        case .cancel:
+            return
+        case .leaveOnAndQuit:
+            return NSApplication.shared.terminate(nil)
+        case .turnOffAndQuit:
+            break
+        }
+        let wasBusy = busy
+        busy = true
+        beginAction()
+        // The state may have changed during the alert.
+        let names = await freshStatus().map { QuitGuard.activeNames(rows: tunnels, status: $0) } ?? prompt.names
+        let client = client
+        var results: [DownResult] = []
+        for name in names {
+            let result = await Deadline.run(seconds: Self.downLimit) { () -> DownResult in
+                do {
+                    try client.down(name)
+                    return .down(name)
+                } catch {
+                    return .failed(name, reason: MenuModel.errorText(for: error) ?? L10n.tr("common.action_failed"))
                 }
             }
+            results.append(result ?? .timedOut(name))
+        }
+        let after = await freshStatus()
+        if !wasBusy { busy = false }
+        let stillActive = after.map { QuitGuard.activeNames(rows: tunnels, status: $0) }
+        switch QuitGuard.afterDown(results, stillActive: stillActive) {
+        case .quit:
+            NSApplication.shared.terminate(nil)
+        case .stayOpen(let title, let message, let menuMessage):
+            // Not awaited: a hung load must not keep Quit dead. The error stays
+            // (actionError) when the refresh lands.
+            Task { await refresh() }
+            fail(message, title: title, menuMessage: menuMessage)
         }
     }
 

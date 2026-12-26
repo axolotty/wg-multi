@@ -43,7 +43,7 @@ public struct ProcessRunner: CommandRunner {
     }
 }
 
-public struct TunnelStatus: Equatable {
+public struct TunnelStatus: Equatable, Sendable {
     public let name: String
     public let interface: String
     public let rx: UInt64
