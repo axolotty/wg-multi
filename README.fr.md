@@ -102,11 +102,11 @@ On peut sélectionner plusieurs tunnels (⌘ ou ⇧ clic). Boutons : « Importer
 
 Chaque tunnel actif tourne seul, dans un processus root, indépendant de l'app. Quand des tunnels sont actifs, « Quitter » demande d'abord :
 
-- « Désactiver et quitter » désactive tous les tunnels actifs (sans mot de passe), puis quitte. Si un tunnel ne peut pas être désactivé, l'app reste ouverte et indique lequel a échoué et pourquoi.
+- « Désactiver et quitter » désactive tous les tunnels actifs (sans mot de passe), vérifie de nouveau l'état, puis quitte. Si un tunnel est toujours actif (désactivation impossible, pas de réponse en 30 secondes, ou tunnel activé entre-temps), l'app reste ouverte et indique lequel et pourquoi.
 - « Laisser actifs et quitter » quitte en laissant les tunnels connectés.
 - « Annuler » garde l'app ouverte.
 
-Sauf si tu choisis de les désactiver, les tunnels restent actifs après la fermeture de WG-Multi. Un redémarrage du Mac les désactive tous. Quand tu rouvres WG-Multi, il affiche les tunnels toujours actifs, et tu peux les désactiver depuis le menu. La fermeture de session, l'extinction et le redémarrage de l'app après une mise à jour ne demandent jamais rien : pendant une mise à jour, les tunnels restent connectés.
+Sauf si tu choisis de les désactiver, les tunnels restent actifs après la fermeture de WG-Multi. Un redémarrage du Mac les désactive tous. Quand tu rouvres WG-Multi, il affiche les tunnels toujours actifs, et tu peux les désactiver depuis le menu. Seul « Quitter » dans le menu pose la question. La fermeture de session, l'extinction et le redémarrage de l'app après une mise à jour ne demandent jamais rien : pendant une mise à jour, les tunnels restent connectés.
 
 ## Touch ID
 

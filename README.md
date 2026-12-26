@@ -102,11 +102,11 @@ Several tunnels can be selected (⌘ or ⇧ click). Buttons: “Import…” (th
 
 Each active tunnel runs on its own, as a root process, independent of the app. When tunnels are active, “Quit” asks first:
 
-- “Turn Off and Quit” turns every active tunnel off (no password), then quits. If a tunnel cannot be turned off, the app stays open and says which one failed and why.
+- “Turn Off and Quit” turns every active tunnel off (no password), then checks the state again and quits. If a tunnel is still active (it could not be turned off, did not answer within 30 seconds, or came up meanwhile), the app stays open and says which one and why.
 - “Leave On and Quit” quits and leaves the tunnels connected.
 - “Cancel” keeps the app open.
 
-Unless you choose to turn them off, the tunnels keep running after WG-Multi quits. Restarting the Mac turns them all off. When you open WG-Multi again, it shows the tunnels that are still active, and you can turn them off from the menu. Logging out, shutting down and the restart after an update never ask: during an update, the tunnels stay connected.
+Unless you choose to turn them off, the tunnels keep running after WG-Multi quits. Restarting the Mac turns them all off. When you open WG-Multi again, it shows the tunnels that are still active, and you can turn them off from the menu. Only the menu's “Quit” asks. Logging out, shutting down and the restart after an update never do: during an update, the tunnels stay connected.
 
 ## Touch ID
 
