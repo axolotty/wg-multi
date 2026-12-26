@@ -199,10 +199,17 @@ final class TunnelStore: ObservableObject {
     /// Modal alert; true when the first button was chosen.
     @discardableResult
     private func present(title: String, lines: [String], buttons: [String]) -> Bool {
+        choose(title: title, lines: lines, buttons: buttons) == 0
+    }
+
+    /// Modal alert; the index of the button chosen. With `escapeCancels`, Escape
+    /// picks the last button.
+    private func choose(title: String, lines: [String], buttons: [String], escapeCancels: Bool = false) -> Int {
         let alert = NSAlert()
         alert.messageText = title
         alert.informativeText = lines.joined(separator: "\n")
         buttons.forEach { alert.addButton(withTitle: $0) }
+        if escapeCancels, buttons.count > 1 { alert.buttons.last?.keyEquivalent = "\u{1b}" }
         NSApp.activate(ignoringOtherApps: true)
         let mode = RunLoop.current.currentMode?.rawValue ?? "nil"
         conflictLog.notice("present before runModal title=\(title, privacy: .public) isActive=\(NSApp.isActive, privacy: .public) windows=\(NSApp.windows.count, privacy: .public) mode=\(mode, privacy: .public)")
@@ -211,7 +218,58 @@ final class TunnelStore: ObservableObject {
         bringWindowsToFront()
         let ms = Int(Date().timeIntervalSince(start) * 1000)
         conflictLog.notice("present after runModal response=\(response.rawValue, privacy: .public) ms=\(ms, privacy: .public)")
-        return response == .alertFirstButtonReturn
+        return response.rawValue - NSApplication.ModalResponse.alertFirstButtonReturn.rawValue
+    }
+
+    // MARK: Quit
+
+    private var quitting = false
+
+    /// The menu's Quit. Active tunnels (fresh status) outlive the app, so ask
+    /// first. Logout, shutdown and the updater's relaunch never come here.
+    func quit() {
+        guard !quitting else { return }
+        quitting = true
+        let client = client
+        Task {
+            let status = await Task.detached { try? client.status() }.value
+            let active = QuitGuard.activeNames(rows: tunnels, status: status)
+            guard case .ask(let prompt) = QuitGuard.decide(active: active) else {
+                return NSApplication.shared.terminate(nil)
+            }
+            let button = choose(title: prompt.title, lines: [prompt.text], buttons: prompt.buttons,
+                                escapeCancels: true)
+            switch QuitGuard.choice(button: button) {
+            case .cancel:
+                quitting = false
+            case .leaveOnAndQuit:
+                NSApplication.shared.terminate(nil)
+            case .turnOffAndQuit:
+                let wasBusy = busy
+                busy = true
+                beginAction()
+                let names = prompt.names
+                let results: [DownResult] = await Task.detached {
+                    names.map { name in
+                        do {
+                            try client.down(name)
+                            return .down(name)
+                        } catch {
+                            return .failed(name, reason: MenuModel.errorText(for: error) ?? L10n.tr("common.action_failed"))
+                        }
+                    }
+                }.value
+                await refresh()
+                if !wasBusy { busy = false }
+                switch QuitGuard.afterDown(results) {
+                case .quit:
+                    NSApplication.shared.terminate(nil)
+                case .stayOpen(let title, let message, let menuMessage):
+                    quitting = false
+                    fail(message, title: title, menuMessage: menuMessage)
+                }
+            }
+        }
     }
 
     func install() {

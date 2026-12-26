@@ -61,7 +61,7 @@ struct MenuView: View {
                     .disabled(updater.working)
             }
             Divider()
-            Button(L10n.tr("menu.quit")) { NSApplication.shared.terminate(nil) }
+            Button(L10n.tr("menu.quit")) { store.quit() }
         }
         .onAppear { Task { await store.refresh() } }
     }
