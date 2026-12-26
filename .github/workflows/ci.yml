@@ -39,5 +39,8 @@ jobs:
       - name: Update signing tests
         run: /bin/bash Tests/helper/test-sign-update.sh
 
+      - name: OpenSSL signing script tests
+        run: /bin/bash Tests/helper/test-sign-update-sh.sh
+
       - name: App build script tests
         run: /bin/bash Tests/helper/test-build-app.sh
