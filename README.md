@@ -63,7 +63,7 @@ Other menu items:
 - “Open the Configs Folder”
 - “Launch at Login”
 - “Check for Updates” (becomes “Update X.Y.Z Available…” when a newer version exists)
-- “Quit”
+- “Quit” (see “Quitting” below)
 
 ### Importing configurations
 
@@ -97,6 +97,16 @@ Several tunnels can be selected (⌘ or ⇧ click). Buttons: “Import…” (th
 ### Configurations folder
 
 `/etc/wireguard` is readable by root only: the Finder cannot show it. “Open the Configs Folder” explains this and offers to open `/etc`; to add a tunnel, use the import.
+
+### Quitting
+
+Each active tunnel runs on its own, as a root process, independent of the app. When tunnels are active, “Quit” asks first:
+
+- “Turn Off and Quit” turns every active tunnel off (no password), then quits. If a tunnel cannot be turned off, the app stays open and says which one failed and why.
+- “Leave On and Quit” quits and leaves the tunnels connected.
+- “Cancel” keeps the app open.
+
+Unless you choose to turn them off, the tunnels keep running after WG-Multi quits. Restarting the Mac turns them all off. When you open WG-Multi again, it shows the tunnels that are still active, and you can turn them off from the menu. Logging out, shutting down and the restart after an update never ask: during an update, the tunnels stay connected.
 
 ## Touch ID
 

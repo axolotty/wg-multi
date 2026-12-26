@@ -63,7 +63,7 @@ Autres entrées du menu :
 - « Ouvrir le dossier des configs »
 - « Lancer au démarrage »
 - « Rechercher les mises à jour » (devient « Mise à jour X.Y.Z disponible… » quand une version plus récente existe)
-- « Quitter »
+- « Quitter » (voir ci-dessous)
 
 ### Importer des configurations
 
@@ -97,6 +97,16 @@ On peut sélectionner plusieurs tunnels (⌘ ou ⇧ clic). Boutons : « Importer
 ### Dossier des configurations
 
 `/etc/wireguard` est lisible uniquement par root : le Finder ne peut pas l'afficher. « Ouvrir le dossier des configs » explique cela et propose d'ouvrir `/etc` ; pour ajouter un tunnel, utilise l'import.
+
+### Quitter
+
+Chaque tunnel actif tourne seul, dans un processus root, indépendant de l'app. Quand des tunnels sont actifs, « Quitter » demande d'abord :
+
+- « Désactiver et quitter » désactive tous les tunnels actifs (sans mot de passe), puis quitte. Si un tunnel ne peut pas être désactivé, l'app reste ouverte et indique lequel a échoué et pourquoi.
+- « Laisser actifs et quitter » quitte en laissant les tunnels connectés.
+- « Annuler » garde l'app ouverte.
+
+Sauf si tu choisis de les désactiver, les tunnels restent actifs après la fermeture de WG-Multi. Un redémarrage du Mac les désactive tous. Quand tu rouvres WG-Multi, il affiche les tunnels toujours actifs, et tu peux les désactiver depuis le menu. La fermeture de session, l'extinction et le redémarrage de l'app après une mise à jour ne demandent jamais rien : pendant une mise à jour, les tunnels restent connectés.
 
 ## Touch ID
 
