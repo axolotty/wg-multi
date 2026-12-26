@@ -186,6 +186,8 @@
 "quit.leave_on" = "有効のまま終了";
 "quit.failed.title" = "一部のトンネルを無効にできませんでした";
 "quit.failed.text" = "WG-Multiは終了していません。";
+"quit.still_active" = "まだ有効です";
+"quit.timed_out" = "応答がありません";
 
 /* Windows */
 "manage.title" = "トンネルの管理";

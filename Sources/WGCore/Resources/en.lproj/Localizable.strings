@@ -186,6 +186,8 @@
 "quit.leave_on" = "Leave On and Quit";
 "quit.failed.title" = "Could not turn off every tunnel";
 "quit.failed.text" = "WG-Multi is still open.";
+"quit.still_active" = "still active";
+"quit.timed_out" = "no response";
 
 /* Windows */
 "manage.title" = "Manage Tunnels";

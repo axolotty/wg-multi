@@ -248,7 +248,9 @@ final class TunnelStore: ObservableObject {
                 let wasBusy = busy
                 busy = true
                 beginAction()
-                let names = prompt.names
+                // The state may have changed during the alert.
+                let now = await Task.detached { try? client.status() }.value
+                let names = now.map { QuitGuard.activeNames(rows: tunnels, status: $0) } ?? prompt.names
                 let results: [DownResult] = await Task.detached {
                     names.map { name in
                         do {
@@ -259,9 +261,11 @@ final class TunnelStore: ObservableObject {
                         }
                     }
                 }.value
+                let after = await Task.detached { try? client.status() }.value
                 await refresh()
                 if !wasBusy { busy = false }
-                switch QuitGuard.afterDown(results) {
+                let stillActive = after.map { QuitGuard.activeNames(rows: tunnels, status: $0) }
+                switch QuitGuard.afterDown(results, stillActive: stillActive) {
                 case .quit:
                     NSApplication.shared.terminate(nil)
                 case .stayOpen(let title, let message, let menuMessage):

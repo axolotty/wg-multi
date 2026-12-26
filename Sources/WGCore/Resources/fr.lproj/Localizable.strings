@@ -186,6 +186,8 @@
 "quit.leave_on" = "Laisser actifs et quitter";
 "quit.failed.title" = "Désactivation incomplète";
 "quit.failed.text" = "WG-Multi reste ouvert.";
+"quit.still_active" = "toujours actif";
+"quit.timed_out" = "pas de réponse";
 
 /* Windows */
 "manage.title" = "Gérer les tunnels";

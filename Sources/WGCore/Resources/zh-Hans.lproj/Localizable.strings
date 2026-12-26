@@ -186,6 +186,8 @@
 "quit.leave_on" = "保持启用并退出";
 "quit.failed.title" = "未能停用所有隧道";
 "quit.failed.text" = "WG-Multi 仍保持打开。";
+"quit.still_active" = "仍处于启用状态";
+"quit.timed_out" = "无响应";
 
 /* Windows */
 "manage.title" = "管理隧道";

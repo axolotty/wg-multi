@@ -80,38 +80,63 @@ private func status(_ name: String) -> TunnelStatus {
 
 // MARK: After the downs
 
-@Test func quitsWhenEveryDownSucceeded() {
-    #expect(QuitGuard.afterDown([.down("a"), .down("b")]) == .quit)
-    #expect(QuitGuard.afterDown([]) == .quit)
+private func report(_ outcome: QuitOutcome) -> (title: String, message: String, menu: String)? {
+    guard case .stayOpen(let t, let m, let mm) = outcome else {
+        Issue.record("expected stayOpen, got \(outcome)")
+        return nil
+    }
+    return (t, m, mm)
+}
+
+@Test func quitsWhenEveryTunnelIsDown() {
+    #expect(QuitGuard.afterDown([.down("a"), .down("b")], stillActive: []) == .quit)
+    #expect(QuitGuard.afterDown([], stillActive: []) == .quit)
+}
+
+@Test func ignoresAFailedDownOfATunnelNoLongerActive() {
+    // "b" dropped during the alert: its down failed, but it is off.
+    #expect(QuitGuard.afterDown([.down("a"), .failed("b", reason: "boom")], stillActive: []) == .quit)
 }
 
 @Test(.fr) func staysOpenAndReportsFailures() {
-    let outcome = QuitGuard.afterDown([.down("a"), .failed("b", reason: "boom"), .failed("c", reason: "bang")])
-    guard case .stayOpen(let title, let message, let menuMessage) = outcome else {
-        Issue.record("expected stayOpen")
-        return
-    }
-    #expect(title == "Désactivation incomplète")
-    #expect(message == "WG-Multi reste ouvert.\nÉchecs :\nb : boom\nc : bang")
-    #expect(menuMessage == "2 tunnels non désactivés (détails dans l'alerte)")
+    let outcome = QuitGuard.afterDown([.down("a"), .failed("b", reason: "boom"), .failed("c", reason: "bang")],
+                                      stillActive: ["b", "c"])
+    guard let r = report(outcome) else { return }
+    #expect(r.title == "Désactivation incomplète")
+    #expect(r.message == "WG-Multi reste ouvert.\nÉchecs :\nb : boom\nc : bang")
+    #expect(r.menu == "2 tunnels non désactivés (détails dans l'alerte)")
+}
+
+@Test(.fr) func aTunnelStillActiveIsAFailure() {
+    // "a" went down but is up again; "n" came up after the alert.
+    guard let r = report(QuitGuard.afterDown([.down("a")], stillActive: ["a", "n"])) else { return }
+    #expect(r.message == "WG-Multi reste ouvert.\nÉchecs :\na : toujours actif\nn : toujours actif")
+    #expect(r.menu == "2 tunnels non désactivés (détails dans l'alerte)")
+}
+
+@Test(.fr) func unknownStateAfterTheDownsUsesTheirResults() {
+    #expect(QuitGuard.afterDown([.down("a")], stillActive: nil) == .quit)
+    guard let r = report(QuitGuard.afterDown([.down("a"), .failed("b", reason: "boom")], stillActive: nil)) else { return }
+    #expect(r.message == "WG-Multi reste ouvert.\nÉchecs :\nb : boom")
+}
+
+@Test(.fr) func aTimedOutDownIsAFailure() {
+    #expect(DownResult.timedOut("x") == .failed("x", reason: "pas de réponse"))
+    guard let r = report(QuitGuard.afterDown([.timedOut("x")], stillActive: ["x"])) else { return }
+    #expect(r.message == "WG-Multi reste ouvert.\nÉchecs :\nx : pas de réponse")
 }
 
 @Test(.en) func englishFailureReport() {
-    let outcome = QuitGuard.afterDown([.failed("b", reason: "boom")])
-    guard case .stayOpen(let title, let message, let menuMessage) = outcome else {
-        Issue.record("expected stayOpen")
-        return
-    }
-    #expect(title == "Could not turn off every tunnel")
-    #expect(message == "WG-Multi is still open.\nFailures:\nb: boom")
-    #expect(menuMessage == "1 tunnel not turned off (details in the alert)")
+    guard let r = report(QuitGuard.afterDown([.failed("b", reason: "boom"), .down("c")],
+                                             stillActive: ["b", "c"])) else { return }
+    #expect(r.title == "Could not turn off every tunnel")
+    #expect(r.message == "WG-Multi is still open.\nFailures:\nb: boom\nc: still active")
+    #expect(r.menu == "2 tunnels not turned off (details in the alert)")
+    #expect(DownResult.timedOut("x") == .failed("x", reason: "no response"))
 }
 
 @Test func failureListIsCapped() {
-    let many = (1...20).map { DownResult.failed("t\($0)", reason: "x") }
-    guard case .stayOpen(_, let message, _) = QuitGuard.afterDown(many) else {
-        Issue.record("expected stayOpen")
-        return
-    }
-    #expect(message.split(separator: "\n").count == 2 + 15 + 1)
+    let names = (1...20).map { "t\($0)" }
+    guard let r = report(QuitGuard.afterDown(names.map { .failed($0, reason: "x") }, stillActive: names)) else { return }
+    #expect(r.message.split(separator: "\n").count == 2 + 15 + 1)
 }

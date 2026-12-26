@@ -186,6 +186,8 @@
 "quit.leave_on" = "Aktiv lassen und beenden";
 "quit.failed.title" = "Nicht alle Tunnel deaktiviert";
 "quit.failed.text" = "WG-Multi bleibt geöffnet.";
+"quit.still_active" = "noch aktiv";
+"quit.timed_out" = "keine Antwort";
 
 /* Windows */
 "manage.title" = "Tunnel verwalten";

@@ -23,6 +23,11 @@ public enum QuitChoice: Equatable, Sendable {
 public enum DownResult: Equatable, Sendable {
     case down(String)
     case failed(String, reason: String)
+
+    /// The down did not answer in time.
+    public static func timedOut(_ name: String) -> DownResult {
+        .failed(name, reason: L10n.tr("quit.timed_out"))
+    }
 }
 
 public enum QuitOutcome: Equatable, Sendable {
@@ -66,10 +71,20 @@ public enum QuitGuard {
         }
     }
 
-    public static func afterDown(_ results: [DownResult]) -> QuitOutcome {
-        let failures: [String] = results.compactMap {
-            if case .failed(let name, let reason) = $0 { return L10n.tr("common.item_reason", name, reason) }
-            return nil
+    /// `stillActive` comes from a status read after the downs. A tunnel still up
+    /// is a failure (a down that went wrong, or one that came up meanwhile); a
+    /// failed down of a tunnel now off is not. With no status (nil), the downs'
+    /// own results decide.
+    public static func afterDown(_ results: [DownResult], stillActive: [String]?) -> QuitOutcome {
+        var reasons: [String: String] = [:]
+        var failedNames: [String] = []
+        for case .failed(let name, let reason) in results {
+            reasons[name] = reason
+            failedNames.append(name)
+        }
+        let failing = stillActive ?? failedNames
+        let failures = failing.map {
+            L10n.tr("common.item_reason", $0, reasons[$0] ?? L10n.tr("quit.still_active"))
         }
         guard !failures.isEmpty else { return .quit }
         let message = ([L10n.tr("quit.failed.text"), L10n.tr("common.failures")] + Importer.capped(failures))
