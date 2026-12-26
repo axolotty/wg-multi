@@ -181,6 +181,12 @@
 "menu.check_updates" = "Buscar actualizaciones";
 "menu.quit" = "Salir";
 
+/* Quit */
+"quit.turn_off" = "Desactivar y salir";
+"quit.leave_on" = "Dejar activos y salir";
+"quit.failed.title" = "No se han podido desactivar todos los túneles";
+"quit.failed.text" = "WG-Multi sigue abierto.";
+
 /* Windows */
 "manage.title" = "Gestionar túneles";
 "manage.column.name" = "Nombre";

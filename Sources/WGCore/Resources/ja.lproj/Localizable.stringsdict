@@ -152,5 +152,48 @@
 			<string>%lld個のトンネルをインポートしました。</string>
 		</dict>
 	</dict>
+	<!-- Quit -->
+	<key>quit.active.title</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>other</key>
+			<string>%lld個のトンネルが有効です</string>
+		</dict>
+	</dict>
+	<key>quit.active.text</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>other</key>
+			<string>終了する前に無効にしますか？無効にしない場合、WG-Multiを終了した後も接続されたままになります。</string>
+		</dict>
+	</dict>
+	<key>quit.failure_summary</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>other</key>
+			<string>%lld個のトンネルを無効にできませんでした（詳細はアラートを参照）</string>
+		</dict>
+	</dict>
 </dict>
 </plist>

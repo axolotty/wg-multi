@@ -181,6 +181,12 @@
 "menu.check_updates" = "检查更新";
 "menu.quit" = "退出";
 
+/* Quit */
+"quit.turn_off" = "停用并退出";
+"quit.leave_on" = "保持启用并退出";
+"quit.failed.title" = "未能停用所有隧道";
+"quit.failed.text" = "WG-Multi 仍保持打开。";
+
 /* Windows */
 "manage.title" = "管理隧道";
 "manage.column.name" = "名称";

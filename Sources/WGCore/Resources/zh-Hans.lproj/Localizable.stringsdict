@@ -152,5 +152,48 @@
 			<string>已导入 %lld 个隧道。</string>
 		</dict>
 	</dict>
+	<!-- Quit -->
+	<key>quit.active.title</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>other</key>
+			<string>%lld 个隧道已启用</string>
+		</dict>
+	</dict>
+	<key>quit.active.text</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>other</key>
+			<string>要在退出前停用吗？否则退出 WG-Multi 后它们仍会保持连接。</string>
+		</dict>
+	</dict>
+	<key>quit.failure_summary</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>other</key>
+			<string>%lld 个隧道未停用（详情见提醒）</string>
+		</dict>
+	</dict>
 </dict>
 </plist>

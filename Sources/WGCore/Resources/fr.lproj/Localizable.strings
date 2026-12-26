@@ -181,6 +181,12 @@
 "menu.check_updates" = "Rechercher les mises à jour";
 "menu.quit" = "Quitter";
 
+/* Quit */
+"quit.turn_off" = "Désactiver et quitter";
+"quit.leave_on" = "Laisser actifs et quitter";
+"quit.failed.title" = "Désactivation incomplète";
+"quit.failed.text" = "WG-Multi reste ouvert.";
+
 /* Windows */
 "manage.title" = "Gérer les tunnels";
 "manage.column.name" = "Nom";

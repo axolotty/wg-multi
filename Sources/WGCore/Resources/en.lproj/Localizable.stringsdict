@@ -172,5 +172,54 @@
 			<string>%lld tunnels imported.</string>
 		</dict>
 	</dict>
+	<!-- Quit -->
+	<key>quit.active.title</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld tunnel is active</string>
+			<key>other</key>
+			<string>%lld tunnels are active</string>
+		</dict>
+	</dict>
+	<key>quit.active.text</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>Turn it off before quitting? Otherwise it stays connected after WG-Multi quits.</string>
+			<key>other</key>
+			<string>Turn them off before quitting? Otherwise they stay connected after WG-Multi quits.</string>
+		</dict>
+	</dict>
+	<key>quit.failure_summary</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld tunnel not turned off (details in the alert)</string>
+			<key>other</key>
+			<string>%lld tunnels not turned off (details in the alert)</string>
+		</dict>
+	</dict>
 </dict>
 </plist>

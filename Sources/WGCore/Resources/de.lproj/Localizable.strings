@@ -181,6 +181,12 @@
 "menu.check_updates" = "Nach Updates suchen";
 "menu.quit" = "Beenden";
 
+/* Quit */
+"quit.turn_off" = "Deaktivieren und beenden";
+"quit.leave_on" = "Aktiv lassen und beenden";
+"quit.failed.title" = "Nicht alle Tunnel deaktiviert";
+"quit.failed.text" = "WG-Multi bleibt geöffnet.";
+
 /* Windows */
 "manage.title" = "Tunnel verwalten";
 "manage.column.name" = "Name";

@@ -181,6 +181,12 @@
 "menu.check_updates" = "Check for Updates";
 "menu.quit" = "Quit";
 
+/* Quit */
+"quit.turn_off" = "Turn Off and Quit";
+"quit.leave_on" = "Leave On and Quit";
+"quit.failed.title" = "Could not turn off every tunnel";
+"quit.failed.text" = "WG-Multi is still open.";
+
 /* Windows */
 "manage.title" = "Manage Tunnels";
 "manage.column.name" = "Name";

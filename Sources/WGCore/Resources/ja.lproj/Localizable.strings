@@ -181,6 +181,12 @@
 "menu.check_updates" = "アップデートを確認";
 "menu.quit" = "終了";
 
+/* Quit */
+"quit.turn_off" = "無効にして終了";
+"quit.leave_on" = "有効のまま終了";
+"quit.failed.title" = "一部のトンネルを無効にできませんでした";
+"quit.failed.text" = "WG-Multiは終了していません。";
+
 /* Windows */
 "manage.title" = "トンネルの管理";
 "manage.column.name" = "名前";

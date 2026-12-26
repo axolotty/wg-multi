@@ -172,5 +172,54 @@
 			<string>%lld Tunnel importiert.</string>
 		</dict>
 	</dict>
+	<!-- Quit -->
+	<key>quit.active.title</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld Tunnel ist aktiv</string>
+			<key>other</key>
+			<string>%lld Tunnel sind aktiv</string>
+		</dict>
+	</dict>
+	<key>quit.active.text</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>Möchtest du ihn vor dem Beenden deaktivieren? Sonst bleibt er verbunden, auch nachdem WG-Multi beendet wurde.</string>
+			<key>other</key>
+			<string>Möchtest du sie vor dem Beenden deaktivieren? Sonst bleiben sie verbunden, auch nachdem WG-Multi beendet wurde.</string>
+		</dict>
+	</dict>
+	<key>quit.failure_summary</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld Tunnel nicht deaktiviert (Details in der Meldung)</string>
+			<key>other</key>
+			<string>%lld Tunnel nicht deaktiviert (Details in der Meldung)</string>
+		</dict>
+	</dict>
 </dict>
 </plist>
