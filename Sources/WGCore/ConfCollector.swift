@@ -30,12 +30,15 @@ public enum ConfCollector {
         case tempDirFailed, extractionFailed
         /// Too many entries or too many bytes once extracted (see the limits below).
         case tooLarge
+        /// Not a regular file (a FIFO or a device would block zipinfo and ditto).
+        case notRegular
 
         public var message: String {
             switch self {
             case .tempDirFailed: return L10n.tr("import.zip.temp_failed")
             case .extractionFailed: return L10n.tr("import.zip.unreadable")
             case .tooLarge: return L10n.tr("import.zip.too_large")
+            case .notRegular: return L10n.tr("import.skip.not_regular")
             }
         }
     }
@@ -102,6 +105,11 @@ public enum ConfCollector {
     public static func readZip(
         _ zip: URL, runner: CommandRunner = ProcessRunner(), onTempDir: ((URL) -> Void)? = nil
     ) throws -> (confs: [CollectedConf], skipped: [SkippedFile]) {
+        // A FIFO or a device would block zipinfo and ditto for ever; an unknown
+        // size is refused too (fail closed).
+        let values = try? zip.resourceValues(forKeys: [.isRegularFileKey, .fileSizeKey])
+        guard values?.isRegularFile == true, let size = values?.fileSize else { throw ZipError.notRegular }
+        guard size <= zipMaxBytes else { throw ZipError.tooLarge }
         let template = FileManager.default.temporaryDirectory
             .appendingPathComponent("wg-multi-zip.XXXXXX").path
         var buffer = Array(template.utf8CString)
@@ -110,8 +118,6 @@ public enum ConfCollector {
         defer { removeTree(dir) }
         guard chmod(dir.path, 0o700) == 0 else { throw ZipError.tempDirFailed }
         onTempDir?(dir)
-        let size = (try? zip.resourceValues(forKeys: [.fileSizeKey]))?.fileSize ?? 0
-        guard size <= zipMaxBytes else { throw ZipError.tooLarge }
         if let declared = declaredTotals(zipinfoOutput: runner.run("/usr/bin/zipinfo", ["-t", zip.path], stdin: nil)),
            declared.entries > zipMaxEntries || declared.bytes > zipMaxBytes {
             throw ZipError.tooLarge

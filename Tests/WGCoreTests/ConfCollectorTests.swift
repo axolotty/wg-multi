@@ -206,3 +206,16 @@ private func expectTooLarge(_ zip: URL) throws {
     let r = try ConfCollector.readZip(zip)
     #expect(r.confs.count == 200)
 }
+
+@Test(.fr) func zipThatIsNotARegularFileIsRefused() throws {
+    let work = try makeDir("fifo")
+    defer { try? FileManager.default.removeItem(at: work) }
+    let fifo = work.appendingPathComponent("trap.zip")
+    #expect(mkfifo(fifo.path, 0o600) == 0)
+    // zipinfo or ditto would block forever on a FIFO: refused before either runs.
+    #expect(throws: ConfCollector.ZipError.notRegular) { try ConfCollector.readZip(fifo) }
+    #expect(ConfCollector.ZipError.notRegular.message == "Fichier ordinaire attendu.")
+    #expect(throws: ConfCollector.ZipError.notRegular) {
+        try ConfCollector.readZip(work.appendingPathComponent("missing.zip"))
+    }
+}
