@@ -10,8 +10,10 @@ on:
 permissions: {}
 
 # One release run per tag at a time; a running release is never cancelled.
+# A dry run (workflow_dispatch) has its own group: it never takes the place
+# of a pending tag-push run.
 concurrency:
-  group: release-${{ github.ref }}
+  group: release-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: false
 
 defaults:
