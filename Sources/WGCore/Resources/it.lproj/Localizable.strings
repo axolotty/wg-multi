@@ -70,6 +70,8 @@
 "client.unreadable_reply" = "Risposta illeggibile dall'assistente";
 "client.invalid_name" = "Nome del tunnel non valido: %@";
 "client.unreadable_config" = "Configurazione illeggibile: %@";
+"refresh.timed_out" = "L'assistente non risponde: lo stato mostrato potrebbe non essere aggiornato.";
+"toggle.timed_out" = "“%@” è ancora in corso dopo 45 secondi. Il prossimo aggiornamento mostrerà il suo stato reale.";
 "keychain.denied" = "accesso al portachiavi negato";
 "keychain.not_found" = "tunnel non trovato nel portachiavi";
 "keychain.other" = "impossibile leggere il portachiavi (codice %lld)";

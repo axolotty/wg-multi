@@ -221,3 +221,11 @@ private func countingClient(_ r: CountingRunner) -> HelperClient {
     r.results["list"] = (1, "", "oups")
     #expect(MenuModel.load(client: countingClient(r), reusing: nil).configCache == nil)
 }
+
+@Test(.fr) func timeoutTextsAndLimits() {
+    #expect(MenuModel.refreshLimit == 15)
+    #expect(MenuModel.upDownLimit == 45)
+    #expect(MenuModel.refreshTimedOutText == "L'assistant ne répond pas : l'état affiché n'est peut-être plus à jour.")
+    #expect(MenuModel.upDownTimedOutText("home")
+        == "« home » est toujours en cours après 45 secondes. Le prochain rafraîchissement montrera son état réel.")
+}

@@ -70,6 +70,8 @@
 "client.unreadable_reply" = "Unreadable reply from the helper";
 "client.invalid_name" = "Invalid tunnel name: %@";
 "client.unreadable_config" = "Unreadable configuration: %@";
+"refresh.timed_out" = "The helper is not answering: the state shown may be out of date.";
+"toggle.timed_out" = "“%@” is still in progress after 45 seconds. The next refresh will show its real state.";
 "keychain.denied" = "keychain access denied";
 "keychain.not_found" = "tunnel not found in the keychain";
 "keychain.other" = "cannot read the keychain (code %lld)";

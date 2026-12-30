@@ -70,6 +70,8 @@
 "client.unreadable_reply" = "无法读取辅助程序的回复";
 "client.invalid_name" = "隧道名称无效：%@";
 "client.unreadable_config" = "无法读取配置：%@";
+"refresh.timed_out" = "助手没有响应：显示的状态可能不是最新的。";
+"toggle.timed_out" = "“%@”在 45 秒后仍在进行中。下次刷新将显示其实际状态。";
 "keychain.denied" = "钥匙串访问被拒绝";
 "keychain.not_found" = "在钥匙串中找不到隧道";
 "keychain.other" = "无法读取钥匙串（代码 %lld）";

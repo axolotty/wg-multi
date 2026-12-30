@@ -63,6 +63,7 @@ struct MenuView: View {
             Divider()
             Button(L10n.tr("menu.quit")) { store.quit() }
         }
-        .onAppear { Task { await store.refresh() } }
+        // Opening the menu: list and status, configs only if the list changed.
+        .onAppear { Task { await store.refresh(full: false) } }
     }
 }

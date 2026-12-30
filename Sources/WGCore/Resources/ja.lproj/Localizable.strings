@@ -70,6 +70,8 @@
 "client.unreadable_reply" = "ヘルパーの応答を読み取れません";
 "client.invalid_name" = "トンネル名が無効です：%@";
 "client.unreadable_config" = "構成を読み取れません：%@";
+"refresh.timed_out" = "ヘルパーが応答しません。表示されている状態は最新でない可能性があります。";
+"toggle.timed_out" = "「%@」は45秒経ってもまだ処理中です。次回の更新で実際の状態が表示されます。";
 "keychain.denied" = "キーチェーンへのアクセスが拒否されました";
 "keychain.not_found" = "キーチェーンにトンネルが見つかりません";
 "keychain.other" = "キーチェーンを読み取れません（コード %lld）";

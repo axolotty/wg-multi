@@ -70,6 +70,8 @@
 "client.unreadable_reply" = "Unlesbare Antwort des Hilfsprogramms";
 "client.invalid_name" = "Ungültiger Tunnelname: %@";
 "client.unreadable_config" = "Unlesbare Konfiguration: %@";
+"refresh.timed_out" = "Der Helfer antwortet nicht: Der angezeigte Status ist möglicherweise veraltet.";
+"toggle.timed_out" = "„%@“ läuft nach 45 Sekunden noch. Die nächste Aktualisierung zeigt den tatsächlichen Status.";
 "keychain.denied" = "Zugriff auf den Schlüsselbund verweigert";
 "keychain.not_found" = "Tunnel nicht im Schlüsselbund gefunden";
 "keychain.other" = "Schlüsselbund kann nicht gelesen werden (Code %lld)";

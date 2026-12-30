@@ -70,6 +70,8 @@
 "client.unreadable_reply" = "Réponse du helper illisible";
 "client.invalid_name" = "Nom de tunnel invalide : %@";
 "client.unreadable_config" = "Configuration illisible : %@";
+"refresh.timed_out" = "L'assistant ne répond pas : l'état affiché n'est peut-être plus à jour.";
+"toggle.timed_out" = "« %@ » est toujours en cours après 45 secondes. Le prochain rafraîchissement montrera son état réel.";
 "keychain.denied" = "accès refusé au trousseau";
 "keychain.not_found" = "tunnel introuvable dans le trousseau";
 "keychain.other" = "lecture du trousseau impossible (code %lld)";

@@ -129,6 +129,17 @@ public enum MenuModel {
         }
     }
 
+    /// Seconds a load (list, status, show) may take before its result is dropped.
+    public static let refreshLimit = 15.0
+    /// Seconds an up or down may take (wg-quick may wait on DNS for an Endpoint).
+    public static let upDownLimit = 45.0
+
+    /// The load did not answer within `refreshLimit`.
+    public static var refreshTimedOutText: String { L10n.tr("refresh.timed_out") }
+
+    /// The up or down of `name` did not answer within `upDownLimit`.
+    public static func upDownTimedOutText(_ name: String) -> String { L10n.tr("toggle.timed_out", name) }
+
     public static func installResources(resourceURL: URL?) -> InstallResources? {
         guard let base = resourceURL else { return nil }
         return InstallResources(

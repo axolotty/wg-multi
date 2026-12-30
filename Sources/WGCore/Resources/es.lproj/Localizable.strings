@@ -70,6 +70,8 @@
 "client.unreadable_reply" = "Respuesta ilegible del asistente";
 "client.invalid_name" = "Nombre de túnel no válido: %@";
 "client.unreadable_config" = "Configuración ilegible: %@";
+"refresh.timed_out" = "El asistente no responde: es posible que el estado mostrado no esté actualizado.";
+"toggle.timed_out" = "“%@” sigue en curso después de 45 segundos. La próxima actualización mostrará su estado real.";
 "keychain.denied" = "acceso al llavero denegado";
 "keychain.not_found" = "túnel no encontrado en el llavero";
 "keychain.other" = "no se puede leer el llavero (código %lld)";

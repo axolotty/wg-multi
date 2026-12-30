@@ -29,8 +29,11 @@ final class TunnelStore: ObservableObject {
     private var loadError: String?
     /// Configs of the tunnels active at the last load.
     private var activeConfigs: [String: WGConfig] = [:]
+    /// Configs of every tunnel at the last load, reused by light refreshes.
+    private var configCache: ConfigCache?
 
-    /// Refresh now, then every 30 s (keeps the menu-bar icon current).
+    /// Refresh now, then every 30 s (keeps the menu-bar icon current). The
+    /// ticks are light: `list` and `status`, configs only when the list changed.
     func startPolling() {
         guard polling == nil else { return }
         // Before any staging: folders left by a crash during an admin prompt.
@@ -38,18 +41,32 @@ final class TunnelStore: ObservableObject {
         checkInstalledFiles()
         polling = Task { [weak self] in
             while !Task.isCancelled {
-                await self?.refresh()
+                await self?.refresh(full: false)
                 try? await Task.sleep(nanoseconds: 30_000_000_000)
             }
         }
     }
 
-    func refresh() async {
+    /// `full` reads every config again (after an action that may change them, or
+    /// when the manager opens); otherwise the configs of the last load are reused
+    /// while the list of names stays the same. A load that does not answer in
+    /// `MenuModel.refreshLimit` is dropped: the rows stay, with a note.
+    func refresh(full: Bool = true) async {
         generation += 1
         let mine = generation
         let client = client
-        let snapshot = await Task.detached { MenuModel.load(client: client) }.value
+        // Dropped now, so that a light refresh started meanwhile reads them too.
+        if full { configCache = nil }
+        let cache = configCache
+        let snapshot = await Deadline.run(seconds: MenuModel.refreshLimit) {
+            MenuModel.load(client: client, reusing: cache)
+        }
         guard mine == generation else { return }  // a newer refresh supersedes this one
+        guard let snapshot else {
+            loadError = MenuModel.refreshTimedOutText
+            lastError = actionError ?? loadError
+            return
+        }
         apply(snapshot)
     }
 
@@ -65,7 +82,7 @@ final class TunnelStore: ObservableObject {
         guard mine == generation else { return }  // a full refresh came meanwhile
         switch trafficTicker.decide(rows: tunnels, status: status, now: Date()) {
         case .update(let rows): if rows != tunnels { tunnels = rows }
-        case .fullRefresh: await refresh()
+        case .fullRefresh: await refresh(full: false)
         case .nothing: break
         }
     }
@@ -76,6 +93,7 @@ final class TunnelStore: ObservableObject {
         let needsInstall = s.setup == .helperMissing || s.setup == .untrusted
         tunnels = s.rows
         activeConfigs = s.activeConfigs
+        configCache = s.configCache
         setup = (needsInstall && !Self.resourcesExist(resources)) ? .toolsMissing : s.setup
         loadError = s.error
         lastError = actionError ?? s.error
@@ -137,34 +155,43 @@ final class TunnelStore: ObservableObject {
         beginAction()
         let client = client
         let wasActive = row.active
-        let active = activeConfigs
         Task {
             if !wasActive {
-                let proceed = await confirmUp(name, client: client, active: active)
+                let proceed = await confirmUp(name, client: client)
                 if !proceed {
                     busy = false
                     return
                 }
             }
-            let failure: String? = await Task.detached {
+            // A hung wg-quick (an Endpoint whose name does not resolve) must not
+            // keep the menu busy: past the limit, its late result is dropped.
+            let outcome: String?? = await Deadline.run(seconds: MenuModel.upDownLimit) {
                 do {
                     if wasActive { try client.down(name) } else { try client.up(name) }
                     return nil
                 } catch {
                     return MenuModel.errorText(for: error) ?? L10n.tr("common.action_failed")
                 }
-            }.value
-            await refresh()
+            }
+            let failure = outcome ?? MenuModel.upDownTimedOutText(name)
+            // up and down change neither the list nor the configs.
+            await refresh(full: false)
             busy = false
             if let failure { fail(failure, title: L10n.tr("alert.action_failed_named", name)) }
         }
     }
 
     /// Checks conflicts before up. Returns false when the tunnel must not go up.
-    private func confirmUp(_ name: String, client: HelperClient, active: [String: WGConfig]) async -> Bool {
-        let result: Result<ConflictReport, Error> = await Task.detached {
+    /// The active tunnels come from a fresh status (the last refresh may be 30 s
+    /// old), their configs from the cache or `show`.
+    private func confirmUp(_ name: String, client: HelperClient) async -> Bool {
+        let (cache, lastLoad) = (configCache, activeConfigs)
+        let checked: Result<ConflictReport, Error>? = await Deadline.run(seconds: MenuModel.refreshLimit) {
             do {
                 let candidate = try client.config(name)
+                let active = ConflictChecker.activeConfigs(
+                    status: try? client.status(), cache: cache, lastLoad: lastLoad, excluding: name,
+                    read: { try client.config($0) })
                 let scutil = ProcessRunner().run(OfficialVPN.scutilPath, ["--nc", "list"], stdin: nil)
                 let official: [String]? = scutil.status == 0 ? OfficialVPN.connectedNames(scutilOutput: scutil.out) : nil
                 if scutil.status != 0 {
@@ -174,11 +201,14 @@ final class TunnelStore: ObservableObject {
                 return .success(ConflictChecker.check(candidate: candidate, candidateName: name,
                                                       active: active, officialConnected: official))
             } catch { return .failure(error) }
-        }.value
+        }
         let report: ConflictReport
-        switch result {
-        case .success(let r): report = r
-        case .failure(let error):
+        switch checked {
+        case nil:
+            fail(MenuModel.refreshTimedOutText, title: L10n.tr("alert.up_failed", name))
+            return false
+        case .success(let r)?: report = r
+        case .failure(let error)?:
             fail(MenuModel.errorText(for: error) ?? L10n.tr("common.action_failed"), title: L10n.tr("alert.up_failed", name))
             return false
         }
