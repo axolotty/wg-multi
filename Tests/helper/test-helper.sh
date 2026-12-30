@@ -209,7 +209,7 @@ run up h1
 if printf '%s' "$ERR" | grep -q 'PostUp' && printf '%s' "$ERR" | grep -q 'ligne 3'; then ok "refusal names key and line"
 else fail "refusal names key and line" "err=[$ERR]"; fi
 
-# --- control bytes and line endings -----------------------------------------
+# --- control bytes, line endings, glob characters ---------------------------
 # bash 3.2 (the helper) truncates a line at a NUL byte, bash 5 (wg-quick)
 # drops the NUL and keeps the rest: "\0PostUp = x" was empty for the
 # whitelist and a hook for wg-quick. Every reader refuses control bytes.
@@ -262,7 +262,29 @@ run up utf8; expect_code 0 "up accepts UTF-8 in comments"
 run export utf8
 if [ "$CODE" = 0 ] && [ "$OUT" = "$(cat "$CONF/utf8.conf")" ]; then ok "  export prints UTF-8 comments"
 else fail "  export prints UTF-8 comments" "code=$CODE err=[$ERR]"; fi
-rm -f "$CONF"/nul?.conf "$CONF"/ct?.conf "$CONF"/{crlf,cr,tab,utf8}.conf
+# wg-quick word-splits Address and DNS unquoted: a glob would be expanded.
+i=0
+for bad in 'Address = 10.0.0.*/32' 'DNS = 10.0.0.?' 'Address = [0-9]' 'MTU = *'; do
+  i=$((i + 1))
+  write_conf "gl$i" "$(printf '[Interface]\nPrivateKey = k\n%s\n' "$bad")"
+  : > "$LOG"
+  run up "gl$i"; expect_code 1 "up refuses [$bad]"
+  expect_no_wgquick "  no wg-quick for [$bad]"
+  if printf '%s' "$ERR" | grep -q 'ligne 3'; then ok "  [$bad]: refusal names the line"
+  else fail "  [$bad]: refusal names the line" "err=[$ERR]"; fi
+done
+write_conf gl9 "$(printf '[Interface]\nPrivateKey = k\n[Peer]\nPublicKey = p\nAllowedIPs = 10.*\n')"
+run up gl9; expect_code 1 "up refuses a glob in a Peer value"
+write_conf gl10 "$(printf '[Interface]\nPrivateKey = k\n[Peer]\nPublicKey = p\nEndpoint = h*:1\n')"
+run up gl10; expect_code 1 "up refuses * in Endpoint"
+# Endpoint is never word-split by wg-quick, and IPv6 endpoints need brackets.
+write_conf v6 "$(printf '[Interface]\nPrivateKey = k\n[Peer]\nPublicKey = p\nEndpoint = [2001:db8::1]:51820\n')"
+run up v6; expect_code 0 "up accepts an IPv6 endpoint in brackets"
+if grep -qx 'Endpoint = \[2001:db8::1\]:51820' "$WGQ.conf"; then ok "  the IPv6 endpoint reaches wg-quick"
+else fail "  the IPv6 endpoint reaches wg-quick" "got=[$(cat "$WGQ.conf")]"; fi
+printf '[Interface]\nPrivateKey = k\nAddress = 10.0.0.*\n' > "$ROOT/glob.in"
+run_stdin "$ROOT/glob.in" import globtun; expect_code 1 "import refuses a glob in a value"
+rm -f "$CONF"/nul?.conf "$CONF"/ct?.conf "$CONF"/gl*.conf "$CONF"/{crlf,cr,tab,utf8,v6}.conf
 
 # --- import -----------------------------------------------------------------
 printf '%s\n' "$GOOD_CONF" > "$ROOT/good.in"

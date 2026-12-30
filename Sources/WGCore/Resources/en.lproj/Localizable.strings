@@ -123,6 +123,7 @@
 "helper.conf_unreadable" = "unreadable configuration";
 "helper.conf_control" = "configuration refused: forbidden control character";
 "helper.conf_control_line" = "configuration refused: forbidden control character on line %@";
+"helper.conf_glob" = "configuration refused: forbidden wildcard character (* ? [) on line %@";
 "helper.conf_copy" = "could not copy the configuration";
 "helper.wg_quick_failed" = "wg-quick %@ failed for “%@”";
 "helper.interface_skipped" = "interface %@ (%@) unreadable, skipped";

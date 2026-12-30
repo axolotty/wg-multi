@@ -123,6 +123,7 @@
 "helper.conf_unreadable" = "无法读取配置";
 "helper.conf_control" = "配置被拒绝：有禁止的控制字符";
 "helper.conf_control_line" = "配置被拒绝：第 %@ 行有禁止的控制字符";
+"helper.conf_glob" = "配置被拒绝：第 %@ 行有禁止的通配符（* ? [）";
 "helper.conf_copy" = "无法复制配置";
 "helper.wg_quick_failed" = "“%2$@”的 wg-quick %1$@ 失败";
 "helper.interface_skipped" = "无法读取接口 %@（%@），已跳过";
