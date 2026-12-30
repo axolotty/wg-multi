@@ -8,6 +8,9 @@ struct WGMultiApp: App {
     @StateObject private var updater = Updater()
 
     init() {
+        // A helper or tool that exits before reading its stdin must give a
+        // write error (EPIPE), never kill the app.
+        signal(SIGPIPE, SIG_IGN)
         // No Dock icon; the packaged app will also set LSUIElement.
         NSApplication.shared.setActivationPolicy(.accessory)
     }
