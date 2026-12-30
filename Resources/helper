@@ -326,11 +326,16 @@ cmd_updown() { # cmd_updown up|down NAME
 # power loss holds the PrivateKey, so it is swept: by every command when it
 # is older than an hour, and by delete, rename, replace and import when it
 # is a copy of their tunnel older than a minute (an up or down still running
-# has a younger one).
+# has a younger one). The temp files of import and replace (CONF_TMP, named
+# by mktemp .import.XXXXXX) hold a whole configuration too: every command
+# removes those older than an hour, plain files with that exact name only.
+IMPORT_TMP_GLOB='.import.[A-Za-z0-9][A-Za-z0-9][A-Za-z0-9][A-Za-z0-9][A-Za-z0-9][A-Za-z0-9]'
 sweep_copies() { # sweep_copies [NAME]
   local d
   /usr/bin/find "$CONF_DIR" -mindepth 1 -maxdepth 1 -name '.updown.*' \
     -mmin +60 -exec /bin/rm -rf {} + 2>/dev/null || true
+  /usr/bin/find "$CONF_DIR" -mindepth 1 -maxdepth 1 -type f -name "$IMPORT_TMP_GLOB" \
+    -mmin +60 -exec /bin/rm -f {} + 2>/dev/null || true
   [ $# -eq 1 ] || return 0
   for d in "$CONF_DIR"/.updown.*; do
     [ -f "$d/$1.conf" ] && [ ! -L "$d" ] || continue

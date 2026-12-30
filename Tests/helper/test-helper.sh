@@ -537,6 +537,34 @@ expect_copy s4old gone "  import removes a stale copy of the name"
 run delete sw4
 rm -rf "$CONF"/.updown.*
 
+# A temp file of import or replace left by a killed helper holds the whole
+# configuration: every command sweeps those older than an hour. Only plain
+# files named exactly like mktemp's .import.XXXXXX go; nothing else does.
+aged() { touch -t "$(date -v-"$2"M +%Y%m%d%H%M.%S)" "$1"; }
+check() { # check DESC test-args...
+  local desc="$1"; shift
+  if "$@"; then ok "$desc"; else fail "$desc"; fi
+}
+printf 'PrivateKey = k\n' > "$CONF/.import.Ab12Cd"; aged "$CONF/.import.Ab12Cd" 120
+printf 'PrivateKey = k\n' > "$CONF/.import.Yz98Xw"; aged "$CONF/.import.Yz98Xw" 30
+printf 'x\n' > "$CONF/.import.toolong1"; aged "$CONF/.import.toolong1" 120
+printf 'x\n' > "$CONF/.import.ab-cde"; aged "$CONF/.import.ab-cde" 120
+printf 'x\n' > "$CONF/import.Ab12Cd"; aged "$CONF/import.Ab12Cd" 120
+mkdir -m 700 "$CONF/.import.DirDir"; aged "$CONF/.import.DirDir" 120
+printf 'x\n' > "$ROOT/import-target"
+ln -s "$ROOT/import-target" "$CONF/.import.LnkLnk"
+touch -h -t "$(date -v-120M +%Y%m%d%H%M.%S)" "$CONF/.import.LnkLnk"
+run list; expect_code 0 "list with stale import temp files"
+check "  sweeps an import temp file older than an hour" [ ! -e "$CONF/.import.Ab12Cd" ]
+check "  keeps a younger one" [ -f "$CONF/.import.Yz98Xw" ]
+check "  keeps a longer name" [ -f "$CONF/.import.toolong1" ]
+check "  keeps a name with other characters" [ -f "$CONF/.import.ab-cde" ]
+check "  keeps a name without the dot" [ -f "$CONF/import.Ab12Cd" ]
+check "  keeps a directory" [ -d "$CONF/.import.DirDir" ]
+check "  keeps a symbolic link" [ -L "$CONF/.import.LnkLnk" ]
+check "  and its target" [ -f "$ROOT/import-target" ]
+rm -rf "$CONF"/.import.* "$CONF/import.Ab12Cd" "$ROOT/import-target"
+
 # --- Touch ID: enroll / unenroll --------------------------------------------
 OSSL=/usr/bin/openssl
 KEYS="$ROOT/keys"
