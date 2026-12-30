@@ -1,11 +1,11 @@
 import Foundation
 
-public struct WGPeer: Equatable {
+public struct WGPeer: Equatable, Sendable {
     public var allowedIPs: [String] = []
     public var endpoint: String?
 }
 
-public struct WGConfig: Equatable {
+public struct WGConfig: Equatable, Sendable {
     public var addresses: [String] = []
     public var dns: [String] = []
     public var table: String?
