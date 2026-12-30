@@ -318,3 +318,12 @@
 "update.bad_archive" = "Update refused: unexpected archive.";
 "update.bad_codesign" = "Update refused: invalid code signature.";
 "update.replace_failed" = "Cannot update: replacing the app failed.";
+
+/* Older helper: blocked actions and the launch offer */
+"gate.title" = "Update the Helper First";
+"gate.text" = "The installed helper comes from an earlier version of WG-Multi and does not support this action. Update it first (administrator password).";
+"gate.update" = "Update Helper…";
+"helper_update.launch.title" = "Helper Update Available";
+"helper_update.launch.text" = "The installed helper is older than this version of WG-Multi. The update contains security fixes. Until it is installed, import, editing, export, deletion and Touch ID are blocked; turning tunnels on and off still works.";
+"helper_update.later" = "Later";
+"helper.outdated" = "The installed helper is too old for this action: update the helper first with “Update Helper…”.";

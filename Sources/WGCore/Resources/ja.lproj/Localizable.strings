@@ -318,3 +318,12 @@
 "update.bad_archive" = "アップデートを拒否しました：予期しないアーカイブです。";
 "update.bad_codesign" = "アップデートを拒否しました：コード署名が無効です。";
 "update.replace_failed" = "アップデートできません：アプリを置き換えられませんでした。";
+
+/* Older helper: blocked actions and the launch offer */
+"gate.title" = "先にヘルパーをアップデートしてください";
+"gate.text" = "インストールされているヘルパーは以前のバージョンのWG-Multiのもので、この操作に対応していません。先にアップデートしてください（管理者パスワード）。";
+"gate.update" = "ヘルパーをアップデート…";
+"helper_update.launch.title" = "ヘルパーのアップデートがあります";
+"helper_update.launch.text" = "インストールされているヘルパーはこのバージョンのWG-Multiより古いものです。アップデートにはセキュリティ修正が含まれています。インストールするまで、読み込み、編集、書き出し、削除、Touch IDは使用できません。トンネルのオン／オフは引き続き使用できます。";
+"helper_update.later" = "あとで";
+"helper.outdated" = "インストールされているヘルパーはこの操作には古すぎます：先に「ヘルパーをアップデート…」でヘルパーをアップデートしてください。";

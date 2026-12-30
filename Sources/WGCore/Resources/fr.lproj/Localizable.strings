@@ -318,3 +318,12 @@
 "update.bad_archive" = "Mise à jour refusée : archive inattendue.";
 "update.bad_codesign" = "Mise à jour refusée : signature de code invalide.";
 "update.replace_failed" = "Mise à jour impossible : remplacement de l'app échoué.";
+
+/* Older helper: blocked actions and the launch offer */
+"gate.title" = "Mets d'abord à jour l'assistant";
+"gate.text" = "L'assistant installé vient d'une version précédente de WG-Multi et ne prend pas en charge cette action. Mets-le d'abord à jour (mot de passe administrateur).";
+"gate.update" = "Mettre à jour l'assistant…";
+"helper_update.launch.title" = "Mise à jour de l'assistant disponible";
+"helper_update.launch.text" = "L'assistant installé est plus ancien que cette version de WG-Multi. La mise à jour contient des correctifs de sécurité. Tant qu'elle n'est pas installée, l'import, la modification, l'export, la suppression et Touch ID sont bloqués ; activer et désactiver les tunnels fonctionne toujours.";
+"helper_update.later" = "Plus tard";
+"helper.outdated" = "L'assistant installé est trop ancien pour cette action. Mets d'abord à jour l'assistant avec « Mettre à jour l'assistant… ».";

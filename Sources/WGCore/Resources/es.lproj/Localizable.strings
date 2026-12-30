@@ -318,3 +318,12 @@
 "update.bad_archive" = "Actualización rechazada: archivo inesperado.";
 "update.bad_codesign" = "Actualización rechazada: firma de código no válida.";
 "update.replace_failed" = "No se puede actualizar: error al reemplazar la app.";
+
+/* Older helper: blocked actions and the launch offer */
+"gate.title" = "Actualiza primero el asistente";
+"gate.text" = "El asistente instalado procede de una versión anterior de WG-Multi y no admite esta acción. Actualízalo primero (contraseña de administrador).";
+"gate.update" = "Actualizar el asistente…";
+"helper_update.launch.title" = "Actualización del asistente disponible";
+"helper_update.launch.text" = "El asistente instalado es más antiguo que esta versión de WG-Multi. La actualización contiene correcciones de seguridad. Mientras no esté instalada, la importación, la edición, la exportación, la eliminación y Touch ID quedan bloqueadas; activar y desactivar túneles sigue funcionando.";
+"helper_update.later" = "Más tarde";
+"helper.outdated" = "El asistente instalado es demasiado antiguo para esta acción: actualiza primero el asistente con “Actualizar el asistente…”.";

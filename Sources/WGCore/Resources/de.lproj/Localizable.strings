@@ -318,3 +318,12 @@
 "update.bad_archive" = "Update abgelehnt: unerwartetes Archiv.";
 "update.bad_codesign" = "Update abgelehnt: ungültige Codesignatur.";
 "update.replace_failed" = "Update nicht möglich: Ersetzen der App fehlgeschlagen.";
+
+/* Older helper: blocked actions and the launch offer */
+"gate.title" = "Aktualisiere zuerst das Hilfsprogramm";
+"gate.text" = "Das installierte Hilfsprogramm stammt aus einer früheren Version von WG-Multi und unterstützt diese Aktion nicht. Aktualisiere es zuerst (Administratorpasswort).";
+"gate.update" = "Hilfsprogramm aktualisieren…";
+"helper_update.launch.title" = "Aktualisierung des Hilfsprogramms verfügbar";
+"helper_update.launch.text" = "Das installierte Hilfsprogramm ist älter als diese Version von WG-Multi. Die Aktualisierung enthält Sicherheitskorrekturen. Bis sie installiert ist, sind Import, Bearbeiten, Export, Löschen und Touch ID gesperrt; Tunnel ein- und ausschalten funktioniert weiterhin.";
+"helper_update.later" = "Später";
+"helper.outdated" = "Das installierte Hilfsprogramm ist für diese Aktion zu alt: Aktualisiere zuerst das Hilfsprogramm mit „Hilfsprogramm aktualisieren…“.";

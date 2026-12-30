@@ -318,3 +318,12 @@
 "update.bad_archive" = "更新被拒绝：归档异常。";
 "update.bad_codesign" = "更新被拒绝：代码签名无效。";
 "update.replace_failed" = "无法更新：替换 App 失败。";
+
+/* Older helper: blocked actions and the launch offer */
+"gate.title" = "请先更新辅助程序";
+"gate.text" = "已安装的辅助程序来自旧版 WG-Multi，不支持此操作。请先更新它（管理员密码）。";
+"gate.update" = "更新辅助程序…";
+"helper_update.launch.title" = "辅助程序有可用更新";
+"helper_update.launch.text" = "已安装的辅助程序比此版本的 WG-Multi 旧。此更新包含安全修复。在安装之前，导入、编辑、导出、删除和 Touch ID 均被阻止；开启和关闭隧道仍可使用。";
+"helper_update.later" = "以后";
+"helper.outdated" = "已安装的辅助程序版本过旧，无法执行此操作：请先使用“更新辅助程序…”更新辅助程序。";

@@ -128,6 +128,7 @@ public final class HelperClient: SignedHelper, Sendable {
         let r = runner.run("/usr/bin/sudo", ["-n", helperPath] + args, stdin: nil)
         if r.status == 0 { return r.out }
         if r.err.contains("a password is required") { throw HelperError.notInstalled }
+        if HelperGate.isOutdatedUsage(status: r.status, text: r.err) { throw HelperError.failed(HelperGate.outdatedText) }
         if r.status == 3 { throw HelperError.untrustedInstall }
         throw HelperError.failed(r.err.trimmingCharacters(in: .whitespacesAndNewlines))
     }
@@ -137,7 +138,9 @@ public final class HelperClient: SignedHelper, Sendable {
         guard fileExists(helperPath) else { throw SignedError.notInstalled }
         let r = runner.run("/usr/bin/sudo", ["-n", helperPath] + args, stdin: stdin)
         if r.status == 0 { return r.out }
-        if r.err.contains("a password is required") { throw SignedError.helperOutdated }
+        if r.err.contains("a password is required") || HelperGate.isOutdatedUsage(status: r.status, text: r.err) {
+            throw SignedError.helperOutdated
+        }
         if r.status == 3 { throw SignedError.untrustedInstall }
         if r.err.contains("Touch ID n'est pas activé") { throw SignedError.notEnrolled }
         if r.err.contains("défi inconnu ou expiré") { throw SignedError.challengeUnknown }

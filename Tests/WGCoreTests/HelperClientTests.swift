@@ -52,8 +52,8 @@ private func make(_ r: FakeRunner, installed: Bool = true) -> HelperClient {
     let r = FakeRunner()
     r.result = (1, "", "  Échec\n")
     #expect(throws: HelperError.failed("Échec")) { try make(r).up("home") }
-    r.result = (2, "", "usage\n")
-    #expect(throws: HelperError.failed("usage")) { try make(r).down("home") }
+    r.result = (2, "", "nom invalide\n")
+    #expect(throws: HelperError.failed("nom invalide")) { try make(r).down("home") }
 }
 
 @Test func upAndDownArguments() throws {

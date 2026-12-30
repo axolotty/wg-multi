@@ -121,6 +121,8 @@ public enum HelperMessages {
     }
 
     private static func message(_ text: String) -> String {
+        // An older helper's usage line: the command needs this app's helper.
+        if HelperGate.isUsageLine(text) { return HelperGate.outdatedText }
         guard let e = entry(for: text), let captured = e.match(text) else { return text }
         return L10n.tr(e.key, arguments: captured.map { e.nested ? message($0) : $0 })
     }
