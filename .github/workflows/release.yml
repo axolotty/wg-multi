@@ -3,6 +3,9 @@ name: Release
 on:
   push:
     tags: ['v*']
+  # Dry run: tests, tool and app build (version 0.0.0), source tarballs and
+  # their upload as artifacts. Nothing is signed or published.
+  workflow_dispatch:
 
 permissions: {}
 
@@ -37,10 +40,16 @@ jobs:
           fetch-depth: 0
 
       # Same rule as SemVer in Sources/WGCore/Update.swift: three parts,
-      # digits only, no leading zero, at most 9 digits each.
+      # digits only, no leading zero, at most 9 digits each. A dry run builds
+      # 0.0.0, a version the app never takes for an update.
       - name: Read version from tag
         id: version
         run: |
+          if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ]; then
+            echo "VERSION=0.0.0" >> "$GITHUB_ENV"
+            echo "version=0.0.0" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
           VERSION="${TAG#v}"
           re='^(0|[1-9][0-9]{0,8})\.(0|[1-9][0-9]{0,8})\.(0|[1-9][0-9]{0,8})$'
           if [ "v$VERSION" != "$TAG" ] || [[ ! "$VERSION" =~ $re ]]; then
@@ -51,6 +60,7 @@ jobs:
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
 
       - name: Tag must be on main
+        if: github.event_name == 'push'
         run: |
           git fetch --no-tags origin +refs/heads/main:refs/remotes/origin/main
           if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/main; then
@@ -163,6 +173,8 @@ jobs:
   # signing needs only OpenSSL 3, and macOS runners are often unavailable.
   sign:
     needs: build
+    # Never on a dry run, whatever the ref it was started on.
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:
@@ -225,6 +237,7 @@ jobs:
 
   publish:
     needs: [build, sign]
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:
