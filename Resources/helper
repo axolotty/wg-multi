@@ -156,8 +156,6 @@ trim() {
   REPLY="${REPLY%"${REPLY##*[![:space:]]}"}"
 }
 
-lower() { printf '%s' "$1" | tr '[:upper:]' '[:lower:]'; }
-
 conf_path() { printf '%s/%s.conf' "$CONF_DIR" "$1"; }
 
 # Existing, trusted configuration file for NAME; prints its path.
@@ -219,7 +217,7 @@ CONF_HAS_KEY=0
 CONF_CANON=""
 CONF_PUBLIC=""
 check_conf() { # check_conf FILE
-  local line n=0 section="" name key lkey ckey value
+  local line n=0 section="" name key ckey value
   CONF_HAS_KEY=0
   CONF_CANON=""
   CONF_PUBLIC=""
@@ -242,11 +240,15 @@ check_conf() { # check_conf FILE
         esac
         name="${line#\[}"
         name="${name%\]}"
-        case "$(lower "$name")" in
+        # nocasematch (ASCII only under LC_ALL=C) instead of a tr per line;
+        # set around these case statements only.
+        shopt -s nocasematch
+        case "$name" in
           interface) section=interface ;;
           peer) section=peer ;;
           *) die 1 "configuration refusée : section interdite « $name » ligne $n" ;;
         esac
+        shopt -u nocasematch
         [ "$section" = interface ] && line="[Interface]" || line="[Peer]"
         CONF_CANON="$CONF_CANON$line"$'\n'
         CONF_PUBLIC="$CONF_PUBLIC$line"$'\n'
@@ -256,8 +258,8 @@ check_conf() { # check_conf FILE
         key="$REPLY"
         [ -n "$key" ] || die 1 "configuration refusée : ligne $n mal formée"
         [ -n "$section" ] || die 1 "configuration refusée : clé hors section ligne $n"
-        lkey="$(lower "$key")"
-        case "$section:$lkey" in
+        shopt -s nocasematch
+        case "$section:$key" in
           interface:privatekey) CONF_HAS_KEY=1; ckey=PrivateKey ;;
           interface:address) ckey=Address ;;
           interface:dns) ckey=DNS ;;
@@ -271,6 +273,7 @@ check_conf() { # check_conf FILE
           peer:persistentkeepalive) ckey=PersistentKeepalive ;;
           *) die 1 "configuration refusée : clé interdite « $key » ligne $n" ;;
         esac
+        shopt -u nocasematch
         trim "${line#*=}"
         value="$REPLY"
         # wg-quick word-splits some values unquoted (Address, DNS): a glob

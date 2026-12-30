@@ -193,6 +193,15 @@ for bad in 'PostUp = touch /tmp/x' 'postup=touch /tmp/x' '  POSTUP   =   x' 'Sav
   expect_no_wgquick "  no wg-quick for [$bad]"
   run down "h$i"; expect_code 1 "down refuses [$bad]"
 done
+# Sections and keys are matched without case (ASCII), spelled canonically.
+write_conf mc "$(printf '[INTERFACE]\nprivatekey=k\n ADDRESS =10.0.0.9/32\nmtu = 1380\n[pEeR]\nPUBLICKEY = p\nallowedips = 10.0.0.0/8\n')"
+run show mc
+if [ "$CODE" = 0 ] && [ "$OUT" = "$(printf '[Interface]\nAddress = 10.0.0.9/32\nMTU = 1380\n[Peer]\nPublicKey = p\nAllowedIPs = 10.0.0.0/8')" ]; then
+  ok "show accepts any case in sections and keys, canonical spelling"
+else fail "show accepts any case in sections and keys, canonical spelling" "code=$CODE out=[$OUT] err=[$ERR]"; fi
+write_conf mu "$(printf '[Interface]\nPrivateKey = k\npOsTuP = x\n')"
+run up mu; expect_code 1 "up refuses [pOsTuP = x]"
+rm -f "$CONF/mc.conf" "$CONF/mu.conf"
 write_conf hp "$(printf '[interface ]\nPrivateKey = k\n')"
 run up hp; expect_code 1 "up refuses padded section header"
 write_conf hs "$(printf '[Interface]\nPrivateKey = k\n[Foo]\nBar = 1\n')"
