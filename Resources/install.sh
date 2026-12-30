@@ -1,12 +1,16 @@
 #!/bin/bash -p
 # WG-Multi installer.
 #
-# Usage: install.sh USER SRC_HELPER SRC_TOOLS
+# Usage: install.sh USER SRC_HELPER SRC_TOOLS [APP_VERSION]
 # Run as root through an administrator prompt. Copies the helper and the
 # bundled tools (bash, wg, wg-quick, wireguard-go) from the app into a
 # root-owned tree, prepares the configuration directory and installs the
 # sudoers rule that lets USER run the helper's read and up/down commands and
 # its Touch ID keyid, challenge and signed commands.
+# APP_VERSION (MAJOR.MINOR.PATCH) is the version of the app installing; it is
+# kept in the tree as app-version (root-owned, 644). The app compares it with
+# its own: same version but files that differ from the installed ones means
+# the app was modified after this install, not updated.
 #
 # Exit codes: 0 ok, 1 failure, 2 usage or invalid user, 3 untrusted source.
 # Must stay compatible with the system bash 3.2.
@@ -32,6 +36,7 @@ fi
 
 TOOLS="bash wg wg-quick wireguard-go"
 USER_RE='^[a-z_][a-z0-9_.-]{0,31}$'
+VERSION_RE='^(0|[1-9][0-9]{0,8})\.(0|[1-9][0-9]{0,8})\.(0|[1-9][0-9]{0,8})$'
 # Characters a path may use inside the sudoers rule without quoting.
 PATH_RE='^/[A-Za-z0-9/._-]+$'
 
@@ -42,7 +47,7 @@ die() { # die CODE MESSAGE
   exit "$code"
 }
 
-usage() { die 2 "usage : install.sh UTILISATEUR HELPER DOSSIER_OUTILS"; }
+usage() { die 2 "usage : install.sh UTILISATEUR HELPER DOSSIER_OUTILS [VERSION_APP]"; }
 
 own() { # own PATH...: root:wheel, skipped in test mode
   if [ "$TEST" = 0 ]; then /usr/sbin/chown root:wheel "$@"; fi
@@ -110,8 +115,9 @@ copy_in() { # copy_in SRC DEST
 }
 
 main() {
-  [ $# -eq 3 ] || usage
-  local user="$1" src_helper="$2" src_tools="$3"
+  [ $# -eq 3 ] || [ $# -eq 4 ] || usage
+  local user="$1" src_helper="$2" src_tools="$3" app_version="${4-}"
+  if [ $# -eq 4 ] && [[ ! $app_version =~ $VERSION_RE ]]; then usage; fi
   local lib="$PREFIX/libexec" dest="$PREFIX/libexec/wg-multi"
   local helper="$dest/helper" conf="$ETC/wireguard" sudoers_d="$ETC/sudoers.d"
   local t new
@@ -146,6 +152,11 @@ main() {
   /bin/mkdir -p "$new/bin" || die 1 "création impossible : $new/bin"
   copy_in "$src_helper" "$new/helper"
   for t in $TOOLS; do copy_in "$src_tools/$t" "$new/bin/$t"; done
+  if [ -n "$app_version" ]; then
+    printf '%s\n' "$app_version" > "$new/app-version" || die 1 "création impossible : $new/app-version"
+    /bin/chmod 644 "$new/app-version"
+    own "$new/app-version"
+  fi
   own "$new" "$new/helper" "$new/bin" "$new"/bin/*
   /bin/chmod 755 "$new" "$new/bin"
 

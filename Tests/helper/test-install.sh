@@ -119,6 +119,26 @@ expect "configuration kept" [ "$(cat "$ETC/wireguard/b.conf")" = "keep me" ]
 expect "configuration mode kept" [ "$(mode_of "$ETC/wireguard/b.conf")" = 600 ]
 expect "wireguard dir reset to 700" [ "$(mode_of "$ETC/wireguard")" = 700 ]
 expect "no temp files left after reinstall" no_leftovers
+expect "no app version without the fourth argument" [ ! -e "$LIB/app-version" ]
+
+# --- app version stamp: the app tells a genuine update from a modified app ---
+run "$ME" "$HELPER" "$TOOLS" 1.2.3
+expect_code 0 "install with app version 1.2.3"
+expect "app-version holds the version" [ "$(cat "$LIB/app-version")" = 1.2.3 ]
+expect "app-version mode 644" [ "$(mode_of "$LIB/app-version")" = 644 ]
+expect "app-version is a plain file" sh -c '[ -f "$1" ] && [ ! -L "$1" ]' _ "$LIB/app-version"
+if [ "$chain_ok" = 1 ]; then
+  HOUT="$(env -u SUDO_USER WGM_TEST=1 WGM_BASE="$LIB" WGM_CONF_DIR="$ETC/wireguard" \
+    WGM_RUN_DIR="$ROOT/run" WGM_TRUSTED_UID="$(id -u)" "$H" list 2>&1)"
+  if [ "$?" = 0 ]; then ok "installed helper trusts a stamped tree"; else fail "installed helper trusts a stamped tree" "$HOUT"; fi
+fi
+run "$ME" "$HELPER" "$TOOLS" 10.20.300
+expect_code 0 "install with app version 10.20.300"
+expect "app-version replaced" [ "$(cat "$LIB/app-version")" = 10.20.300 ]
+run "$ME" "$HELPER" "$TOOLS"
+expect_code 0 "install without app version"
+expect "app-version dropped by an install without it" [ ! -e "$LIB/app-version" ]
+expect "no temp files left after stamped installs" no_leftovers
 
 # --- failures leave an existing install untouched ---------------------------
 touch "$LIB/marker"
@@ -193,8 +213,13 @@ expect "invalid users: install untouched" untouched
 # --- usage -------------------------------------------------------------------
 run "$ME" "$HELPER"
 expect_code 2 "two arguments -> 2"
-run "$ME" "$HELPER" "$TOOLS" extra
-expect_code 2 "four arguments -> 2"
+for v in extra 1.2 1.2.3.4 v1.2.3 "1.2.3 " "1.2.3;x" ../1.2.3 01.2.3 ""; do
+  run "$ME" "$HELPER" "$TOOLS" "$v"
+  expect_code 2 "invalid app version [$v] -> 2"
+done
+run "$ME" "$HELPER" "$TOOLS" 1.2.3 extra
+expect_code 2 "five arguments -> 2"
+expect "bad usage: install untouched" untouched
 
 # --- symlinked or invalid wireguard dir --------------------------------------
 fresh

@@ -16,3 +16,10 @@ import Testing
     let want = #"do shell script "/bin/bash -p '/Applications/WG multi.app/Contents/Resources/install.sh' 'val' '/tmp/it'\\''s \"q\"\\b/helper' '/tmp/t'" with administrator privileges"#
     #expect(s == want)
 }
+
+@Test func installCommandPassesTheAppVersion() {
+    let s = Installer.installCommand(
+        user: "val", helperSource: "/A/helper", toolsSource: "/A/tools", installScript: "/A/install.sh",
+        appVersion: SemVer("1.2.3"))
+    #expect(s == #"do shell script "/bin/bash -p '/A/install.sh' 'val' '/A/helper' '/A/tools' '1.2.3'" with administrator privileges"#)
+}
