@@ -3,25 +3,34 @@ import Foundation
 /// The installed helper and tools compared with this app's copies.
 ///
 /// install.sh records the version of the app that installed them (app-version,
-/// root-owned). Files that differ while that version is this app's own were
-/// not changed by an update: the app's files were modified after the install,
-/// possibly by malware running as the user that wants its own helper run as
-/// root. The usual one-click update is then not offered; only an explicit
-/// confirmation that repeats the warning installs these files.
+/// root-owned). Files that differ while this app is not newer than that
+/// version were not changed by an update: the app's files were modified after
+/// the install, possibly by something running as the user that wants its own
+/// helper run as root. The usual one-click update is then not offered; only
+/// an explicit confirmation that repeats the warning installs these files.
+/// A heuristic against accidental or naive changes: malware aimed at this app
+/// can also rewrite its Info.plist version.
 public enum InstalledFiles: Equatable, Sendable {
     /// Same files: nothing to do.
     case current
-    /// A genuine update (another version, or no recorded version): offer the update.
+    /// A genuine update (a newer app, or no recorded version): offer the update.
     case outdated
-    /// Same version, other files: the app was modified since the install.
+    /// Other files, and this app is not newer: modified since the install.
     case modified
 
     public static let stampName = "app-version"
 
     public static func state(differing: [String], installedVersion: SemVer?, appVersion: SemVer?) -> InstalledFiles {
         guard !differing.isEmpty else { return .current }
-        if let installedVersion, let appVersion, installedVersion == appVersion { return .modified }
-        return .outdated
+        return isNewer(appVersion, than: installedVersion) ? .outdated : .modified
+    }
+
+    /// Semantic order. An unknown or 0.0.0 app version is never newer; a tree
+    /// with no stamp (installed by v0.1.0) is older than any known version.
+    static func isNewer(_ app: SemVer?, than installed: SemVer?) -> Bool {
+        guard let app, app > SemVer(major: 0, minor: 0, patch: 0) else { return false }
+        guard let installed else { return true }
+        return app > installed
     }
 
     /// The version in an app-version stamp: one MAJOR.MINOR.PATCH line, nothing else.

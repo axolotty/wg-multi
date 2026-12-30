@@ -19,10 +19,24 @@ private let v124 = SemVer("1.2.4")
     #expect(InstalledFiles.state(differing: ["helper", "wg"], installedVersion: v123, appVersion: v124) == .outdated)
 }
 
-@Test func differingFilesWithoutAKnownVersionAreOutdated() {
-    // Installed by a version that wrote no stamp, or an app without a version.
+@Test func differingFilesFromAnUnstampedInstallAreOutdated() {
+    // Installed by a version that wrote no stamp (v0.1.0): this app is newer.
     #expect(InstalledFiles.state(differing: ["helper"], installedVersion: nil, appVersion: v123) == .outdated)
-    #expect(InstalledFiles.state(differing: ["helper"], installedVersion: v123, appVersion: nil) == .outdated)
+}
+
+@Test func anAppThatIsNotNewerThanTheInstallIsModified() {
+    // Semantic order, not text: 1.2.10 is newer than 1.2.9.
+    #expect(InstalledFiles.state(differing: ["helper"], installedVersion: SemVer("1.2.9"),
+                                 appVersion: SemVer("1.2.10")) == .outdated)
+    // An older app (a downgrade, or an old copy rewritten) is not an update.
+    #expect(InstalledFiles.state(differing: ["helper"], installedVersion: v124, appVersion: v123) == .modified)
+    #expect(InstalledFiles.state(differing: ["helper"], installedVersion: SemVer("1.10.0"),
+                                 appVersion: SemVer("1.9.9")) == .modified)
+    // Unknown or 0.0.0 is never newer.
+    #expect(InstalledFiles.state(differing: ["helper"], installedVersion: v123, appVersion: nil) == .modified)
+    #expect(InstalledFiles.state(differing: ["helper"], installedVersion: v123, appVersion: SemVer("0.0.0")) == .modified)
+    #expect(InstalledFiles.state(differing: ["helper"], installedVersion: nil, appVersion: nil) == .modified)
+    #expect(InstalledFiles.state(differing: ["helper"], installedVersion: nil, appVersion: SemVer("0.0.0")) == .modified)
 }
 
 @Test func stampIsOneVersionLine() {
