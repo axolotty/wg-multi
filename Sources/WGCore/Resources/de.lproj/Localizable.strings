@@ -337,3 +337,7 @@
 /* Byte order mark */
 "config.error.bom" = "Die Datei beginnt mit einer Byte-Order-Markierung (BOM): Speichere sie als UTF-8 ohne BOM.";
 "helper.conf_bom" = "Konfiguration abgelehnt: Byte-Order-Markierung (BOM) am Dateianfang";
+
+/* Values starting with a dash */
+"config.error.leading_dash" = "Zeile %lld: Ein Wert, der mit „-“ beginnt, ist unzulässig.";
+"helper.conf_dash" = "Konfiguration abgelehnt: Wert, der mit „-“ beginnt, in Zeile %@";

@@ -337,3 +337,7 @@
 /* Byte order mark */
 "config.error.bom" = "ファイルの先頭にバイトオーダーマーク（BOM）があります：BOMなしのUTF-8で保存してください。";
 "helper.conf_bom" = "構成を拒否しました：ファイルの先頭にバイトオーダーマーク（BOM）があります";
+
+/* Values starting with a dash */
+"config.error.leading_dash" = "%lld行目：「-」で始まる値は使用できません。";
+"helper.conf_dash" = "構成を拒否しました：%@行目に「-」で始まる値があります";

@@ -223,7 +223,7 @@ CONF_HAS_KEY=0
 CONF_CANON=""
 CONF_PUBLIC=""
 check_conf() { # check_conf FILE
-  local line n=0 section="" name key ckey value
+  local line n=0 section="" name key ckey value words
   CONF_HAS_KEY=0
   CONF_CANON=""
   CONF_PUBLIC=""
@@ -294,6 +294,18 @@ check_conf() { # check_conf FILE
           *\** | *\?* | *\(* | *\)*) die 1 "configuration refusée : caractère générique (* ? [ ( )) interdit ligne $n" ;;
           *\[*)
             [ "$ckey" = Endpoint ] || die 1 "configuration refusée : caractère générique (* ? [ ( )) interdit ligne $n"
+            ;;
+        esac
+        # wg-quick hands the words of these values (split on commas and
+        # blanks) to ifconfig, route and networksetup: one starting with "-"
+        # would be read as an option.
+        case "$ckey" in
+          Address | DNS | AllowedIPs)
+            words=" ${value//,/ }"
+            words="${words//$'\t'/ }"
+            case "$words" in
+              *" -"*) die 1 "configuration refusée : valeur commençant par « - » interdite ligne $n" ;;
+            esac
             ;;
         esac
         CONF_CANON="$CONF_CANON$ckey = $value"$'\n'

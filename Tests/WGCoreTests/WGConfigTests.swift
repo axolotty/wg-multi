@@ -234,3 +234,34 @@ func rejectsGlobCharactersInValues(text: String) {
 @Test func rejectsAByteOrderMark() {
     #expect(throws: ConfigError.byteOrderMark) { try WGConfig.parse("\u{FEFF}[Interface]\nPrivateKey = k\n") }
 }
+
+// wg-quick passes Address, DNS and AllowedIPs words to ifconfig, route and
+// networksetup: a word starting with "-" would be an option there.
+@Test(arguments: [
+    "Address = -alias",
+    "Address = 10.0.0.2/32, -6",
+    "Address = 10.0.0.2/32 -x",
+    "DNS = 1.1.1.1,-x",
+    "DNS = 1.1.1.1\t-x",
+])
+func rejectsInterfaceWordsStartingWithADash(line: String) {
+    #expect(throws: ConfigError.leadingDash(line: 3)) {
+        try WGConfig.parse("[Interface]\nPrivateKey = k\n\(line)\n")
+    }
+}
+
+@Test(arguments: ["AllowedIPs = -x", "AllowedIPs = 0.0.0.0/0, -x", "AllowedIPs = 0.0.0.0/0 -x"])
+func rejectsAllowedIPsStartingWithADash(line: String) {
+    #expect(throws: ConfigError.leadingDash(line: 4)) {
+        try WGConfig.parse("[Interface]\nPrivateKey = k\n[Peer]\n\(line)\n")
+    }
+}
+
+@Test func acceptsADashInsideAWordAndInOtherKeys() throws {
+    let c = try WGConfig.parse("[Interface]\nPrivateKey = -k\nAddress = fd00::1-2/128\n[Peer]\nPublicKey = -p\nEndpoint = vpn-1.example.com:51820\n")
+    #expect(c.addresses == ["fd00::1-2/128"])
+}
+
+@Test(.fr) func leadingDashMessage() {
+    #expect(ImportError.invalidConfig(.leadingDash(line: 3)).message == "Ligne 3 : valeur commençant par « - » interdite.")
+}

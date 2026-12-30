@@ -299,6 +299,22 @@ done
 expect_no_wgquick "  no wg-quick for a BOM"
 run_conf "$ROOT/bom.in" import bom-i; expect_code 1 "import refuses a byte order mark"
 [ -e "$CONF/bom-i.conf" ] && fail "  refused BOM import leaves no file" || ok "  refused BOM import leaves no file"
+# Address, DNS and AllowedIPs words go to ifconfig, route and networksetup:
+# one starting with "-" would be an option there.
+i=0
+for v in 'Address = -alias' 'Address = 10.0.0.2/32, -6' 'Address = 10.0.0.2/32 -x' \
+  'DNS = 1.1.1.1,-x' 'DNS = 1.1.1.1\t-x' 'AllowedIPs = -x' 'AllowedIPs = 0.0.0.0/0, -x'; do
+  i=$((i + 1))
+  case "$v" in AllowedIPs*) write_raw "dash$i" "[Interface]\nPrivateKey = k\n[Peer]\n$v\n"; want=4 ;;
+    *) write_raw "dash$i" "[Interface]\nPrivateKey = k\n$v\n"; want=3 ;; esac
+  : > "$LOG"
+  run up "dash$i"; expect_code 1 "up refuses [$v]"
+  if printf '%s' "$ERR" | grep -q "valeur commençant par « - » interdite ligne $want"; then ok "  [$v]: refusal names the line"
+  else fail "  [$v]: refusal names the line" "err=[$ERR]"; fi
+  expect_no_wgquick "  no wg-quick for [$v]"
+done
+write_raw dashok '[Interface]\nPrivateKey = -k\nAddress = fd00::1-2/128\n[Peer]\nPublicKey = -p\nEndpoint = vpn-1.example.com:51820\n'
+run up dashok; expect_code 0 "up accepts a dash inside a word and in other keys"
 write_raw crlf '[Interface]\r\nPrivateKey = k\r\nAddress = 10.0.0.1/32 \r\n\r\n[Peer]\r\nPublicKey = p\r\n'
 : > "$LOG"
 run up crlf; expect_code 0 "up accepts CRLF line endings"

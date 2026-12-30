@@ -31,6 +31,7 @@ public indirect enum ImportError: Error, Equatable {
             case .controlCharacter(let line): return L10n.tr("config.error.control_character", line)
             case .forbiddenCharacter(let line): return L10n.tr("config.error.wildcard", line)
             case .byteOrderMark: return L10n.tr("config.error.bom")
+            case .leadingDash(let line): return L10n.tr("config.error.leading_dash", line)
             }
         }
     }

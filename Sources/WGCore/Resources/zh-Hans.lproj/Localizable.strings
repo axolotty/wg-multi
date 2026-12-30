@@ -337,3 +337,7 @@
 /* Byte order mark */
 "config.error.bom" = "文件以字节顺序标记（BOM）开头：请将其保存为不带 BOM 的 UTF-8。";
 "helper.conf_bom" = "配置被拒绝：文件开头有字节顺序标记（BOM）";
+
+/* Values starting with a dash */
+"config.error.leading_dash" = "第 %lld 行：不允许以“-”开头的值。";
+"helper.conf_dash" = "配置被拒绝：第 %@ 行有以“-”开头的值";

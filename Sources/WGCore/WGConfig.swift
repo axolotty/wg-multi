@@ -27,6 +27,8 @@ public enum ConfigError: Error, Equatable {
     case forbiddenCharacter(line: Int)
     /// The text starts with a UTF-8 byte order mark (U+FEFF).
     case byteOrderMark
+    /// A word of Address, DNS or AllowedIPs starts with "-".
+    case leadingDash(line: Int)
 }
 
 private enum Section { case interface, peer }
@@ -129,6 +131,11 @@ extension WGConfig {
                 $0 == "*" || $0 == "?" || $0 == "(" || $0 == ")" || ($0 == "[" && lower != "endpoint")
             }) {
                 throw ConfigError.forbiddenCharacter(line: lineNo)
+            }
+            // wg-quick hands these words to ifconfig, route and networksetup:
+            // one starting with "-" would be read as an option.
+            if ["address", "dns", "allowedips"].contains(lower), splitWords(value).contains(where: { $0.hasPrefix("-") }) {
+                throw ConfigError.leadingDash(line: lineNo)
             }
             switch section {
             case .interface:
