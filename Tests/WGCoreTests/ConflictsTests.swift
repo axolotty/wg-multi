@@ -126,3 +126,46 @@ private func check(_ cand: WGConfig, active: [String: WGConfig] = [:],
     #expect(r.blocking.isEmpty)
     #expect(r.warnings == ["Impossible de vérifier l'app WireGuard officielle."])
 }
+
+// MARK: Active configs at up (fresh status, cached configs)
+
+private struct ReadFailed: Error {}
+
+@Test func activeConfigsWithoutStatusUseTheLastLoad() {
+    let last = ["b": cfg(dns: ["1.1.1.1"])]
+    var reads: [String] = []
+    let r = ConflictChecker.activeConfigs(status: nil, cache: nil, lastLoad: last, excluding: "a") {
+        reads.append($0); return cfg()
+    }
+    #expect(r == last)
+    #expect(reads.isEmpty)
+}
+
+@Test func activeConfigsFollowFreshStatusAndUseTheCache() {
+    let cache = ConfigCache(names: ["a", "b", "c"], configs: ["b": cfg(dns: ["1.1.1.1"]), "c": cfg()], unreadable: [])
+    var reads: [String] = []
+    // The last load saw c active; status now says b (and the candidate a).
+    let status = [TunnelStatus(name: "b", interface: "utun4", rx: 0, tx: 0),
+                  TunnelStatus(name: "a", interface: "utun5", rx: 0, tx: 0)]
+    let r = ConflictChecker.activeConfigs(status: status, cache: cache, lastLoad: ["c": cfg()], excluding: "a") {
+        reads.append($0); return cfg()
+    }
+    #expect(r == ["b": cfg(dns: ["1.1.1.1"])])
+    #expect(reads.isEmpty)
+}
+
+@Test func activeConfigsReadWhatTheCacheLacks() {
+    let cache = ConfigCache(names: ["a", "b"], configs: ["b": cfg()], unreadable: [])
+    var reads: [String] = []
+    let status = [TunnelStatus(name: "b", interface: "utun4", rx: 0, tx: 0),
+                  TunnelStatus(name: "new", interface: "utun6", rx: 0, tx: 0),
+                  TunnelStatus(name: "bad", interface: "utun7", rx: 0, tx: 0)]
+    let r = ConflictChecker.activeConfigs(status: status, cache: cache, lastLoad: [:], excluding: "a") { name in
+        reads.append(name)
+        if name == "bad" { throw ReadFailed() }
+        return cfg(dns: ["9.9.9.9"])
+    }
+    #expect(reads == ["new", "bad"])
+    // An unreadable config cannot be checked: left out, as before.
+    #expect(r == ["b": cfg(), "new": cfg(dns: ["9.9.9.9"])])
+}

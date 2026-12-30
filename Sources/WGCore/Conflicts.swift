@@ -25,6 +25,26 @@ public enum ConflictChecker {
     ///
     /// `Table = off` (case-insensitive) installs no routes, so that tunnel's AllowedIPs are
     /// ignored for the default-route rule and the overlaps, on both sides.
+    /// The configs of the tunnels active right before an up, for `check`. The
+    /// active set comes from a fresh `status`; each config from the cache of
+    /// the last load, or read (`read`, i.e. `show`) when the cache lacks it.
+    /// A config that cannot be read is left out. Without status (nil), the
+    /// active configs of the last load are used as they are.
+    public static func activeConfigs(status: [TunnelStatus]?, cache: ConfigCache?,
+                                     lastLoad: [String: WGConfig], excluding candidate: String,
+                                     read: (String) throws -> WGConfig) -> [String: WGConfig] {
+        guard let status else { return lastLoad }
+        var configs: [String: WGConfig] = [:]
+        for name in status.map(\.name) where name != candidate && configs[name] == nil {
+            if let cached = cache?.configs[name] {
+                configs[name] = cached
+            } else if let config = try? read(name) {
+                configs[name] = config
+            }
+        }
+        return configs
+    }
+
     public static func check(candidate: WGConfig, candidateName: String,
                              active: [String: WGConfig], officialConnected: [String]?) -> ConflictReport {
         var report = ConflictReport()
