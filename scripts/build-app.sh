@@ -14,7 +14,10 @@
 # The bundle holds Contents/MacOS/WGMulti, Contents/Info.plist (from
 # Resources/Info.plist) and Contents/Resources/{AppIcon.icns, helper, install.sh, tools/,
 # licenses/, WGMulti_WGCore.bundle (translations)}. Tools are copied, never linked: the installer requires
-# regular files with a link count of 1.
+# regular files with a link count of 1. licenses/ also gets the Go licences
+# build-tools.sh collected for wireguard-go (go-LICENSE and one
+# go-module-*-LICENSE per module listed in SOURCES.txt); a tools dir with
+# wireguard-go but without them is refused.
 #
 # Exit codes: 0 ok, 1 failure, 2 usage.
 set -euo pipefail
@@ -65,6 +68,31 @@ check_tools() {
   done
 }
 
+# go_license_files DIR: the Go licence files DIR/licenses must hold, one per
+# line: go-LICENSE, then the file of every "go-module" line of SOURCES.txt.
+# Fails if any is missing or not a regular file, or no module is listed.
+GOLIC_RE='^go-module-[A-Za-z0-9._~-]+-LICENSE$'
+go_license_files() {
+  local dir="$1" kind path ver file n=0
+  [ -f "$dir/SOURCES.txt" ] && [ ! -L "$dir/SOURCES.txt" ] || die "SOURCES.txt missing from $dir"
+  printf 'go-LICENSE\n'
+  while read -r kind path ver file; do
+    [ "$kind" = go-module ] || continue
+    [[ "$file" =~ $GOLIC_RE ]] || die "unexpected Go licence name in SOURCES.txt: [$file]"
+    printf '%s\n' "$file"
+    n=$((n + 1))
+  done < "$dir/SOURCES.txt"
+  [ "$n" -gt 0 ] || die "no Go module listed in $dir/SOURCES.txt (wireguard-go needs their licences)"
+}
+
+check_go_licenses() { # check_go_licenses DIR
+  local f files
+  files="$(go_license_files "$1")" || exit 1
+  for f in $files; do
+    [ -f "$1/licenses/$f" ] && [ ! -L "$1/licenses/$f" ] || die "Go licence missing for wireguard-go: $1/licenses/$f"
+  done
+}
+
 for t in swift codesign ditto; do
   command -v "$t" >/dev/null 2>&1 || die "missing tool: $t"
 done
@@ -77,6 +105,7 @@ done
 # Tools: given, or built fresh.
 if [ -n "$tools_dir" ]; then
   check_tools "$tools_dir"
+  [ ! -e "$tools_dir/wireguard-go" ] || check_go_licenses "$tools_dir"
 else
   mkdir -p "$BUILD"
   tools_dir="$BUILD/tools"
@@ -87,6 +116,7 @@ else
     "$HERE/build-tools.sh" "$tools_dir"
   fi
   check_tools "$tools_dir"
+  [ ! -e "$tools_dir/wireguard-go" ] || check_go_licenses "$tools_dir"
 fi
 
 say "swift build (release, arm64)"
@@ -114,6 +144,10 @@ for t in $TOOLS; do
 done
 cp "$RES"/licenses/* "$C/Resources/licenses/"
 [ ! -f "$tools_dir/SOURCES.txt" ] || cp "$tools_dir/SOURCES.txt" "$C/Resources/licenses/SOURCES.txt"
+if [ -f "$C/Resources/tools/wireguard-go" ]; then
+  go_files="$(go_license_files "$tools_dir")" || exit 1
+  for f in $go_files; do cp "$tools_dir/licenses/$f" "$C/Resources/licenses/$f"; done
+fi
 chmod 755 "$C/MacOS/WGMulti" "$C/Resources/helper" "$C/Resources/install.sh" "$C/Resources/tools"/*
 chmod 644 "$C/Info.plist" "$C/Resources/AppIcon.icns" "$C/Resources/licenses"/*
 chmod -R u=rwX,go=rX "$C/Resources/$RESOURCE_BUNDLE"

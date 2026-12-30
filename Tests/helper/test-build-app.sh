@@ -46,8 +46,16 @@ tools() { # tools DIR NAME...: a tools dir holding NAME...
   done
 }
 ALL="bash wg wg-quick wireguard-go"
+# go_licenses DIR: the Go licences build-tools.sh writes next to wireguard-go.
+go_licenses() {
+  mkdir -p "$1/licenses"
+  printf 'Go licence\n' > "$1/licenses/go-LICENSE"
+  printf 'x/sys licence\n' > "$1/licenses/go-module-golang.org_x_sys-LICENSE"
+  printf 'x/net licence\n' > "$1/licenses/go-module-golang.org_x_net-LICENSE"
+  printf '# test sources\ngo-module golang.org/x/sys v0.32.0 go-module-golang.org_x_sys-LICENSE\ngo-module golang.org/x/net v0.39.0 go-module-golang.org_x_net-LICENSE\n' > "$1/SOURCES.txt"
+}
 tools "$ROOT/full" $ALL
-printf '# test sources\n' > "$ROOT/full/SOURCES.txt"
+go_licenses "$ROOT/full"
 tools "$ROOT/nogo" bash wg wg-quick
 
 # --- arguments --------------------------------------------------------------
@@ -85,6 +93,24 @@ expect_code 1 "symlinked tool -> 1"
 rm -rf "$ROOT/dir"; tools "$ROOT/dir" bash wg wg-quick; mkdir "$ROOT/dir/wireguard-go"
 cli 1.2.3 --tools "$ROOT/dir"
 expect_code 1 "tool that is a directory -> 1"
+# wireguard-go embeds Go code: its licences must come with it.
+rm -rf "$ROOT/lic"; tools "$ROOT/lic" $ALL; go_licenses "$ROOT/lic"; rm "$ROOT/lic/licenses/go-LICENSE"
+cli 1.2.3 --tools "$ROOT/lic"
+expect_code 1 "wireguard-go without the Go licence -> 1"
+rm -rf "$ROOT/lic"; tools "$ROOT/lic" $ALL; go_licenses "$ROOT/lic"; rm "$ROOT/lic/licenses/go-module-golang.org_x_net-LICENSE"
+cli 1.2.3 --tools "$ROOT/lic"
+expect_code 1 "wireguard-go without a module licence listed in SOURCES.txt -> 1"
+expect "  the message names the file" sh -c 'printf %s "$1" | grep -q go-module-golang.org_x_net-LICENSE' _ "$OUT"
+rm -rf "$ROOT/lic"; tools "$ROOT/lic" $ALL; go_licenses "$ROOT/lic"; printf '# no modules\n' > "$ROOT/lic/SOURCES.txt"
+cli 1.2.3 --tools "$ROOT/lic"
+expect_code 1 "wireguard-go with no module listed in SOURCES.txt -> 1"
+rm -rf "$ROOT/lic"; tools "$ROOT/lic" $ALL; go_licenses "$ROOT/lic"; printf 'go-module a/b v1.0.0 ../../evil\n' >> "$ROOT/lic/SOURCES.txt"
+cli 1.2.3 --tools "$ROOT/lic"
+expect_code 1 "module licence with an unexpected file name -> 1"
+rm -rf "$ROOT/lic"; tools "$ROOT/lic" $ALL; go_licenses "$ROOT/lic"
+rm "$ROOT/lic/licenses/go-LICENSE"; ln -s /etc/hosts "$ROOT/lic/licenses/go-LICENSE"
+cli 1.2.3 --tools "$ROOT/lic"
+expect_code 1 "symlinked Go licence -> 1"
 expect "bad tools: nothing built" nothing_built
 
 # --- release build with stand-in tools --------------------------------------
@@ -121,6 +147,10 @@ for f in "$REPO"/Resources/licenses/*; do
   expect "license $(basename "$f") copied" cmp -s "$f" "$C/Resources/licenses/$(basename "$f")"
 done
 expect "SOURCES.txt copied to licenses" cmp -s "$ROOT/full/SOURCES.txt" "$C/Resources/licenses/SOURCES.txt"
+for f in go-LICENSE go-module-golang.org_x_sys-LICENSE go-module-golang.org_x_net-LICENSE; do
+  expect "Go licence $f copied" cmp -s "$ROOT/full/licenses/$f" "$C/Resources/licenses/$f"
+  expect "Go licence $f mode 644" [ "$(stat -f %Lp "$C/Resources/licenses/$f")" = 644 ]
+done
 expect "app passes codesign --verify --strict" codesign --verify --strict "$APP"
 
 # Translations: WGCore's resource bundle, where Bundle.module looks in an app.
@@ -208,6 +238,7 @@ expect "--incomplete: app built" codesign --verify --strict "$APP"
 expect "--incomplete: no zip" sh -c '! ls "$1"/*.zip >/dev/null 2>&1' _ "$BUILD"
 expect "--incomplete: says no zip" sh -c 'printf %s "$1" | grep -qi "no zip"' _ "$OUT"
 expect "--incomplete: wireguard-go absent" [ ! -e "$C/Resources/tools/wireguard-go" ]
+expect "--incomplete: no Go licence" [ ! -e "$C/Resources/licenses/go-LICENSE" ]
 
 echo
 if [ "$FAILS" -ne 0 ]; then echo "$FAILS FAILED"; exit 1; fi
