@@ -49,7 +49,7 @@ Seules ces sous-commandes de l'assistant s'exécutent sans mot de passe : `list`
 
 `import` n'est volontairement pas dans la règle : il écrit dans `/etc/wireguard` et demande donc toujours le mot de passe. L'assistant refuse d'ailleurs `import` s'il est lancé via `sudo`.
 
-Quand l'assistant ou les outils installés diffèrent de ceux de l'app (par exemple après une mise à jour), le menu affiche « Mettre à jour l'assistant… (mot de passe administrateur) ».
+Quand l'assistant ou les outils installés diffèrent de ceux de l'app (par exemple après une mise à jour), le menu affiche « Mettre à jour l'assistant… (mot de passe administrateur) ». L'installation enregistre la version de l'app qui les a installés (`/usr/local/libexec/wg-multi/app-version`, propriété de root). Si les fichiers diffèrent alors que l'app a toujours cette même version, ce n'est pas une mise à jour : les fichiers de l'app ont été modifiés depuis l'installation. Le menu affiche alors « Fichiers de WG-Multi modifiés… », qui avertit qu'il faut réinstaller WG-Multi depuis la page officielle avant de mettre à jour l'assistant ; la mise à jour quand même demande un second bouton explicite.
 
 ## Utilisation
 
@@ -76,7 +76,7 @@ Dans les deux cas, les règles ci-dessous s'appliquent (noms corrigés, liste bl
 
 - Plusieurs fichiers `.conf` et/ou archives `.zip` à la fois (l'export de l'app WireGuard officielle est un ZIP de fichiers `NOM.conf`). 64 fichiers au maximum par import, un seul mot de passe administrateur pour le lot.
 - Chaque fichier : 65 536 octets au maximum, texte UTF-8, avec une section `[Interface]` contenant `PrivateKey` (une configuration vide ou incomplète est refusée, y compris par l'assistant).
-- Dans un ZIP, seuls les fichiers `.conf` ordinaires sont pris, à toute profondeur ; liens symboliques, fichiers cachés et dossier `__MACOSX` sont ignorés. L'archive est décompressée avec tes droits dans un dossier temporaire privé, supprimé ensuite.
+- Dans un ZIP, seuls les fichiers `.conf` ordinaires sont pris, à toute profondeur ; liens symboliques, fichiers cachés et dossier `__MACOSX` sont ignorés. L'archive est décompressée avec tes droits dans un dossier temporaire privé, supprimé ensuite. Une archive de plus de 256 éléments ou de plus de 1 Mo une fois décompressée est refusée ; comme une archive peut mentir sur ses propres tailles, ces limites sont aussi appliquées pendant la décompression.
 - Le nom du tunnel est le nom du fichier sans `.conf` : lettres, chiffres et `_=+.-`, 15 caractères au maximum, sans point au début. Sinon il est corrigé (accents retirés, autres caractères remplacés par `-`, raccourci à 15 caractères) ; un nom déjà utilisé reçoit `-2`, `-3`… Les noms corrigés et les fichiers ignorés sont listés avant l'import, qui peut être annulé.
 - Un fichier en échec n'empêche pas l'import des autres ; le résultat indique les tunnels importés et les échecs.
 - Seules ces clés sont acceptées (casse et espaces autour de `=` ignorés) :

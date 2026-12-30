@@ -49,7 +49,7 @@ Only these helper subcommands run without a password: `list`, `status`, `version
 
 `import` is left out of the rule on purpose: it writes to `/etc/wireguard` and so always asks for the password. The helper also refuses `import` when it is run through `sudo`.
 
-When the installed helper or tools differ from the app's (for example after an update), the menu shows “Update Helper… (administrator password)”.
+When the installed helper or tools differ from the app's (for example after an update), the menu shows “Update Helper… (administrator password)”. The installer records the version of the app that installed them (`/usr/local/libexec/wg-multi/app-version`, root-owned). If the files differ while the app still has that same version, they were not changed by an update: the app's files were modified after the install. The menu then shows “WG-Multi Files Modified…” instead, which warns that WG-Multi should be reinstalled from the official page before the helper is updated; updating anyway takes an explicit second button.
 
 ## Usage
 
@@ -76,7 +76,7 @@ In both cases, the rules below apply (corrected names, whitelist, a single admin
 
 - Several `.conf` files and/or `.zip` archives at once (the official WireGuard app's export is a ZIP of `NAME.conf` files). At most 64 files per import, a single administrator password for the batch.
 - Each file: at most 65,536 bytes, UTF-8 text, with an `[Interface]` section holding `PrivateKey` (an empty or incomplete configuration is refused, by the helper too).
-- In a ZIP, only regular `.conf` files are taken, at any depth; symbolic links, hidden files and the `__MACOSX` folder are skipped. The archive is unpacked with your rights into a private temporary folder, deleted afterwards.
+- In a ZIP, only regular `.conf` files are taken, at any depth; symbolic links, hidden files and the `__MACOSX` folder are skipped. The archive is unpacked with your rights into a private temporary folder, deleted afterwards. An archive with more than 256 items or more than 1 MB once unpacked is refused; since an archive can lie about its own sizes, the limits are also enforced while it is unpacked.
 - The tunnel name is the file name without `.conf`: letters, digits and `_=+.-`, at most 15 characters, no leading dot. Otherwise it is corrected (accents removed, other characters replaced by `-`, cut to 15 characters); a name already in use gets `-2`, `-3`… The corrected names and the skipped files are listed before the import, which can be cancelled.
 - A failed file does not prevent the others from being imported; the result gives the imported tunnels and the failures.
 - Only these keys are accepted (case and spaces around `=` ignored):
