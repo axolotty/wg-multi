@@ -37,12 +37,19 @@ echo "wg-quick \$*" >> "$LOG"
 /bin/cat "\$2" > "$WGQ.conf"
 /usr/bin/stat -f '%Lp' "\$(/usr/bin/dirname "\$2")" > "$WGQ.mode"
 pwd > "$WGQ.pwd"
-# Probe (only when asked): what wg-quick inherits. A SIGPIPE it does not
-# ignore would kill it before its EXIT trap; its stdin must be /dev/null.
+# Probe (only when asked): shaped like the real wg-quick, set -e and a
+# "[#] step" trace on stderr before each step, then an EXIT trap that traces
+# too. A failed write (EPIPE once the app is gone) would stop it there.
 if [ -f "$ROOT/probe" ]; then
+  set -e
+  trap 'echo "[#] cleanup" >&2; echo cleaned > "$WGQ.trap"' EXIT
   /bin/cat > "$WGQ.stdin"
-  kill -PIPE \$\$
-  echo survived > "$WGQ.pipe"
+  for i in 1 2 3; do
+    echo "[#] step \$i" >&2
+    echo "out \$i"
+    echo "\$i" >> "$WGQ.steps"
+    /bin/sleep 0.1
+  done
 fi
 EOF
 cat > "$BASE/bin/wg" <<EOF
@@ -177,19 +184,38 @@ for verb in up down; do
   else fail "  $verb runs wg-quick from /" "pwd=[$(cat "$WGQ.pwd" 2>/dev/null)]"; fi
   if ls -d "$CONF"/.updown.* >/dev/null 2>&1; then fail "  $verb removes the copy"; else ok "  $verb removes the copy"; fi
 done
-# A dead app (closed pipes) must not kill wg-quick mid-up: SIGPIPE is ignored
-# by the helper and so by wg-quick, which only sees EPIPE; and wg-quick never
-# reads the helper's stdin.
+# A dead app must not stop wg-quick mid-up or mid-down: the helper's stdout
+# and stderr are a pipe whose reader is gone (the app's), SIGPIPE at its
+# default as Foundation's Process leaves it. wg-quick must run every step and
+# its EXIT trap, never read the helper's stdin, and leave no copy behind.
 printf 'from-the-app\n' > "$ROOT/stdin.txt"
 for verb in up down; do
-  touch "$ROOT/probe"; rm -f "$WGQ".*
-  run_stdin "$ROOT/stdin.txt" "$verb" a
+  touch "$ROOT/probe"; rm -f "$WGQ".* "$ROOT/rc"
+  # ":" exits at once: by the time the helper runs, nobody reads the pipe.
+  { /bin/sleep 0.3
+    env -u SUDO_USER WGM_TEST=1 WGM_BASE="$BASE" WGM_CONF_DIR="$CONF" WGM_RUN_DIR="$RUN" \
+      WGM_TRUSTED_UID="$(id -u)" "$BASE/helper" "$verb" a < "$ROOT/stdin.txt" 2>&1
+    echo "$?" > "$ROOT/rc"
+  } | :
   rm -f "$ROOT/probe"
-  if [ "$CODE" = 0 ] && [ "$(cat "$WGQ.pipe" 2>/dev/null)" = survived ]; then ok "  $verb: wg-quick ignores SIGPIPE"
-  else fail "  $verb: wg-quick ignores SIGPIPE" "code=$CODE err=[$ERR]"; fi
+  if [ "$(cat "$WGQ.steps" 2>/dev/null | tr '\n' ' ')" = "1 2 3 " ]; then ok "  $verb: wg-quick runs every step with closed pipes"
+  else fail "  $verb: wg-quick runs every step with closed pipes" "steps=[$(cat "$WGQ.steps" 2>/dev/null)]"; fi
+  if [ "$(cat "$WGQ.trap" 2>/dev/null)" = cleaned ]; then ok "  $verb: and its EXIT trap"
+  else fail "  $verb: and its EXIT trap"; fi
+  if [ "$(cat "$ROOT/rc" 2>/dev/null)" = 0 ]; then ok "  $verb: the helper still succeeds"
+  else fail "  $verb: the helper still succeeds" "rc=[$(cat "$ROOT/rc" 2>/dev/null)]"; fi
+  if ls -d "$CONF"/.updown.* >/dev/null 2>&1; then fail "  $verb: copy and log removed with closed pipes"
+  else ok "  $verb: copy and log removed with closed pipes"; fi
   if [ -f "$WGQ.stdin" ] && [ ! -s "$WGQ.stdin" ]; then ok "  $verb: wg-quick reads /dev/null"
   else fail "  $verb: wg-quick reads /dev/null" "stdin=[$(cat "$WGQ.stdin" 2>/dev/null)]"; fi
 done
+# Its output still reaches the app when the app is there.
+touch "$ROOT/probe"; rm -f "$WGQ".*
+run up a
+rm -f "$ROOT/probe"
+if [ "$CODE" = 0 ] && printf '%s\n' "$ERR" | grep -q '^\[#\] step 3$' && printf '%s\n' "$ERR" | grep -q '^out 3$'; then
+  ok "  wg-quick's output is relayed on stderr"
+else fail "  wg-quick's output is relayed on stderr" "code=$CODE err=[$ERR] out=[$OUT]"; fi
 if cmp -s "$CONF/a.conf" <(printf '%s\n' "$GOOD_CONF"); then ok "  the original conf is untouched"
 else fail "  the original conf is untouched"; fi
 : > "$LOG"

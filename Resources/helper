@@ -12,10 +12,10 @@
 # are not covered by -p, so they are unset explicitly.
 set -euo pipefail
 # The app runs the helper through Foundation's Process, which resets SIGPIPE
-# to its default in the child. If the app dies mid-up, the first write of
-# wg-quick to its closed stdout would kill it before its EXIT trap, leaving a
-# half-configured interface (and maybe changed DNS). Ignored here, SIGPIPE
-# stays ignored across exec: wg-quick only gets EPIPE errors and finishes.
+# to its default in the child. If the app dies, a write to its closed pipes
+# must not kill the helper before its own cleanup: SIGPIPE is ignored, so
+# writes only fail (EPIPE), and the helper's messages tolerate that. wg-quick
+# never writes to those pipes at all (see cmd_updown).
 trap '' PIPE
 unset CDPATH GLOBIGNORE
 umask 077
@@ -65,8 +65,9 @@ DIE_CONTEXT=""
 die() { # die CODE MESSAGE
   local code="$1"
   shift
-  if [ -n "$DIE_CONTEXT" ]; then printf 'wg-multi : %s\n' "$DIE_CONTEXT" >&2; fi
-  printf 'wg-multi : %s\n' "$*" >&2
+  # A closed stderr (the app is gone) must not change the exit code.
+  if [ -n "$DIE_CONTEXT" ]; then printf 'wg-multi : %s\n' "$DIE_CONTEXT" >&2 || true; fi
+  printf 'wg-multi : %s\n' "$*" >&2 || true
   exit "$code"
 }
 
@@ -360,8 +361,17 @@ cmd_updown() { # cmd_updown up|down NAME
   chmod 700 "$WORK_DIR"
   copy="$WORK_DIR/$2.conf"
   printf '%s' "$CONF_CANON" > "$copy" || die 1 "copie de la configuration impossible"
-  # Nothing for wg-quick to read: the helper's stdin is the app's pipe.
-  run_clean "$BASE/bin/wg-quick" "$1" "$copy" < /dev/null || die 1 "échec de wg-quick $1 pour « $2 »"
+  # wg-quick runs set -e and traces each step on stderr ("[#] ..."), its EXIT
+  # trap too: once the app is gone, a write to the app's pipes would fail
+  # (EPIPE) and stop it mid-way, cleanup included, leaving a half-configured
+  # interface. So it never sees them: nothing to read (/dev/null), and its
+  # output goes to a file in the root-only WORK_DIR (removed on exit with the
+  # copy; wg-quick prints commands and errors, not the configuration), then
+  # is relayed to the app if the app is still there.
+  local rc=0
+  run_clean "$BASE/bin/wg-quick" "$1" "$copy" < /dev/null > "$WORK_DIR/out" 2>&1 || rc=$?
+  /bin/cat "$WORK_DIR/out" >&2 2>/dev/null || true
+  [ "$rc" = 0 ] || die 1 "échec de wg-quick $1 pour « $2 »"
 }
 
 # Copies of up/down are removed on exit. One left by a killed helper or a
