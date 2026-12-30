@@ -26,6 +26,8 @@ struct WGMultiApp: App {
                     updater.onBegin = { store.beginAction() }
                     updater.onFailure = { store.fail($0, title: L10n.tr("alert.update")) }
                     updater.onInfo = { store.inform($0, title: L10n.tr("alert.update")) }
+                    updater.beforeRelaunch = { await store.settleForRelaunch() }
+                    updater.relaunchAborted = { store.relaunchAborted() }
                     updater.start()
                 }
         }

@@ -24,7 +24,7 @@ struct MenuView: View {
                 if let item = InstalledFiles.menuItem(store.installedFiles) {
                     Divider()
                     Button(item) { store.updateHelper() }
-                    .disabled(store.busy)
+                    .disabled(store.busy || !store.inFlight.names.isEmpty)
                 }
             case .helperMissing, .untrusted:
                 Divider()
@@ -54,8 +54,9 @@ struct MenuView: View {
                 get: { store.launchAtLogin }, set: { _ in store.toggleLaunchAtLogin() }))
             Divider()
             if let update = updater.available {
+                // Not while an action or an up or down runs: the update relaunches the app.
                 Button(L10n.tr("menu.update_available", update.version.description)) { updater.install() }
-                    .disabled(updater.working)
+                    .disabled(updater.working || store.busy || !store.inFlight.names.isEmpty)
             } else {
                 Button(L10n.tr("menu.check_updates")) { Task { await updater.check(userInitiated: true) } }
                     .disabled(updater.working)

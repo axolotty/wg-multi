@@ -19,6 +19,11 @@ final class Updater: ObservableObject {
     var onBegin: @MainActor () -> Void = {}
     var onFailure: @MainActor (String) -> Void = { _ in }
     var onInfo: @MainActor (String) -> Void = { _ in }
+    /// Set by the app: waits for the tunnel ups and downs in flight before the
+    /// relaunch quits; false when the user chose to stay.
+    var beforeRelaunch: @MainActor () async -> Bool = { true }
+    /// The relaunch did not happen after `beforeRelaunch` returned true.
+    var relaunchAborted: @MainActor () -> Void = {}
 
     private static let latestURL = URL(string: "https://api.github.com/repos/axolotty/wg-multi/releases/latest")!
     private static let lastCheckKey = "lastUpdateCheck"
@@ -116,7 +121,14 @@ final class Updater: ObservableObject {
             }.value
             switch outcome {
             case .success(let installed):
+                guard await beforeRelaunch() else {
+                    working = false
+                    available = nil
+                    onFailure(L10n.tr("update.installed_relaunch"))
+                    return
+                }
                 if !Self.relaunch(installed) {
+                    relaunchAborted()
                     working = false
                     available = nil
                     onFailure(L10n.tr("update.installed_relaunch"))

@@ -241,7 +241,9 @@ final class TunnelStore: ObservableObject {
             // A hung wg-quick (an Endpoint whose name does not resolve) must not
             // keep the menu busy: past the limit, its late result is dropped.
             // The tunnel stays in flight until the real call returns.
-            guard inFlight.begin(name) else {
+            // A Quit may have started during the conflict check: it waits only
+            // for what is already in flight.
+            guard !quitting, inFlight.begin(name) else {
                 busy = false
                 return
             }
@@ -349,7 +351,45 @@ final class TunnelStore: ObservableObject {
         return await Deadline.run(seconds: Self.statusLimit) { try? client.status() } ?? nil
     }
 
+    private enum Settled { case settled, forced, cancelled }
+
+    /// Waits, at most `QuitGuard.settleLimit`, for the ups and downs in flight
+    /// (`quitting` keeps new ones from starting); past it, the user chooses.
+    /// The app must not terminate under a wg-quick it started.
+    private func settle() async -> Settled {
+        guard !QuitGuard.pending(inFlight).isEmpty else { return .settled }
+        lastError = QuitGuard.waitingText(QuitGuard.pending(inFlight))
+        let deadline = Date().addingTimeInterval(QuitGuard.settleLimit)
+        while !QuitGuard.pending(inFlight).isEmpty && Date() < deadline {
+            try? await Task.sleep(nanoseconds: 200_000_000)
+        }
+        lastError = actionError ?? loadError
+        guard let prompt = QuitGuard.afterWait(inFlight) else { return .settled }
+        let button = choose(title: prompt.title, lines: [prompt.text], buttons: prompt.buttons,
+                            escapeCancels: true)
+        return QuitGuard.quitsAnyway(button: button) ? .forced : .cancelled
+    }
+
+    /// Before an update relaunches the app: no new up or down, and those in
+    /// flight finish first. False when the user chose to stay.
+    func settleForRelaunch() async -> Bool {
+        guard !quitting else { return false }
+        quitting = true
+        if await settle() == .cancelled {
+            quitting = false
+            return false
+        }
+        return true
+    }
+
+    /// The relaunch did not happen: tunnels can be toggled again.
+    func relaunchAborted() { quitting = false }
+
     private func runQuit() async {
+        // Every path below terminates: an up or down started before Quit ends
+        // first (its tunnel then shows in the fresh status).
+        let first = await settle()
+        if first == .cancelled { return }
         let active = QuitGuard.activeNames(rows: tunnels, status: await freshStatus())
         guard case .ask(let prompt) = QuitGuard.decide(active: active) else {
             return NSApplication.shared.terminate(nil)
@@ -360,6 +400,7 @@ final class TunnelStore: ObservableObject {
         case .cancel:
             return
         case .leaveOnAndQuit:
+            // Nothing new started meanwhile (quitting): no second wait.
             return NSApplication.shared.terminate(nil)
         case .turnOffAndQuit:
             break
@@ -390,7 +431,10 @@ final class TunnelStore: ObservableObject {
         let stillActive = after.map { QuitGuard.activeNames(rows: tunnels, status: $0) }
         switch QuitGuard.afterDown(results, stillActive: stillActive) {
         case .quit:
-            NSApplication.shared.terminate(nil)
+            // A down past its deadline may still run, its tunnel already gone.
+            let last = first == .forced ? Settled.forced : await settle()
+            if last != .cancelled { return NSApplication.shared.terminate(nil) }
+            Task { await refresh() }
         case .stayOpen(let title, let message, let menuMessage):
             // Not awaited: a hung load must not keep Quit dead. The error stays
             // (actionError) when the refresh lands.
@@ -480,8 +524,10 @@ final class TunnelStore: ObservableObject {
         }
     }
 
+    /// An inactive tunnel with no up or down running (one in flight may be
+    /// coming up right now).
     private func inactiveRow(_ name: String) -> TunnelRow? {
-        tunnels.first { $0.name == name && !$0.active }
+        tunnels.first { $0.name == name && !$0.active && inFlight.canToggle(name) }
     }
 
     func edit(_ name: String) {
