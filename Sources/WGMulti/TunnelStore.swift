@@ -174,6 +174,8 @@ final class TunnelStore: ObservableObject {
         alert.messageText = prompt.title
         alert.informativeText = prompt.text
         prompt.buttons.forEach { alert.addButton(withTitle: $0) }
+        // Return picks Cancel; this replaces NSAlert's own Escape binding, so
+        // Escape does nothing. The destructive button has no key at all.
         alert.buttons.first?.keyEquivalent = "\r"
         alert.buttons.last?.keyEquivalent = ""
         alert.buttons.last?.hasDestructiveAction = true
