@@ -91,7 +91,10 @@ private func hex(_ d: some Sequence<UInt8>) -> String { d.map { String(format: "
     #expect(TouchIDKeyCheck.afterEnroll(.match) == nil)
     let warning = "La clé Touch ID enregistrée dans l'assistant n'est pas celle de WG-Multi. Désactive puis réactive Touch ID."
     #expect(TouchIDKeyCheck.afterEnroll(.mismatch) == warning)
-    #expect(TouchIDKeyCheck.afterEnroll(.notEnrolled) == warning)
+    // No key at all right after an enrollment is not someone else's key.
+    let missing = "L'assistant ne détient aucune clé Touch ID après l'activation. Touch ID reste désactivé ; réessaie « Activer Touch ID… »."
+    #expect(TouchIDKeyCheck.afterEnroll(.notEnrolled) == missing)
+    #expect(TouchIDKeyCheck.afterEnroll(.notEnrolled) != warning)
     #expect(TouchIDKeyCheck.afterEnroll(.failed(.helperOutdated)) == SignedError.helperOutdated.message)
 }
 
@@ -100,4 +103,13 @@ private func hex(_ d: some Sequence<UInt8>) -> String { d.map { String(format: "
         == "La clé Touch ID enregistrée dans l'assistant n'est pas celle de WG-Multi. Désactive puis réactive Touch ID.")
     #expect(SignedError.signatureRefusedKeyMatches.message.contains("conservée"))
     #expect(SignedError.challengeUnknown.message.contains("expiré"))
+}
+
+/// After an enrollment the key is kept (so that turning Touch ID off can
+/// unenroll a foreign key) unless the helper holds no key at all.
+@Test func afterEnrollTheKeyIsKeptUnlessNoneIsEnrolled() {
+    #expect(TouchIDKeyCheck.keepsKeyAfterEnroll(.match))
+    #expect(TouchIDKeyCheck.keepsKeyAfterEnroll(.mismatch))
+    #expect(TouchIDKeyCheck.keepsKeyAfterEnroll(.failed(.helperOutdated)))
+    #expect(!TouchIDKeyCheck.keepsKeyAfterEnroll(.notEnrolled))
 }

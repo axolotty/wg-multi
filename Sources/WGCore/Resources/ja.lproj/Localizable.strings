@@ -64,6 +64,7 @@
 "client.signature_refused" = "ヘルパーがTouch IDの署名を拒否しました。";
 "touchid.refused_anomaly" = "ヘルパーの鍵はWG-Multiのものなのに、Touch IDの署名が拒否されました。これは異常です。Touch IDの鍵は保持されます。";
 "touchid.key_mismatch" = "ヘルパーに保存されているTouch IDの鍵はWG-Multiのものではありません。Touch IDをオフにしてから、もう一度オンにしてください。";
+"touchid.enroll_missing" = "オンにした後、ヘルパーにTouch IDの鍵がありません。Touch IDはオフのままです。「Touch IDをオンにする…」をもう一度試してください。";
 "client.challenge_unknown" = "ヘルパーのTouch IDチャレンジが不明か期限切れです（再試行後も同様）。少し待ってからもう一度試してください。";
 "client.unreadable_reply" = "ヘルパーの応答を読み取れません";
 "client.invalid_name" = "トンネル名が無効です：%@";

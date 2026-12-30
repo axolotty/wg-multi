@@ -73,9 +73,17 @@ public enum TouchIDKeyCheck {
     public static func afterEnroll(_ check: KeyCheck) -> String? {
         switch check {
         case .match: return nil
-        case .mismatch, .notEnrolled: return SignedError.keyMismatch.message
+        case .mismatch: return SignedError.keyMismatch.message
+        case .notEnrolled: return L10n.tr("touchid.enroll_missing")
         case .failed(let e): return e.message
         }
+    }
+
+    /// Whether the new key is saved after an enrollment. On a mismatch it is,
+    /// so that « Désactiver Touch ID » can unenroll the foreign key; with no
+    /// key in the helper there is nothing to undo, and Touch ID stays off.
+    public static func keepsKeyAfterEnroll(_ check: KeyCheck) -> Bool {
+        check != .notEnrolled
     }
 
     /// Whether the app forgets its key: only when the key cannot work any more

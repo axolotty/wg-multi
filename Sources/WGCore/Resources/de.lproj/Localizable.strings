@@ -64,6 +64,7 @@
 "client.signature_refused" = "Das Hilfsprogramm lehnt die Touch ID-Signatur ab.";
 "touchid.refused_anomaly" = "Das Hilfsprogramm lehnt die Touch ID-Signatur ab, obwohl sein Schlüssel der von WG-Multi ist. Das ist nicht normal; der Touch ID-Schlüssel bleibt erhalten.";
 "touchid.key_mismatch" = "Der im Hilfsprogramm gespeicherte Touch ID-Schlüssel ist nicht der von WG-Multi. Deaktiviere Touch ID und aktiviere es dann erneut.";
+"touchid.enroll_missing" = "Das Hilfsprogramm hat nach dem Aktivieren keinen Touch ID-Schlüssel. Touch ID bleibt deaktiviert; versuche „Touch ID aktivieren…“ erneut.";
 "client.challenge_unknown" = "Die Touch ID-Challenge des Hilfsprogramms ist unbekannt oder abgelaufen, auch nach einem zweiten Versuch. Versuche es gleich noch einmal.";
 "client.unreadable_reply" = "Unlesbare Antwort des Hilfsprogramms";
 "client.invalid_name" = "Ungültiger Tunnelname: %@";

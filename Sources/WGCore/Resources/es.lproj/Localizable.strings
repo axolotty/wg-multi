@@ -64,6 +64,7 @@
 "client.signature_refused" = "El asistente rechaza la firma de Touch ID.";
 "touchid.refused_anomaly" = "El asistente rechaza la firma de Touch ID aunque su clave es la de WG-Multi. No es normal; la clave de Touch ID se conserva.";
 "touchid.key_mismatch" = "La clave de Touch ID guardada en el asistente no es la de WG-Multi. Desactiva Touch ID y vuelve a activarlo.";
+"touchid.enroll_missing" = "El asistente no tiene ninguna clave de Touch ID tras la activación. Touch ID sigue desactivado; vuelve a probar “Activar Touch ID…”.";
 "client.challenge_unknown" = "El desafío de Touch ID del asistente es desconocido o ha caducado, incluso tras un segundo intento. Vuelve a intentarlo en un momento.";
 "client.unreadable_reply" = "Respuesta ilegible del asistente";
 "client.invalid_name" = "Nombre de túnel no válido: %@";

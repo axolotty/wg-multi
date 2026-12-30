@@ -768,6 +768,10 @@ final class TunnelStore: ObservableObject {
                 let client = client, expected = TouchIDKeyID.of(key.publicKey)
                 let check = await Task.detached { TouchIDKeyCheck.check(client, expected: expected) }.value
                 busy = false
+                guard TouchIDKeyCheck.keepsKeyAfterEnroll(check) else {
+                    fail(TouchIDKeyCheck.afterEnroll(check) ?? L10n.tr("touchid.enable_failed"), title: Self.touchIDTitle)
+                    return
+                }
                 do { try TouchIDKey.save(key, state: state) } catch {
                     let reason = (error as? PrivateFileError)?.message ?? error.localizedDescription
                     fail(L10n.tr("touchid.key_save_failed", reason),
