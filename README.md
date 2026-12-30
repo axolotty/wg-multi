@@ -215,8 +215,12 @@ scripts/build-app.sh X.Y.Z
 | wireguard-tools: `wg-quick` | v1.0.20260223 | GPL-2.0 |
 | wireguard-tools: `wg` | v1.0.20260223 | GPL-2.0 OR MIT |
 | wireguard-go | 0.0.20250522 | MIT |
+| Go standard library and runtime, built into `wireguard-go` | Go toolchain of the build (named in `SOURCES.txt`) | BSD-3-Clause |
+| `golang.org/x/crypto`, built into `wireguard-go` | v0.37.0 | BSD-3-Clause |
+| `golang.org/x/net`, built into `wireguard-go` | v0.39.0 | BSD-3-Clause |
+| `golang.org/x/sys`, built into `wireguard-go` | v0.32.0 | BSD-3-Clause |
 
-The license texts are in [`Resources/licenses/`](Resources/licenses) and in the app. The sources of bash (with its patches) and of wireguard-tools are attached to each release.
+The license texts are in [`Resources/licenses/`](Resources/licenses) and in the app. The Go licenses are collected at build time by `scripts/build-tools.sh`: the toolchain's, and those of the modules listed in the build info of the `wireguard-go` binary (`go version -m`), exactly the ones linked in; the build fails if one is missing. In the app they are `licenses/go-LICENSE` and `licenses/go-module-*-LICENSE`, and `licenses/SOURCES.txt` gives each module's version. The sources of bash (with its patches) and of wireguard-tools are attached to each release.
 
 ## Trademarks and license
 
