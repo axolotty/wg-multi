@@ -5,7 +5,8 @@
 #
 # Usage: build-tools.sh [--skip-go] OUT_DIR
 #   OUT_DIR    new or empty directory; receives bash, wg, wg-quick,
-#              wireguard-go and SOURCES.txt.
+#              wireguard-go, SOURCES.txt and licenses/ (the licences of the
+#              Go toolchain and modules built into wireguard-go).
 #   --skip-go  build everything except wireguard-go (local use without Go;
 #              release builds never pass it).
 #
@@ -166,6 +167,82 @@ $out
 EOF
   [ "$deps" -gt 0 ] || { warn "$file: not a Mach-O binary"; return 1; }
   return "$bad"
+}
+
+# --- Go licences -------------------------------------------------------------
+# wireguard-go is a static Go binary: it embeds the Go runtime and standard
+# library and the modules it links (golang.org/x/*, BSD-3-Clause), whose
+# notices must ship with it. The modules are read from the binary's own build
+# info (go version -m): exactly what was linked for macOS, not every module of
+# go.mod (which also lists Windows and gVisor modules never built in).
+
+MODPATH_RE='^[A-Za-z0-9][A-Za-z0-9._~/-]*$'
+MODVER_RE='^v[0-9][A-Za-z0-9.+-]*$'
+
+# go_deps: from `go version -m` output on stdin, "PATH VERSION" per linked
+# module. Fails on a replaced module, an unexpected path or no module at all.
+go_deps() {
+  local line kind path ver rest n=0
+  while IFS= read -r line; do
+    IFS=$'\t' read -r kind path ver rest <<< "$line"
+    case "$kind" in
+      dep)
+        if [[ ! "$path" =~ $MODPATH_RE ]] || [[ "$path" == *..* ]] || [[ ! "$ver" =~ $MODVER_RE ]]; then
+          warn "unexpected module in build info: [$path] [$ver]"; return 1
+        fi
+        printf '%s %s\n' "$path" "$ver"
+        n=$((n + 1))
+        ;;
+      "=>") warn "replaced module in build info: $line"; return 1 ;;
+    esac
+  done
+  [ "$n" -gt 0 ] || { warn "no module in build info"; return 1; }
+}
+
+# go_license_name PATH: the file name of a module's licence in licenses/.
+go_license_name() {
+  printf 'go-module-%s-LICENSE\n' "${1//\//_}"
+}
+
+# module_license DIR: the licence file at the root of a module, a regular
+# file (never a link).
+module_license() {
+  local f
+  for f in LICENSE LICENSE.txt LICENSE.md COPYING; do
+    if [ -L "$1/$f" ]; then warn "licence is a symlink: $1/$f"; return 1; fi
+    if [ -f "$1/$f" ]; then printf '%s\n' "$1/$f"; return 0; fi
+  done
+  return 1
+}
+
+# collect_go_licenses WORK GODIR GOROOT MODDIR BINARY DEST SOURCES: copy the
+# Go licence (GOROOT/LICENSE) as DEST/go-LICENSE and the licence of every
+# module linked into BINARY as DEST/go-module-PATH-LICENSE, each module
+# found in the module cache by go mod download (run in MODDIR, the module
+# that was built); one "go-module PATH VERSION FILE" line per module goes to
+# SOURCES. Fails if any licence is missing.
+collect_go_licenses() {
+  local work="$1" godir="$2" goroot="$3" moddir="$4" bin="$5" dest="$6" sources="$7"
+  local info deps path ver json dir lic name
+  mkdir -p "$dest"
+  if [ ! -f "$goroot/LICENSE" ] || [ -L "$goroot/LICENSE" ]; then
+    warn "no Go licence at $goroot/LICENSE"; return 1
+  fi
+  cp "$goroot/LICENSE" "$dest/go-LICENSE"
+  info="$(go_env "$work" "$godir" go version -m "$bin")" || { warn "cannot read the build info of $bin"; return 1; }
+  deps="$(go_deps <<< "$info")" || return 1
+  while read -r path ver; do
+    json="$(cd "$moddir" && go_env "$work" "$godir" go mod download -json "$path@$ver")" \
+      || { warn "cannot locate module $path $ver"; return 1; }
+    dir="$(printf '%s\n' "$json" | sed -n 's/^[[:space:]]*"Dir": "\(.*\)",\{0,1\}$/\1/p')"
+    if [ -z "$dir" ] || [ ! -d "$dir" ]; then warn "no directory for module $path $ver"; return 1; fi
+    lic="$(module_license "$dir")" || { warn "no licence file in module $path $ver ($dir)"; return 1; }
+    name="$(go_license_name "$path")"
+    cp "$lic" "$dest/$name"
+    printf 'go-module %s %s %s\n' "$path" "$ver" "$name" >> "$sources"
+  done <<EOF
+$deps
+EOF
 }
 
 # --- build environments -----------------------------------------------------
@@ -398,6 +475,11 @@ EOF
     logged "$work/wireguard-go-make.log" go_env "$work" "$godir" make -C "$src/wireguard-go"
     cp "$src/wireguard-go/wireguard-go" "$stage/wireguard-go"
     bins="$bins wireguard-go"
+    say "wireguard-go $tag: collect the Go licences"
+    collect_go_licenses "$work" "$godir" "$goroot" "$src/wireguard-go" "$stage/wireguard-go" \
+      "$stage/licenses" "$sources" || die "a Go licence is missing (see above)"
+    chmod 755 "$stage/licenses"
+    chmod 644 "$stage/licenses"/*
   fi
 
   local b msg
@@ -413,7 +495,7 @@ EOF
   # Publish only a complete build.
   mkdir -p "$out"
   [ -z "$(ls -A "$out")" ] || die "OUT_DIR is not empty: $out"
-  cp -p "$stage"/* "$out"/
+  cp -pR "$stage"/* "$out"/
   say "done: $(cd "$out" && ls | tr '\n' ' ')in $out"
 }
 

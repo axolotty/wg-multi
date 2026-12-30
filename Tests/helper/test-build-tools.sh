@@ -301,6 +301,81 @@ cleanup_run "$ROOT/c5 it's" 'true'
 expect_code 0 "cleanup: work dir name with a quote and a space -> 0"
 expect "cleanup: work dir with a quote removed" [ ! -e "$ROOT/c5 it's" ]
 
+# --- Go licences -------------------------------------------------------------
+# wireguard-go embeds the Go runtime and standard library and the modules it
+# links (golang.org/x/*): their licences ship with it. The modules come from
+# the binary's own build info (`go version -m`), never from a list kept here.
+VM="$ROOT/vm.txt"
+printf 'wireguard-go: go1.26.12\n\tpath\tgolang.zx2c4.com/wireguard\n\tmod\tgolang.zx2c4.com/wireguard\t(devel)\t\n\tdep\tgolang.org/x/crypto\tv0.37.0\th1:kJNSjF/Xp7kU0iB2Z+9viTPMW4EqqsrywMXLJOOsXSE=\n\tdep\tgolang.org/x/net\tv0.39.0\th1:ZCu7HMWDxpXpaiKdhzIfaltL9Lp31x/3fCP11bc6/fY=\n\tdep\tgolang.org/x/sys\tv0.32.0\th1:s77OFDvIQeibCmezSnk/q6iAfkdiQaJi4VzroCFrN20=\n\tbuild\t-trimpath=true\n' > "$VM"
+deps_run() { # deps_run FILE: go_deps on FILE
+  OUT="$(/bin/bash -c 'set -euo pipefail; . "$1"; go_deps < "$2"' _ "$SCRIPT" "$1" 2>&1)"
+  CODE=$?
+}
+deps_run "$VM"
+expect_code 0 "go_deps reads go version -m"
+expect "go_deps lists the dep lines, path and version" \
+  [ "$OUT" = "$(printf 'golang.org/x/crypto v0.37.0\ngolang.org/x/net v0.39.0\ngolang.org/x/sys v0.32.0')" ]
+printf '\tdep\tgolang.org/x/crypto\tv0.37.0\th1:x\n\t=>\t/tmp/fork\t(devel)\t\n' > "$ROOT/vm-replace.txt"
+deps_run "$ROOT/vm-replace.txt"
+expect_fail "go_deps refuses a replaced module"
+printf 'wireguard-go: go1.26.12\n\tpath\tx\n' > "$ROOT/vm-nodeps.txt"
+deps_run "$ROOT/vm-nodeps.txt"
+expect_fail "go_deps refuses build info without any module"
+printf '\tdep\tgolang.org/x/../../etc\tv1.0.0\th1:x\n' > "$ROOT/vm-bad.txt"
+deps_run "$ROOT/vm-bad.txt"
+expect_fail "go_deps refuses a module path with .."
+
+fn go_license_name golang.org/x/crypto
+expect "go_license_name: golang.org/x/crypto" [ "$OUT" = go-module-golang.org_x_crypto-LICENSE ]
+
+# A fake Go toolchain: GOROOT with its LICENSE, a module cache, and a go
+# command answering version -m and mod download -json as the real one does.
+FG="$ROOT/fakego"
+mkdir -p "$FG/root/bin" "$FG/mod/golang.org/x/crypto@v0.37.0" "$FG/mod/golang.org/x/net@v0.39.0" "$FG/mod/golang.org/x/sys@v0.32.0"
+printf 'Go licence\n' > "$FG/root/LICENSE"
+printf 'x/crypto licence\n' > "$FG/mod/golang.org/x/crypto@v0.37.0/LICENSE"
+printf 'x/net licence\n' > "$FG/mod/golang.org/x/net@v0.39.0/LICENSE"
+printf 'x/sys licence\n' > "$FG/mod/golang.org/x/sys@v0.32.0/LICENSE"
+{
+  printf '#!/bin/sh\n'
+  printf 'case "$1 $2" in\n'
+  printf '  "version -m") cat "%s" ;;\n' "$VM"
+  printf '  "mod download") p="${4%%@*}"; v="${4#*@}"\n'
+  printf '    printf '"'"'{\\n\\t"Path": "%%s",\\n\\t"Version": "%%s",\\n\\t"Dir": "%%s"\\n}\\n'"'"' "$p" "$v" "%s/mod/$p@$v" ;;\n' "$FG"
+  printf '  *) exit 1 ;;\n'
+  printf 'esac\n'
+} > "$FG/root/bin/go"
+chmod 755 "$FG/root/bin/go"
+licenses_run() { # licenses_run DEST SOURCES
+  OUT="$(/bin/bash -c 'set -euo pipefail; . "$1"; collect_go_licenses "$2" "$3/root/bin" "$3/root" "$2" "$2/wireguard-go" "$4" "$5"' \
+    _ "$SCRIPT" "$ROOT/lw" "$FG" "$1" "$2" 2>&1)"
+  CODE=$?
+}
+mkdir -p "$ROOT/lw/home" "$ROOT/lw/tmp"; : > "$ROOT/lw/wireguard-go"
+expect "fake go answers mod download" sh -c '"$1" mod download -json golang.org/x/net@v0.39.0 | grep -q "\"Dir\": \"$2/mod/golang.org/x/net@v0.39.0\""' _ "$FG/root/bin/go" "$FG"
+: > "$ROOT/lw-sources.txt"
+licenses_run "$ROOT/lic1" "$ROOT/lw-sources.txt"
+expect_code 0 "collect_go_licenses with every licence present"
+expect "Go licence copied as go-LICENSE" cmp -s "$FG/root/LICENSE" "$ROOT/lic1/go-LICENSE"
+expect "x/crypto licence copied" cmp -s "$FG/mod/golang.org/x/crypto@v0.37.0/LICENSE" "$ROOT/lic1/go-module-golang.org_x_crypto-LICENSE"
+expect "x/net licence copied" cmp -s "$FG/mod/golang.org/x/net@v0.39.0/LICENSE" "$ROOT/lic1/go-module-golang.org_x_net-LICENSE"
+expect "x/sys licence copied" cmp -s "$FG/mod/golang.org/x/sys@v0.32.0/LICENSE" "$ROOT/lic1/go-module-golang.org_x_sys-LICENSE"
+expect "only the four Go licences" [ "$(ls "$ROOT/lic1" | tr '\n' ' ')" = "go-LICENSE go-module-golang.org_x_crypto-LICENSE go-module-golang.org_x_net-LICENSE go-module-golang.org_x_sys-LICENSE " ]
+expect "SOURCES.txt lists each module and its licence file" [ "$(grep '^go-module ' "$ROOT/lw-sources.txt")" = "$(printf 'go-module golang.org/x/crypto v0.37.0 go-module-golang.org_x_crypto-LICENSE\ngo-module golang.org/x/net v0.39.0 go-module-golang.org_x_net-LICENSE\ngo-module golang.org/x/sys v0.32.0 go-module-golang.org_x_sys-LICENSE')" ]
+rm "$FG/mod/golang.org/x/net@v0.39.0/LICENSE"
+licenses_run "$ROOT/lic2" "$ROOT/lw-sources2.txt"
+expect_fail "collect_go_licenses fails when a module has no licence"
+expect "  and names the module" sh -c 'printf %s "$1" | grep -q golang.org/x/net' _ "$OUT"
+printf 'x/net licence\n' > "$FG/mod/golang.org/x/net@v0.39.0/LICENSE"
+mv "$FG/root/LICENSE" "$FG/root/LICENSE.off"
+licenses_run "$ROOT/lic3" "$ROOT/lw-sources3.txt"
+expect_fail "collect_go_licenses fails without the Go licence"
+mv "$FG/root/LICENSE.off" "$FG/root/LICENSE"
+rm "$FG/mod/golang.org/x/sys@v0.32.0/LICENSE"
+ln -s /etc/hosts "$FG/mod/golang.org/x/sys@v0.32.0/LICENSE"
+licenses_run "$ROOT/lic4" "$ROOT/lw-sources4.txt"
+expect_fail "collect_go_licenses refuses a licence that is a symlink"
+
 # --- command line -----------------------------------------------------------
 cli
 expect_code 2 "no argument -> 2"
