@@ -166,6 +166,9 @@ public enum ConfCollector {
         Thread.detachNewThread {
             while !finished.isSet {
                 if !within(dir) {
+                    // Read again after the walk: once ditto is reaped its pid
+                    // may be reused (a tiny window, not closed entirely).
+                    guard !finished.isSet, process.isRunning else { return }
                     exceeded.set()
                     kill(pid, SIGKILL)
                     return
