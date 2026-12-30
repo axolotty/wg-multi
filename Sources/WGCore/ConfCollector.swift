@@ -28,11 +28,14 @@ public struct SkippedFile: Equatable, Sendable {
 public enum ConfCollector {
     public enum ZipError: Error, Equatable {
         case tempDirFailed, extractionFailed
+        /// Too many entries or too many bytes once extracted (see the limits below).
+        case tooLarge
 
         public var message: String {
             switch self {
             case .tempDirFailed: return L10n.tr("import.zip.temp_failed")
             case .extractionFailed: return L10n.tr("import.zip.unreadable")
+            case .tooLarge: return L10n.tr("import.zip.too_large")
             }
         }
     }
@@ -78,9 +81,24 @@ public enum ConfCollector {
         return (confs, skipped)
     }
 
+    /// Most entries (files, folders, links) an archive may hold.
+    public static let zipMaxEntries = 256
+    /// Most bytes an archive may hold once extracted, all files together; also
+    /// the most an archive file itself may weigh.
+    public static let zipMaxBytes = 1_048_576
+
     /// Extracts `zip` with ditto into a fresh mode 700 temp folder, collects its
     /// configurations, then deletes the folder whatever happens.
     /// `onTempDir` sees the folder before extraction (tests).
+    ///
+    /// An archive declares its sizes and its entry count, but ditto trusts
+    /// neither: it writes whatever the entries inflate to, and extracts every
+    /// local entry even when the central directory lists fewer (both measured).
+    /// So the declared figures (zipinfo) only refuse an honest archive early,
+    /// and the extraction itself is bounded: each file ditto writes is capped by
+    /// `ulimit -f`, and a watcher kills ditto as soon as the folder holds more
+    /// than `zipMaxEntries` entries or `zipMaxBytes` bytes. What is written
+    /// before the kill stays within a few polls of the limit.
     public static func readZip(
         _ zip: URL, runner: CommandRunner = ProcessRunner(), onTempDir: ((URL) -> Void)? = nil
     ) throws -> (confs: [CollectedConf], skipped: [SkippedFile]) {
@@ -92,9 +110,85 @@ public enum ConfCollector {
         defer { removeTree(dir) }
         guard chmod(dir.path, 0o700) == 0 else { throw ZipError.tempDirFailed }
         onTempDir?(dir)
-        let r = runner.run("/usr/bin/ditto", ["-x", "-k", zip.path, dir.path], stdin: nil)
-        guard r.status == 0 else { throw ZipError.extractionFailed }
+        let size = (try? zip.resourceValues(forKeys: [.fileSizeKey]))?.fileSize ?? 0
+        guard size <= zipMaxBytes else { throw ZipError.tooLarge }
+        if let declared = declaredTotals(zipinfoOutput: runner.run("/usr/bin/zipinfo", ["-t", zip.path], stdin: nil)),
+           declared.entries > zipMaxEntries || declared.bytes > zipMaxBytes {
+            throw ZipError.tooLarge
+        }
+        switch boundedExtract(zip, into: dir) {
+        case .done: break
+        case .exceeded: throw ZipError.tooLarge
+        case .failed: throw ZipError.extractionFailed
+        }
+        guard within(dir) else { throw ZipError.tooLarge }
         return collect(in: dir)
+    }
+
+    /// Entry count and uncompressed bytes from the last line of `zipinfo -t`
+    /// ("3 files, 1234 bytes uncompressed, 567 bytes compressed: 54.0%"); nil
+    /// when zipinfo failed or printed something else. Declared, not measured.
+    static func declaredTotals(zipinfoOutput r: (status: Int32, out: String, err: String))
+        -> (entries: Int, bytes: Int)? {
+        guard r.status == 0,
+              let line = r.out.split(separator: "\n").last(where: { $0.contains("bytes uncompressed") })
+        else { return nil }
+        let words = line.split(whereSeparator: { $0 == " " || $0 == "," })
+        guard words.count >= 4, words[1].hasPrefix("file"), words[3] == "bytes",
+              let entries = Int(words[0]), let bytes = Int(words[2])
+        else { return nil }
+        return (entries, bytes)
+    }
+
+    enum Extraction { case done, exceeded, failed }
+
+    /// ditto, with each file it writes capped by `ulimit -f` (512-byte blocks;
+    /// SIGXFSZ stops it beyond) and a watcher that kills it when `dir` exceeds
+    /// the limits. Dedicated threads, not GCD (see ProcessRunner).
+    static func boundedExtract(_ zip: URL, into dir: URL) -> Extraction {
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: "/bin/sh")
+        process.arguments = ["-c", "ulimit -f \(zipMaxBytes / 512) && exec /usr/bin/ditto -x -k \"$1\" \"$2\"",
+                             "sh", zip.path, dir.path]
+        process.standardInput = FileHandle.nullDevice
+        process.standardOutput = FileHandle.nullDevice
+        process.standardError = FileHandle.nullDevice
+        let exceeded = Flag()
+        let finished = Flag()
+        do { try process.run() } catch { return .failed }
+        let pid = process.processIdentifier
+        Thread.detachNewThread {
+            while !finished.isSet {
+                if !within(dir) {
+                    exceeded.set()
+                    kill(pid, SIGKILL)
+                    return
+                }
+                Thread.sleep(forTimeInterval: 0.01)
+            }
+        }
+        process.waitUntilExit()
+        finished.set()
+        if exceeded.isSet { return .exceeded }
+        if process.terminationReason == .uncaughtSignal && process.terminationStatus == SIGXFSZ {
+            return .exceeded
+        }
+        return process.terminationStatus == 0 ? .done : .failed
+    }
+
+    /// At most `zipMaxEntries` entries and `zipMaxBytes` bytes of files in `dir`,
+    /// at any depth (hidden entries and ditto's own temp files included).
+    static func within(_ dir: URL) -> Bool {
+        guard let walker = FileManager.default.enumerator(atPath: dir.path) else { return true }
+        var entries = 0, bytes = 0
+        while walker.nextObject() != nil {
+            entries += 1
+            if walker.fileAttributes?[.type] as? FileAttributeType == .typeRegular {
+                bytes += (walker.fileAttributes?[.size] as? NSNumber)?.intValue ?? 0
+            }
+            if entries > zipMaxEntries || bytes > zipMaxBytes { return false }
+        }
+        return true
     }
 
     /// Deletes a folder even when the archive made some of its folders read-only.
@@ -111,4 +205,12 @@ public enum ConfCollector {
         }
         try? fm.removeItem(at: dir)
     }
+}
+
+/// A flag set once, read from another thread.
+private final class Flag: @unchecked Sendable {
+    private let lock = NSLock()
+    private var value = false
+    var isSet: Bool { lock.lock(); defer { lock.unlock() }; return value }
+    func set() { lock.lock(); value = true; lock.unlock() }
 }

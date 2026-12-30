@@ -95,3 +95,114 @@ private func makeZip() throws -> (zip: URL, work: URL) {
     #expect(r.confs.map(\.path) == ["a.Conf"])
     #expect(r.skipped.isEmpty)
 }
+
+// MARK: Extraction caps
+
+/// A zip made by ditto from `files` (relative path → content).
+private func zipOf(_ files: [String: Data], label: String) throws -> (zip: URL, work: URL) {
+    let work = try makeDir(label)
+    let src = work.appendingPathComponent("src")
+    for (rel, data) in files {
+        let url = src.appendingPathComponent(rel)
+        try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try data.write(to: url)
+    }
+    let zip = work.appendingPathComponent("a.zip")
+    let r = ProcessRunner().run("/usr/bin/ditto", ["-c", "-k", src.path, zip.path], stdin: nil)
+    #expect(r.status == 0)
+    return (zip, work)
+}
+
+private func u16(_ d: Data, _ i: Int) -> Int { Int(d[i]) | Int(d[i + 1]) << 8 }
+private func u32(_ d: Data, _ i: Int) -> Int { u16(d, i) | u16(d, i + 2) << 16 }
+private func put16(_ d: inout Data, _ i: Int, _ v: Int) {
+    d[i] = UInt8(v & 0xff); d[i + 1] = UInt8(v >> 8 & 0xff)
+}
+private func put32(_ d: inout Data, _ i: Int, _ v: Int) {
+    put16(&d, i, v & 0xffff); put16(&d, i + 2, v >> 16 & 0xffff)
+}
+private func offsets(of sig: [UInt8], in d: Data) -> [Int] {
+    var found: [Int] = []
+    var i = d.startIndex
+    while let r = d.range(of: Data(sig), in: i..<d.endIndex) {
+        found.append(r.lowerBound)
+        i = r.upperBound
+    }
+    return found
+}
+private let centralSig: [UInt8] = [0x50, 0x4b, 0x01, 0x02]
+private let localSig: [UInt8] = [0x50, 0x4b, 0x03, 0x04]
+private let endSig: [UInt8] = [0x50, 0x4b, 0x05, 0x06]
+
+/// Every size the archive declares (central directory, local headers) set to 100 bytes.
+private func lieAboutSizes(_ zip: URL) throws {
+    var d = try Data(contentsOf: zip)
+    for i in offsets(of: centralSig, in: d) { put32(&d, i + 24, 100) }
+    for i in offsets(of: localSig, in: d) where u32(d, i + 22) != 0 { put32(&d, i + 22, 100) }
+    try d.write(to: zip)
+}
+
+/// Keeps only the first entry of the central directory: the archive declares one
+/// entry while all its local entries stay in place.
+private func lieAboutCount(_ zip: URL) throws {
+    let d = try Data(contentsOf: zip)
+    let central = offsets(of: centralSig, in: d)
+    let end = try #require(offsets(of: endSig, in: d).last)
+    let first = d[central[0]..<central[1]]
+    var eocd = Data(d[end..<(end + 22)])
+    put16(&eocd, 8, 1); put16(&eocd, 10, 1)
+    put32(&eocd, 12, first.count); put32(&eocd, 16, central[0])
+    try (Data(d[..<central[0]]) + first + eocd).write(to: zip)
+}
+
+private func expectTooLarge(_ zip: URL) throws {
+    var seen: URL?
+    #expect(throws: ConfCollector.ZipError.tooLarge) { try ConfCollector.readZip(zip, onTempDir: { seen = $0 }) }
+    let dir = try #require(seen)
+    #expect(!FileManager.default.fileExists(atPath: dir.path))
+}
+
+@Test(.fr) func zipTooLargeMessage() {
+    #expect(ConfCollector.ZipError.tooLarge.message
+        == "Archive ZIP refusée : trop volumineuse une fois décompressée (au plus 256 éléments et 1 Mo).")
+}
+
+@Test func zipWithTooManyEntriesIsRefused() throws {
+    var files: [String: Data] = [:]
+    for k in 0..<300 { files["t\(k).conf"] = Data(sample.utf8) }
+    let (zip, work) = try zipOf(files, label: "many")
+    defer { try? FileManager.default.removeItem(at: work) }
+    try expectTooLarge(zip)
+}
+
+@Test func zipTooLargeUncompressedIsRefused() throws {
+    let (zip, work) = try zipOf(["a.conf": Data(sample.utf8), "pad.bin": Data(count: 2_000_000)], label: "big")
+    defer { try? FileManager.default.removeItem(at: work) }
+    try expectTooLarge(zip)
+}
+
+@Test func zipLyingAboutSizesIsStoppedDuringExtraction() throws {
+    let (zip, work) = try zipOf(["a.conf": Data(sample.utf8), "pad.bin": Data(count: 20_000_000)], label: "liesize")
+    defer { try? FileManager.default.removeItem(at: work) }
+    try lieAboutSizes(zip)
+    try expectTooLarge(zip)
+}
+
+@Test func zipLyingAboutCountIsStoppedDuringExtraction() throws {
+    var files: [String: Data] = [:]
+    for k in 0..<400 { files["t\(k).conf"] = Data(sample.utf8) }
+    let (zip, work) = try zipOf(files, label: "liecount")
+    defer { try? FileManager.default.removeItem(at: work) }
+    try lieAboutCount(zip)
+    try expectTooLarge(zip)
+}
+
+@Test func zipAtTheLimitsIsRead() throws {
+    var files: [String: Data] = [:]
+    for k in 0..<200 { files["t\(k).conf"] = Data(sample.utf8) }
+    files["pad.bin"] = Data(count: 900_000)
+    let (zip, work) = try zipOf(files, label: "limits")
+    defer { try? FileManager.default.removeItem(at: work) }
+    let r = try ConfCollector.readZip(zip)
+    #expect(r.confs.count == 200)
+}

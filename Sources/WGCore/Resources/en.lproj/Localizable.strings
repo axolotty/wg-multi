@@ -34,6 +34,7 @@
 "config.error.wildcard" = "Line %lld: forbidden wildcard character (* ? [ ( )).";
 "import.zip.temp_failed" = "Cannot create a temporary folder.";
 "import.zip.unreadable" = "Unreadable ZIP archive.";
+"import.zip.too_large" = "ZIP archive refused: too large once extracted (at most 256 items and 1 MB).";
 "import.skip.unreadable" = "Cannot read the file.";
 "import.skip.symlink" = "Symbolic link skipped.";
 "import.skip.special" = "Special file skipped.";

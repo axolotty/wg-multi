@@ -34,6 +34,7 @@
 "config.error.wildcard" = "%lld行目：使用できないワイルドカード文字（* ? [ ( )）があります。";
 "import.zip.temp_failed" = "一時フォルダを作成できません。";
 "import.zip.unreadable" = "ZIPアーカイブを読み取れません。";
+"import.zip.too_large" = "ZIPアーカイブを拒否しました：展開後のサイズが大きすぎます（最大256項目、1 MB）。";
 "import.skip.unreadable" = "ファイルを読み取れません。";
 "import.skip.symlink" = "シンボリックリンクをスキップしました。";
 "import.skip.special" = "特殊ファイルをスキップしました。";

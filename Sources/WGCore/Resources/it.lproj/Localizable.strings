@@ -34,6 +34,7 @@
 "config.error.wildcard" = "Riga %lld: carattere jolly vietato (* ? [ ( )).";
 "import.zip.temp_failed" = "Impossibile creare una cartella temporanea.";
 "import.zip.unreadable" = "Archivio ZIP illeggibile.";
+"import.zip.too_large" = "Archivio ZIP rifiutato: troppo grande una volta estratto (al massimo 256 elementi e 1 MB).";
 "import.skip.unreadable" = "Impossibile leggere il file.";
 "import.skip.symlink" = "Link simbolico ignorato.";
 "import.skip.special" = "File speciale ignorato.";

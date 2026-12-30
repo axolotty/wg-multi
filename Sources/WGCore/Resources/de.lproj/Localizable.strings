@@ -34,6 +34,7 @@
 "config.error.wildcard" = "Zeile %lld: unzulässiges Platzhalterzeichen (* ? [ ( )).";
 "import.zip.temp_failed" = "Temporärer Ordner kann nicht erstellt werden.";
 "import.zip.unreadable" = "Unlesbares ZIP-Archiv.";
+"import.zip.too_large" = "ZIP-Archiv abgelehnt: entpackt zu groß (höchstens 256 Einträge und 1 MB).";
 "import.skip.unreadable" = "Datei kann nicht gelesen werden.";
 "import.skip.symlink" = "Symbolischer Link übersprungen.";
 "import.skip.special" = "Spezialdatei übersprungen.";

@@ -34,6 +34,7 @@
 "config.error.wildcard" = "Ligne %lld : caractère générique (* ? [ ( )) interdit.";
 "import.zip.temp_failed" = "Dossier temporaire impossible à créer.";
 "import.zip.unreadable" = "Archive ZIP illisible.";
+"import.zip.too_large" = "Archive ZIP refusée : trop volumineuse une fois décompressée (au plus 256 éléments et 1 Mo).";
 "import.skip.unreadable" = "Lecture du fichier impossible.";
 "import.skip.symlink" = "Lien symbolique ignoré.";
 "import.skip.special" = "Fichier spécial ignoré.";

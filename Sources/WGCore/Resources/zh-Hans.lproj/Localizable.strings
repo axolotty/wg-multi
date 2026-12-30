@@ -34,6 +34,7 @@
 "config.error.wildcard" = "第 %lld 行：有禁止的通配符（* ? [ ( )）。";
 "import.zip.temp_failed" = "无法创建临时文件夹。";
 "import.zip.unreadable" = "无法读取 ZIP 归档。";
+"import.zip.too_large" = "已拒绝 ZIP 归档：解压后过大（最多 256 项、1 MB）。";
 "import.skip.unreadable" = "无法读取文件。";
 "import.skip.symlink" = "已跳过符号链接。";
 "import.skip.special" = "已跳过特殊文件。";
