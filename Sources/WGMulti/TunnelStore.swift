@@ -671,6 +671,16 @@ final class TunnelStore: ObservableObject {
     private func runSigned(_ ops: [SignedCommand], reason: String, title: String,
                            stopOnFailure: Bool = false) async -> SignedFlow {
         guard touchIDEnabled, !ops.isEmpty else { return .disabled }
+        let expected: String
+        do { expected = try TouchIDKey.keyID() } catch {
+            return touchIDProblem(.touchID(.failed(L10n.tr("touchid.key_read_failed", error.localizedDescription))),
+                                  done: [], title: title)
+        }
+        let client = client
+        // Before the prompt, and cheaply: the helper must hold this app's key,
+        // or nothing is signed (see TouchIDKeyCheck).
+        let check = await Task.detached { TouchIDKeyCheck.check(client, expected: expected) }.value
+        if let stop = TouchIDKeyCheck.beforeSigning(check) { return touchIDProblem(stop, done: [], title: title) }
         let signer: SecureEnclaveSigner
         let auth = await TouchIDKey.authorize(reason: reason)
         bringWindowsToFront()
@@ -678,11 +688,16 @@ final class TunnelStore: ObservableObject {
         case .success(let s): signer = s
         case .failure(let e): return touchIDProblem(.touchID(e), done: [], title: title)
         }
-        let client = client
         let run = await Task.detached {
             SignedRunner.run(ops, client: client, signer: signer, stopOnFailure: stopOnFailure)
         }.value
-        guard let stop = run.stop else { return .done(run.results) }
+        guard var stop = run.stop else { return .done(run.results) }
+        if stop == .helper(.signatureRefused) {
+            // Never forget the key on a refusal alone: ask keyid what it means.
+            let changed = TouchIDKey.fingerprintsChanged()
+            let after = await Task.detached { TouchIDKeyCheck.check(client, expected: expected) }.value
+            stop = TouchIDKeyCheck.afterRefusal(after, fingerprintsChanged: changed)
+        }
         return touchIDProblem(stop, done: run.results, title: title)
     }
 
@@ -696,8 +711,8 @@ final class TunnelStore: ObservableObject {
             lines = [TouchIDError.invalidated.message]
         case .touchID(let e):
             lines = [e.message]
-        case .helper(let e) where e == .notEnrolled || e == .signatureRefused:
-            // The helper will never accept this key again: start over.
+        case .helper(let e) where TouchIDKeyCheck.forgetsKey(stop):
+            // The helper holds no key: this one can never work again.
             forgetTouchIDKey()
             lines = [e.message, L10n.tr("touchid.turned_off")]
         case .helper(let e):
@@ -729,41 +744,43 @@ final class TunnelStore: ObservableObject {
         let key: SecureEnclave.P256.Signing.PrivateKey
         // Recorded with the key: a later change means the fingerprints changed.
         let state = TouchIDKey.currentDomainState()
-        let staging: ConfStaging
         let script: String
         do {
             key = try TouchIDKey.create()
-            staging = try ConfStaging()
-            do {
-                script = try TouchIDAdmin.enrollCommand(
-                    publicKeyPEM: Data(key.publicKey.pemRepresentation.utf8),
-                    reader: try ConfReader.asUser(NSUserName()), stage: staging.stage)
-            } catch {
-                staging.remove()
-                throw error
-            }
+            // The public key goes inline in the admin script: no staged file.
+            script = try TouchIDAdmin.enrollCommand(publicKeyPEM: key.publicKey.pemRepresentation)
         } catch {
-            let msg = Self.stagingMessage(error) ?? L10n.tr("touchid.key_create_failed", error.localizedDescription)
-            fail(msg, title: Self.touchIDTitle)
+            fail(L10n.tr("touchid.key_create_failed", error.localizedDescription), title: Self.touchIDTitle)
             return
         }
         busy = true
         Task {
             let result = await runAdmin(script)
-            staging.remove()
-            busy = false
             switch result {
-            case .cancelled: return
+            case .cancelled:
+                busy = false
+                return
             case .failed(let msg):
+                busy = false
                 fail(msg.isEmpty ? L10n.tr("touchid.enable_failed") : msg, title: Self.touchIDTitle)
             case .ok:
+                // The helper must now hold this very key.
+                let client = client, expected = TouchIDKeyID.of(key.publicKey)
+                let check = await Task.detached { TouchIDKeyCheck.check(client, expected: expected) }.value
+                busy = false
                 do { try TouchIDKey.save(key, state: state) } catch {
                     let reason = (error as? PrivateFileError)?.message ?? error.localizedDescription
                     fail(L10n.tr("touchid.key_save_failed", reason),
                          title: Self.touchIDTitle)
                     return
                 }
+                // Kept even on a mismatch, so that « Désactiver Touch ID »
+                // (unenroll) is offered; every action checks keyid first.
                 touchIDEnabled = true
+                if let warning = TouchIDKeyCheck.afterEnroll(check) {
+                    fail(warning, title: Self.touchIDTitle)
+                    return
+                }
                 inform(L10n.tr("touchid.enabled.text"), title: L10n.tr("touchid.enabled.title"))
             }
         }

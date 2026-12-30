@@ -75,6 +75,18 @@ enum TouchIDKey {
         try PrivateFile.write(key.dataRepresentation, to: fileURL)
     }
 
+    /// The saved key's id (TouchIDKeyID), for `helper keyid`. Reading the
+    /// public key needs no fingerprint; the context is non-interactive, so a
+    /// prompt could never show here (it would fail instead).
+    static func keyID() throws -> String {
+        let blob = try Data(contentsOf: fileURL)
+        let context = LAContext()
+        context.interactionNotAllowed = true
+        defer { context.invalidate() }
+        let key = try SecureEnclave.P256.Signing.PrivateKey(dataRepresentation: blob, authenticationContext: context)
+        return TouchIDKeyID.of(key.publicKey)
+    }
+
     static func remove() {
         try? FileManager.default.removeItem(at: fileURL)
         try? FileManager.default.removeItem(at: stateURL)

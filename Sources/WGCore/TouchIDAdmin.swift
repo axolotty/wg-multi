@@ -10,17 +10,48 @@ public enum TouchIDAdmin {
     /// The helper's own cap on the PEM it reads.
     public static let maxPEMBytes = 4096
 
-    /// `helper enroll` with the PEM on stdin. The key is public, but it travels
-    /// like a config: staged by `stage`, read by root through `reader` (as the user).
-    public static func enrollCommand(publicKeyPEM pem: Data, reader: ConfReader,
-                                     helperPath: String = ConfEditor.defaultHelper,
-                                     stage: (Data) throws -> String) throws -> String {
-        guard pem.count <= maxPEMBytes, let text = String(data: pem, encoding: .utf8),
-              text.hasPrefix("-----BEGIN PUBLIC KEY-----")
-        else { throw Error.badKey }
-        let file = try stage(pem)
-        // pipefail: a failed read must fail the enrollment.
-        return script("set -o pipefail || exit 1; \(reader.command(file)) | \(Installer.shellQuoted(helperPath)) enroll")
+    /// `helper enroll` with the PEM on stdin, through the administrator prompt.
+    /// The key is public, so it goes inline in the script: no file is staged
+    /// for root to read while the prompt is open, which a process of the same
+    /// user could swap for its own key. Only a strict PEM is accepted, so that
+    /// nothing but armor and base64 ever reaches the shell.
+    public static func enrollCommand(publicKeyPEM pem: String,
+                                     helperPath: String = ConfEditor.defaultHelper) throws -> String {
+        script(try enrollShell(publicKeyPEM: pem, helperPath: helperPath))
+    }
+
+    /// The shell part of `enrollCommand`: printf repeats its format for each
+    /// argument, one per PEM line, so the script holds no newline.
+    static func enrollShell(publicKeyPEM pem: String, helperPath: String) throws -> String {
+        guard isStrictPEM(pem) else { throw Error.badKey }
+        let lines = pem.split(separator: "\n").map { Installer.shellQuoted(String($0)) }
+        return "printf '%s\\n' " + lines.joined(separator: " ") + " | " + Installer.shellQuoted(helperPath) + " enroll"
+    }
+
+    /// "-----BEGIN PUBLIC KEY-----", lines of base64 (64 characters, the last
+    /// one 1 to 64 with its padding), "-----END PUBLIC KEY-----", one optional
+    /// final "\n"; at most `maxPEMBytes`, and the body must decode.
+    public static func isStrictPEM(_ pem: String) -> Bool {
+        guard pem.utf8.count <= maxPEMBytes else { return false }
+        var text = Substring(pem)
+        if text.hasSuffix("\n") { text = text.dropLast() }
+        let lines = text.split(separator: "\n", omittingEmptySubsequences: false)
+        guard lines.count >= 3, lines.first == "-----BEGIN PUBLIC KEY-----", lines.last == "-----END PUBLIC KEY-----"
+        else { return false }
+        let body = lines.dropFirst().dropLast()
+        for (i, line) in body.enumerated() {
+            let last = i == body.count - 1
+            guard line.utf8.count <= 64, last || line.utf8.count == 64 else { return false }
+            var chars = line.utf8[...]
+            if last { while chars.last == UInt8(ascii: "=") { chars = chars.dropLast() } }
+            guard line.utf8.count - chars.count <= 2, !chars.isEmpty,
+                  chars.allSatisfy({ b in
+                      (0x41...0x5a).contains(b) || (0x61...0x7a).contains(b) || (0x30...0x39).contains(b)
+                          || b == UInt8(ascii: "+") || b == UInt8(ascii: "/")
+                  })
+            else { return false }
+        }
+        return Data(base64Encoded: body.joined()) != nil
     }
 
     public static func unenrollCommand(helperPath: String = ConfEditor.defaultHelper) -> String {
