@@ -58,6 +58,7 @@ public enum HelperMessages {
         Entry("configuration refusée : caractère de contrôle interdit", "helper.conf_control"),
         Entry("configuration refusée : caractère de contrôle interdit ligne {}", "helper.conf_control_line"),
         Entry("configuration refusée : caractère générique (* ? [ ( )) interdit ligne {}", "helper.conf_glob"),
+        Entry("configuration refusée : marque d'ordre des octets (BOM) en début de fichier", "helper.conf_bom"),
         Entry("copie de la configuration impossible", "helper.conf_copy"),
         Entry("échec de wg-quick {} pour « {} »", "helper.wg_quick_failed"),
         Entry("interface {} ({}) illisible, ignorée", "helper.interface_skipped"),

@@ -25,6 +25,8 @@ public enum ConfigError: Error, Equatable {
     case controlCharacter(line: Int)
     /// A glob character (`*`, `?`, `[`) or a parenthesis (extglob) in a value.
     case forbiddenCharacter(line: Int)
+    /// The text starts with a UTF-8 byte order mark (U+FEFF).
+    case byteOrderMark
 }
 
 private enum Section { case interface, peer }
@@ -76,6 +78,8 @@ extension WGConfig {
         var config = WGConfig()
         var section: Section?
         let scalars = Substring(text).unicodeScalars
+        // The helper reads bytes: a BOM would glue itself to the first line.
+        if scalars.first == "\u{FEFF}" { throw ConfigError.byteOrderMark }
         if let bad = scalars.firstIndex(where: isForbiddenControl) {
             throw ConfigError.controlCharacter(line: scalars[..<bad].filter { $0 == "\n" }.count + 1)
         }

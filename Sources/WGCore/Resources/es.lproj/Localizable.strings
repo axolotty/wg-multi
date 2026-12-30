@@ -333,3 +333,7 @@
 "settle.title" = "Operaciones todavía en curso";
 "settle.text" = "La activación o desactivación de %@ no ha terminado tras un minuto. WG-Multi puede salir de todos modos: la operación continúa sin la app.";
 "settle.quit_anyway" = "Salir de todos modos";
+
+/* Byte order mark */
+"config.error.bom" = "El archivo empieza por una marca de orden de bytes (BOM): guárdalo en UTF-8 sin BOM.";
+"helper.conf_bom" = "configuración rechazada: marca de orden de bytes (BOM) al principio del archivo";

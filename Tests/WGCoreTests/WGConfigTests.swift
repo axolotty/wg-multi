@@ -228,3 +228,9 @@ func rejectsGlobCharactersInValues(text: String) {
     #expect(c.dns == ["1.1.1.1", "9.9.9.9", "example.com"])
     #expect(c.peers[0].allowedIPs == ["10.0.0.0/8", "192.168.0.0/16"])
 }
+
+// A UTF-8 byte order mark: the helper refuses it (line 1 is not a section for
+// bash), so the app refuses it too, with its own message.
+@Test func rejectsAByteOrderMark() {
+    #expect(throws: ConfigError.byteOrderMark) { try WGConfig.parse("\u{FEFF}[Interface]\nPrivateKey = k\n") }
+}

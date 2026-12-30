@@ -333,3 +333,7 @@
 "settle.title" = "Operations Still in Progress";
 "settle.text" = "Turning on or off %@ has not finished after a minute. WG-Multi can quit anyway: the operation goes on without the app.";
 "settle.quit_anyway" = "Quit Anyway";
+
+/* Byte order mark */
+"config.error.bom" = "The file starts with a byte order mark (BOM): save it as UTF-8 without a BOM.";
+"helper.conf_bom" = "configuration refused: byte order mark (BOM) at the start of the file";

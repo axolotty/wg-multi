@@ -30,6 +30,7 @@ public indirect enum ImportError: Error, Equatable {
             case .keyOutsideSection(let line): return L10n.tr("config.error.outside_section", line)
             case .controlCharacter(let line): return L10n.tr("config.error.control_character", line)
             case .forbiddenCharacter(let line): return L10n.tr("config.error.wildcard", line)
+            case .byteOrderMark: return L10n.tr("config.error.bom")
             }
         }
     }
@@ -104,6 +105,8 @@ public enum Importer {
     public static func validate(name: String, content: Data) throws {
         guard isValidTunnelName(name) else { throw ImportError.invalidName }
         guard content.count <= maxBytes else { throw ImportError.tooLarge }
+        // String(data:encoding:) drops a leading BOM; the helper would not.
+        guard !content.starts(with: [0xEF, 0xBB, 0xBF]) else { throw ImportError.invalidConfig(.byteOrderMark) }
         guard let text = String(data: content, encoding: .utf8) else { throw ImportError.notUTF8 }
         let config: WGConfig
         do { config = try WGConfig.parse(text) } catch let e as ConfigError { throw ImportError.invalidConfig(e) }

@@ -333,3 +333,7 @@
 "settle.title" = "操作がまだ実行中です";
 "settle.text" = "%@ のオン／オフが1分たっても完了していません。WG-Multiはこのまま終了できます：操作はアプリなしで続行されます。";
 "settle.quit_anyway" = "このまま終了";
+
+/* Byte order mark */
+"config.error.bom" = "ファイルの先頭にバイトオーダーマーク（BOM）があります：BOMなしのUTF-8で保存してください。";
+"helper.conf_bom" = "構成を拒否しました：ファイルの先頭にバイトオーダーマーク（BOM）があります";

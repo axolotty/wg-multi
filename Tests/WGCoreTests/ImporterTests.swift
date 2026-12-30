@@ -336,3 +336,11 @@ private func expectedStep(_ name: String, _ file: String, _ sha: String) -> Stri
         .imported("a"), .failed("b", reason: "existe déjà"),
     ])
 }
+
+// Foundation drops a leading BOM when it decodes UTF-8: the bytes are checked.
+@Test(.fr) func validateRefusesAByteOrderMark() {
+    let content = Data([0xEF, 0xBB, 0xBF]) + Data("[Interface]\nPrivateKey = k\n".utf8)
+    #expect(throws: ImportError.invalidConfig(.byteOrderMark)) { try Importer.validate(name: "x", content: content) }
+    #expect(ImportError.invalidConfig(.byteOrderMark).message
+        == "Le fichier commence par une marque d'ordre des octets (BOM) : enregistre-le en UTF-8 sans BOM.")
+}

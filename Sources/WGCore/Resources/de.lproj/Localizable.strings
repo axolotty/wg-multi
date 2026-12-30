@@ -333,3 +333,7 @@
 "settle.title" = "Vorgänge laufen noch";
 "settle.text" = "Das Ein- oder Ausschalten von %@ ist nach einer Minute nicht beendet. WG-Multi kann trotzdem beenden: Der Vorgang läuft ohne die App weiter.";
 "settle.quit_anyway" = "Trotzdem beenden";
+
+/* Byte order mark */
+"config.error.bom" = "Die Datei beginnt mit einer Byte-Order-Markierung (BOM): Speichere sie als UTF-8 ohne BOM.";
+"helper.conf_bom" = "Konfiguration abgelehnt: Byte-Order-Markierung (BOM) am Dateianfang";

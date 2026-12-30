@@ -286,6 +286,19 @@ for b in '\001' '\010' '\013' '\014' '\016' '\033' '\037' '\177'; do
   expect_no_wgquick "  no wg-quick for control byte $b"
   run export "ct$i"; expect_code 1 "  export refuses control byte $b"
 done
+# A UTF-8 byte order mark: refused with its own message (the app refuses it
+# the same way), for every reader of the whitelist.
+write_raw bom '\357\273\277[Interface]\nPrivateKey = k\n'
+cp "$CONF/bom.conf" "$ROOT/bom.in"
+: > "$LOG"
+for args in "up bom" "down bom" "show bom"; do
+  run $args; expect_code 1 "$args refuses a byte order mark"
+  if printf '%s' "$ERR" | grep -q 'marque d.ordre des octets (BOM) en début de fichier'; then ok "  $args: BOM refusal is explained"
+  else fail "  $args: BOM refusal is explained" "err=[$ERR]"; fi
+done
+expect_no_wgquick "  no wg-quick for a BOM"
+run_conf "$ROOT/bom.in" import bom-i; expect_code 1 "import refuses a byte order mark"
+[ -e "$CONF/bom-i.conf" ] && fail "  refused BOM import leaves no file" || ok "  refused BOM import leaves no file"
 write_raw crlf '[Interface]\r\nPrivateKey = k\r\nAddress = 10.0.0.1/32 \r\n\r\n[Peer]\r\nPublicKey = p\r\n'
 : > "$LOG"
 run up crlf; expect_code 0 "up accepts CRLF line endings"

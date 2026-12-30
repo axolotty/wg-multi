@@ -228,6 +228,10 @@ check_conf() { # check_conf FILE
   CONF_CANON=""
   CONF_PUBLIC=""
   check_bytes "$1"
+  # A UTF-8 byte order mark would glue itself to line 1; the app refuses it too.
+  if [ "$(head -c 3 "$1")" = $'\xef\xbb\xbf' ]; then
+    die 1 "configuration refusée : marque d'ordre des octets (BOM) en début de fichier"
+  fi
   while IFS= read -r line || [ -n "$line" ]; do
     n=$((n + 1))
     line="${line%%#*}"

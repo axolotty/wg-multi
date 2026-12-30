@@ -333,3 +333,7 @@
 "settle.title" = "Opérations toujours en cours";
 "settle.text" = "L'activation ou la désactivation de %@ n'est pas terminée après une minute. WG-Multi peut quitter quand même : l'opération continue sans l'app.";
 "settle.quit_anyway" = "Quitter quand même";
+
+/* Byte order mark */
+"config.error.bom" = "Le fichier commence par une marque d'ordre des octets (BOM) : enregistre-le en UTF-8 sans BOM.";
+"helper.conf_bom" = "configuration refusée : marque d'ordre des octets (BOM) en début de fichier";
