@@ -327,3 +327,9 @@
 "helper_update.launch.text" = "L'assistente installato è più vecchio di questa versione di WG-Multi. L'aggiornamento contiene correzioni di sicurezza. Finché non è installato, importazione, modifica, esportazione, eliminazione e Touch ID sono bloccati; attivare e disattivare i tunnel funziona ancora.";
 "helper_update.later" = "Più tardi";
 "helper.outdated" = "L'assistente installato è troppo vecchio per questa azione: aggiorna prima l'assistente con “Aggiorna l'assistente…”.";
+
+/* Quit and relaunch wait for ups and downs in flight */
+"settle.waiting" = "In attesa della fine delle operazioni in corso (%@)…";
+"settle.title" = "Operazioni ancora in corso";
+"settle.text" = "L'attivazione o disattivazione di %@ non è terminata dopo un minuto. WG-Multi può uscire comunque: l'operazione continua senza l'app.";
+"settle.quit_anyway" = "Esci comunque";

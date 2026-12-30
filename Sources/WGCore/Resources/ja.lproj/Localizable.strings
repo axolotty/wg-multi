@@ -327,3 +327,9 @@
 "helper_update.launch.text" = "インストールされているヘルパーはこのバージョンのWG-Multiより古いものです。アップデートにはセキュリティ修正が含まれています。インストールするまで、読み込み、編集、書き出し、削除、Touch IDは使用できません。トンネルのオン／オフは引き続き使用できます。";
 "helper_update.later" = "あとで";
 "helper.outdated" = "インストールされているヘルパーはこの操作には古すぎます：先に「ヘルパーをアップデート…」でヘルパーをアップデートしてください。";
+
+/* Quit and relaunch wait for ups and downs in flight */
+"settle.waiting" = "実行中の操作の完了を待っています（%@）…";
+"settle.title" = "操作がまだ実行中です";
+"settle.text" = "%@ のオン／オフが1分たっても完了していません。WG-Multiはこのまま終了できます：操作はアプリなしで続行されます。";
+"settle.quit_anyway" = "このまま終了";

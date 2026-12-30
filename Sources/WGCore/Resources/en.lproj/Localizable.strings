@@ -327,3 +327,9 @@
 "helper_update.launch.text" = "The installed helper is older than this version of WG-Multi. The update contains security fixes. Until it is installed, import, editing, export, deletion and Touch ID are blocked; turning tunnels on and off still works.";
 "helper_update.later" = "Later";
 "helper.outdated" = "The installed helper is too old for this action: update the helper first with “Update Helper…”.";
+
+/* Quit and relaunch wait for ups and downs in flight */
+"settle.waiting" = "Waiting for the operations in progress to finish (%@)…";
+"settle.title" = "Operations Still in Progress";
+"settle.text" = "Turning on or off %@ has not finished after a minute. WG-Multi can quit anyway: the operation goes on without the app.";
+"settle.quit_anyway" = "Quit Anyway";

@@ -327,3 +327,9 @@
 "helper_update.launch.text" = "已安装的辅助程序比此版本的 WG-Multi 旧。此更新包含安全修复。在安装之前，导入、编辑、导出、删除和 Touch ID 均被阻止；开启和关闭隧道仍可使用。";
 "helper_update.later" = "以后";
 "helper.outdated" = "已安装的辅助程序版本过旧，无法执行此操作：请先使用“更新辅助程序…”更新辅助程序。";
+
+/* Quit and relaunch wait for ups and downs in flight */
+"settle.waiting" = "正在等待进行中的操作完成（%@）…";
+"settle.title" = "操作仍在进行中";
+"settle.text" = "%@ 的开启或关闭在一分钟后仍未完成。WG-Multi 仍可退出：该操作会在没有本应用的情况下继续进行。";
+"settle.quit_anyway" = "仍然退出";

@@ -71,6 +71,37 @@ public enum QuitGuard {
         }
     }
 
+    // MARK: Ups and downs in flight
+
+    /// Seconds Quit, and the relaunch of an update, wait for the ups and downs
+    /// still running. The app must not die under a wg-quick it started; past
+    /// this, the user chooses.
+    public static let settleLimit = 60.0
+
+    /// The tunnels whose up or down has not returned yet, sorted: whatever the
+    /// path (Quit with or without active tunnels, « leave on and quit », the
+    /// downs of « turn off and quit », an update's relaunch), the app waits for
+    /// them before it terminates.
+    public static func pending(_ inFlight: InFlight) -> [String] { inFlight.names.sorted() }
+
+    /// The menu's line while the app waits.
+    public static func waitingText(_ names: [String]) -> String {
+        L10n.tr("settle.waiting", names.joined(separator: ", "))
+    }
+
+    /// After `settleLimit`: nil when nothing is left, else the alert. Buttons,
+    /// in order: quit anyway, cancel (the default is cancel on Escape).
+    public static func afterWait(_ inFlight: InFlight) -> QuitPrompt? {
+        let names = pending(inFlight)
+        guard !names.isEmpty else { return nil }
+        return QuitPrompt(names: names, title: L10n.tr("settle.title"),
+                          text: L10n.tr("settle.text", names.joined(separator: ", ")),
+                          buttons: [L10n.tr("settle.quit_anyway"), L10n.tr("common.cancel")])
+    }
+
+    /// `button` is the index of the alert button chosen: only the first quits.
+    public static func quitsAnyway(button: Int) -> Bool { button == 0 }
+
     /// `stillActive` comes from a status read after the downs. A tunnel still up
     /// is a failure (a down that went wrong, or one that came up meanwhile); a
     /// failed down of a tunnel now off is not. With no status (nil), the downs'

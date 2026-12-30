@@ -140,3 +140,28 @@ private func report(_ outcome: QuitOutcome) -> (title: String, message: String, 
     guard let r = report(QuitGuard.afterDown(names.map { .failed($0, reason: "x") }, stillActive: names)) else { return }
     #expect(r.message.split(separator: "\n").count == 2 + 15 + 1)
 }
+
+// MARK: Ups and downs still running at Quit (or at the update's relaunch)
+
+@Test func quitWaitsForEveryTunnelInFlight() {
+    var f = InFlight()
+    #expect(QuitGuard.pending(f).isEmpty)
+    _ = f.begin("work")
+    _ = f.begin("home")
+    #expect(QuitGuard.pending(f) == ["home", "work"])
+    #expect(QuitGuard.settleLimit >= 45 && QuitGuard.settleLimit <= 90)
+}
+
+@Test(.fr) func waitingAndTimeoutTextsNameTheTunnels() throws {
+    var f = InFlight()
+    #expect(QuitGuard.afterWait(f) == nil)
+    _ = f.begin("home")
+    #expect(QuitGuard.waitingText(QuitGuard.pending(f)).contains("home"))
+    let p = try #require(QuitGuard.afterWait(f))
+    #expect(p.names == ["home"])
+    #expect(p.text.contains("home"))
+    #expect(p.buttons == ["Quitter quand même", "Annuler"])
+    #expect(QuitGuard.quitsAnyway(button: 0))
+    #expect(!QuitGuard.quitsAnyway(button: 1))
+    #expect(!QuitGuard.quitsAnyway(button: -1))
+}
