@@ -37,6 +37,13 @@ echo "wg-quick \$*" >> "$LOG"
 /bin/cat "\$2" > "$WGQ.conf"
 /usr/bin/stat -f '%Lp' "\$(/usr/bin/dirname "\$2")" > "$WGQ.mode"
 pwd > "$WGQ.pwd"
+# Probe (only when asked): what wg-quick inherits. A SIGPIPE it does not
+# ignore would kill it before its EXIT trap; its stdin must be /dev/null.
+if [ -f "$ROOT/probe" ]; then
+  /bin/cat > "$WGQ.stdin"
+  kill -PIPE \$\$
+  echo survived > "$WGQ.pipe"
+fi
 EOF
 cat > "$BASE/bin/wg" <<EOF
 #!/bin/sh
@@ -169,6 +176,19 @@ for verb in up down; do
   if [ "$(cat "$WGQ.pwd" 2>/dev/null)" = / ]; then ok "  $verb runs wg-quick from /"
   else fail "  $verb runs wg-quick from /" "pwd=[$(cat "$WGQ.pwd" 2>/dev/null)]"; fi
   if ls -d "$CONF"/.updown.* >/dev/null 2>&1; then fail "  $verb removes the copy"; else ok "  $verb removes the copy"; fi
+done
+# A dead app (closed pipes) must not kill wg-quick mid-up: SIGPIPE is ignored
+# by the helper and so by wg-quick, which only sees EPIPE; and wg-quick never
+# reads the helper's stdin.
+printf 'from-the-app\n' > "$ROOT/stdin.txt"
+for verb in up down; do
+  touch "$ROOT/probe"; rm -f "$WGQ".*
+  run_stdin "$ROOT/stdin.txt" "$verb" a
+  rm -f "$ROOT/probe"
+  if [ "$CODE" = 0 ] && [ "$(cat "$WGQ.pipe" 2>/dev/null)" = survived ]; then ok "  $verb: wg-quick ignores SIGPIPE"
+  else fail "  $verb: wg-quick ignores SIGPIPE" "code=$CODE err=[$ERR]"; fi
+  if [ -f "$WGQ.stdin" ] && [ ! -s "$WGQ.stdin" ]; then ok "  $verb: wg-quick reads /dev/null"
+  else fail "  $verb: wg-quick reads /dev/null" "stdin=[$(cat "$WGQ.stdin" 2>/dev/null)]"; fi
 done
 if cmp -s "$CONF/a.conf" <(printf '%s\n' "$GOOD_CONF"); then ok "  the original conf is untouched"
 else fail "  the original conf is untouched"; fi

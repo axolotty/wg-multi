@@ -11,6 +11,12 @@
 # and SHELLOPTS are not imported from the environment. CDPATH and GLOBIGNORE
 # are not covered by -p, so they are unset explicitly.
 set -euo pipefail
+# The app runs the helper through Foundation's Process, which resets SIGPIPE
+# to its default in the child. If the app dies mid-up, the first write of
+# wg-quick to its closed stdout would kill it before its EXIT trap, leaving a
+# half-configured interface (and maybe changed DNS). Ignored here, SIGPIPE
+# stays ignored across exec: wg-quick only gets EPIPE errors and finishes.
+trap '' PIPE
 unset CDPATH GLOBIGNORE
 umask 077
 export LC_ALL=C
@@ -322,7 +328,8 @@ cmd_updown() { # cmd_updown up|down NAME
   chmod 700 "$WORK_DIR"
   copy="$WORK_DIR/$2.conf"
   printf '%s' "$CONF_CANON" > "$copy" || die 1 "copie de la configuration impossible"
-  run_clean "$BASE/bin/wg-quick" "$1" "$copy" || die 1 "échec de wg-quick $1 pour « $2 »"
+  # Nothing for wg-quick to read: the helper's stdin is the app's pipe.
+  run_clean "$BASE/bin/wg-quick" "$1" "$copy" < /dev/null || die 1 "échec de wg-quick $1 pour « $2 »"
 }
 
 # Copies of up/down are removed on exit. One left by a killed helper or a
