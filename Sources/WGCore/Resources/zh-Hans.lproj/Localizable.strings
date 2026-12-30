@@ -62,6 +62,7 @@
 "client.outdated" = "已安装的辅助程序不支持 Touch ID：请使用“更新辅助程序…”进行更新。";
 "client.not_enrolled" = "辅助程序中未启用 Touch ID。";
 "client.signature_refused" = "辅助程序拒绝了 Touch ID 签名。";
+"touchid.refused_anomaly" = "辅助程序的密钥确实是 WG-Multi 的，却拒绝了 Touch ID 签名。这不正常；Touch ID 密钥已保留。";
 "touchid.key_mismatch" = "辅助程序中保存的 Touch ID 密钥不是 WG-Multi 的。请先停用再重新启用 Touch ID。";
 "client.challenge_unknown" = "辅助程序的 Touch ID 质询未知或已过期，重试后依然如此。请稍后再试。";
 "client.unreadable_reply" = "无法读取辅助程序的回复";

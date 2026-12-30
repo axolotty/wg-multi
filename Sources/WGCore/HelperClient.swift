@@ -73,6 +73,8 @@ public enum SignedError: Error, Equatable, Sendable {
     case notEnrolled
     /// The helper checked the signature and refused it.
     case signatureRefused
+    /// Refused although `helper keyid` names the app's key: an anomaly.
+    case signatureRefusedKeyMatches
     /// The nonce named was never issued, already used, dropped or expired.
     case challengeUnknown
     /// The key enrolled in the helper (`helper keyid`) is not the app's.
@@ -89,6 +91,7 @@ public enum SignedError: Error, Equatable, Sendable {
         case .notEnrolled: return L10n.tr("client.not_enrolled")
         case .signatureRefused:
             return L10n.tr("client.signature_refused")
+        case .signatureRefusedKeyMatches: return L10n.tr("touchid.refused_anomaly")
         case .challengeUnknown: return L10n.tr("client.challenge_unknown")
         case .keyMismatch: return L10n.tr("touchid.key_mismatch")
         case .failed(let m): return m.isEmpty ? L10n.tr("common.action_failed") : HelperMessages.localized(m)

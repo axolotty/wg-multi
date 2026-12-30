@@ -62,6 +62,7 @@
 "client.outdated" = "The installed helper does not know Touch ID: update it with “Update Helper…”.";
 "client.not_enrolled" = "Touch ID is not turned on in the helper.";
 "client.signature_refused" = "The helper refuses the Touch ID signature.";
+"touchid.refused_anomaly" = "The helper refuses the Touch ID signature even though its key is WG-Multi's. This is not normal; the Touch ID key is kept.";
 "touchid.key_mismatch" = "The Touch ID key saved in the helper is not WG-Multi's. Turn Touch ID off, then on again.";
 "client.challenge_unknown" = "The helper's Touch ID challenge is unknown or has expired, even after a second try. Try again in a moment.";
 "client.unreadable_reply" = "Unreadable reply from the helper";

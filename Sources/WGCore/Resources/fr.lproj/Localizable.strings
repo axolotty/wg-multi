@@ -62,6 +62,7 @@
 "client.outdated" = "L'assistant installé ne connaît pas Touch ID : mets-le à jour avec « Mettre à jour l'assistant… ».";
 "client.not_enrolled" = "Touch ID n'est pas activé dans l'assistant.";
 "client.signature_refused" = "L'assistant refuse la signature Touch ID.";
+"touchid.refused_anomaly" = "L'assistant refuse la signature Touch ID alors que sa clé est bien celle de WG-Multi. C'est anormal ; la clé Touch ID est conservée.";
 "touchid.key_mismatch" = "La clé Touch ID enregistrée dans l'assistant n'est pas celle de WG-Multi. Désactive puis réactive Touch ID.";
 "client.challenge_unknown" = "Le défi Touch ID de l'assistant est inconnu ou a expiré, même après un nouvel essai. Réessaie dans un instant.";
 "client.unreadable_reply" = "Réponse du helper illisible";
