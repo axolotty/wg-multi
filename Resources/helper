@@ -396,7 +396,12 @@ cmd_status() {
     sum_tx=0
     while IFS=$'\t' read -r pub rx tx; do
       [ -n "$pub" ] || continue
-      [[ $rx =~ ^[0-9]+$ && $tx =~ ^[0-9]+$ ]] || die 1 "sortie inattendue de wg pour $iface"
+      # One odd line (a newer wg, a peer without counters) must not hide
+      # every tunnel: it is skipped and reported on stderr.
+      if [[ ! $rx =~ ^[0-9]+$ || ! $tx =~ ^[0-9]+$ ]]; then
+        printf 'wg-multi : sortie inattendue de wg pour %s\n' "$iface" >&2
+        continue
+      fi
       sum_rx=$((sum_rx + 10#$rx))
       sum_tx=$((sum_tx + 10#$tx))
     done <<< "$out"

@@ -1025,6 +1025,13 @@ printf 'cGVlcjM=\t5\t7\n' > "$FIX/utun7.transfer"
 run status
 expect_out "$(printf 'home\tutun7\t5\t7\nwork\tutun5\t300\t3000')" "status sums transfer over peers"
 if grep -q 'evil' "$LOG"; then fail "status skips invalid interface names"; else ok "status skips invalid interface names"; fi
+# An unexpected wg line (a newer wg, a peer without counters) is skipped
+# with a message: the other peers and tunnels are still reported.
+printf 'cGVlcjE=\t100\t1000\ncGVlcjI=\t(none)\t-\ncGVlcjQ=\t200\t2000\n' > "$FIX/utun5.transfer"
+run status
+expect_out "$(printf 'home\tutun7\t5\t7\nwork\tutun5\t300\t3000')" "status skips an unexpected wg line"
+if printf '%s' "$ERR" | grep -q 'sortie inattendue de wg pour utun5'; then ok "  and says so on stderr"
+else fail "  and says so on stderr" "err=[$ERR]"; fi
 
 # --- version ----------------------------------------------------------------
 run version
