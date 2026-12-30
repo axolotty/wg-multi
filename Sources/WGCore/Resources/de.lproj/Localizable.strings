@@ -31,7 +31,7 @@
 "config.error.malformed" = "Zeile %lld ist unlesbar.";
 "config.error.outside_section" = "Zeile %lld: Schlüssel außerhalb eines Abschnitts.";
 "config.error.control_character" = "Zeile %lld: unzulässiges Steuerzeichen.";
-"config.error.wildcard" = "Zeile %lld: unzulässiges Platzhalterzeichen (* ? [).";
+"config.error.wildcard" = "Zeile %lld: unzulässiges Platzhalterzeichen (* ? [ ( )).";
 "import.zip.temp_failed" = "Temporärer Ordner kann nicht erstellt werden.";
 "import.zip.unreadable" = "Unlesbares ZIP-Archiv.";
 "import.skip.unreadable" = "Datei kann nicht gelesen werden.";
@@ -125,7 +125,7 @@
 "helper.conf_unreadable" = "Konfiguration nicht lesbar";
 "helper.conf_control" = "Konfiguration abgelehnt: unzulässiges Steuerzeichen";
 "helper.conf_control_line" = "Konfiguration abgelehnt: unzulässiges Steuerzeichen in Zeile %@";
-"helper.conf_glob" = "Konfiguration abgelehnt: unzulässiges Platzhalterzeichen (* ? [) in Zeile %@";
+"helper.conf_glob" = "Konfiguration abgelehnt: unzulässiges Platzhalterzeichen (* ? [ ( )) in Zeile %@";
 "helper.conf_copy" = "Konfiguration konnte nicht kopiert werden";
 "helper.wg_quick_failed" = "wg-quick %@ für „%@“ fehlgeschlagen";
 "helper.interface_skipped" = "Interface %@ (%@) unlesbar, übersprungen";

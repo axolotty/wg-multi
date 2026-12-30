@@ -183,6 +183,11 @@ func rejectsControlCharacters(text: String) {
     "[Interface]\nMTU = *\u{301}\n",
     "[Peer]\nAllowedIPs = 10.*\n",
     "[Peer]\nEndpoint = h*:1\n",
+    "[Interface]\nAddress = +(etc|usr)\n",
+    "[Interface]\nDNS = @(tmp|var)\n",
+    "[Interface]\nAddress = !(x)\n",
+    "[Interface]\nTable = )\n",
+    "[Peer]\nEndpoint = @(a|b):1\n",
 ])
 func rejectsGlobCharactersInValues(text: String) {
     #expect(throws: ConfigError.forbiddenCharacter(line: 2)) { try WGConfig.parse(text) }

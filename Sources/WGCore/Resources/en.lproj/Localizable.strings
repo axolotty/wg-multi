@@ -31,7 +31,7 @@
 "config.error.malformed" = "Line %lld is unreadable.";
 "config.error.outside_section" = "Line %lld: key outside a section.";
 "config.error.control_character" = "Line %lld: forbidden control character.";
-"config.error.wildcard" = "Line %lld: forbidden wildcard character (* ? [).";
+"config.error.wildcard" = "Line %lld: forbidden wildcard character (* ? [ ( )).";
 "import.zip.temp_failed" = "Cannot create a temporary folder.";
 "import.zip.unreadable" = "Unreadable ZIP archive.";
 "import.skip.unreadable" = "Cannot read the file.";
@@ -125,7 +125,7 @@
 "helper.conf_unreadable" = "unreadable configuration";
 "helper.conf_control" = "configuration refused: forbidden control character";
 "helper.conf_control_line" = "configuration refused: forbidden control character on line %@";
-"helper.conf_glob" = "configuration refused: forbidden wildcard character (* ? [) on line %@";
+"helper.conf_glob" = "configuration refused: forbidden wildcard character (* ? [ ( )) on line %@";
 "helper.conf_copy" = "could not copy the configuration";
 "helper.wg_quick_failed" = "wg-quick %@ failed for “%@”";
 "helper.interface_skipped" = "interface %@ (%@) unreadable, skipped";

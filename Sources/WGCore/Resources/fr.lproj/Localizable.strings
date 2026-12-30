@@ -31,7 +31,7 @@
 "config.error.malformed" = "Ligne %lld illisible.";
 "config.error.outside_section" = "Ligne %lld : clé hors d'une section.";
 "config.error.control_character" = "Ligne %lld : caractère de contrôle interdit.";
-"config.error.wildcard" = "Ligne %lld : caractère générique (* ? [) interdit.";
+"config.error.wildcard" = "Ligne %lld : caractère générique (* ? [ ( )) interdit.";
 "import.zip.temp_failed" = "Dossier temporaire impossible à créer.";
 "import.zip.unreadable" = "Archive ZIP illisible.";
 "import.skip.unreadable" = "Lecture du fichier impossible.";
@@ -125,7 +125,7 @@
 "helper.conf_unreadable" = "configuration illisible";
 "helper.conf_control" = "configuration refusée : caractère de contrôle interdit";
 "helper.conf_control_line" = "configuration refusée : caractère de contrôle interdit ligne %@";
-"helper.conf_glob" = "configuration refusée : caractère générique (* ? [) interdit ligne %@";
+"helper.conf_glob" = "configuration refusée : caractère générique (* ? [ ( )) interdit ligne %@";
 "helper.conf_copy" = "copie de la configuration impossible";
 "helper.wg_quick_failed" = "échec de wg-quick %@ pour « %@ »";
 "helper.interface_skipped" = "interface %@ (%@) illisible, ignorée";

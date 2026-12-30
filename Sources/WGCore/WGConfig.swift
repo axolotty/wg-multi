@@ -23,7 +23,7 @@ public enum ConfigError: Error, Equatable {
     case keyOutsideSection(Int)
     /// A control character other than tab (and CR before LF).
     case controlCharacter(line: Int)
-    /// A glob character (`*`, `?`, `[`) in a value.
+    /// A glob character (`*`, `?`, `[`) or a parenthesis (extglob) in a value.
     case forbiddenCharacter(line: Int)
 }
 
@@ -111,9 +111,12 @@ extension WGConfig {
                 guard peerKeys.contains(lower) else { throw ConfigError.forbiddenKey(key, line: lineNo) }
             }
             // wg-quick word-splits some values unquoted (Address, DNS): a glob
-            // character would be expanded. Endpoint is never split, and an IPv6
-            // endpoint is written "[address]:port".
-            if valueScalars.contains(where: { $0 == "*" || $0 == "?" || ($0 == "[" && lower != "endpoint") }) {
+            // character would be expanded, and with extglob on so would +(…),
+            // @(…) and !(…). Endpoint is never split, and an IPv6 endpoint is
+            // written "[address]:port".
+            if valueScalars.contains(where: {
+                $0 == "*" || $0 == "?" || $0 == "(" || $0 == ")" || ($0 == "[" && lower != "endpoint")
+            }) {
                 throw ConfigError.forbiddenCharacter(line: lineNo)
             }
             switch section {

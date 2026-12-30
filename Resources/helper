@@ -269,12 +269,13 @@ check_conf() { # check_conf FILE
         trim "${line#*=}"
         value="$REPLY"
         # wg-quick word-splits some values unquoted (Address, DNS): a glob
-        # character would be expanded. Endpoint is never split, and an IPv6
-        # endpoint is written "[address]:port".
+        # character would be expanded, and with extglob on so would +(…),
+        # @(…) and !(…). No WireGuard value uses parentheses. Endpoint is
+        # never split, and an IPv6 endpoint is written "[address]:port".
         case "$value" in
-          *\** | *\?*) die 1 "configuration refusée : caractère générique (* ? [) interdit ligne $n" ;;
+          *\** | *\?* | *\(* | *\)*) die 1 "configuration refusée : caractère générique (* ? [ ( )) interdit ligne $n" ;;
           *\[*)
-            [ "$ckey" = Endpoint ] || die 1 "configuration refusée : caractère générique (* ? [) interdit ligne $n"
+            [ "$ckey" = Endpoint ] || die 1 "configuration refusée : caractère générique (* ? [ ( )) interdit ligne $n"
             ;;
         esac
         CONF_CANON="$CONF_CANON$ckey = $value"$'\n'

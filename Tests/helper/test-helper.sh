@@ -264,7 +264,9 @@ if [ "$CODE" = 0 ] && [ "$OUT" = "$(cat "$CONF/utf8.conf")" ]; then ok "  export
 else fail "  export prints UTF-8 comments" "code=$CODE err=[$ERR]"; fi
 # wg-quick word-splits Address and DNS unquoted: a glob would be expanded.
 i=0
-for bad in 'Address = 10.0.0.*/32' 'DNS = 10.0.0.?' 'Address = [0-9]' 'MTU = *'; do
+# wg-quick also runs with extglob on: +(…), @(…) and !(…) need no * ? [.
+for bad in 'Address = 10.0.0.*/32' 'DNS = 10.0.0.?' 'Address = [0-9]' 'MTU = *' \
+  'Address = +(etc|usr)' 'DNS = @(tmp|var)' 'Address = !(x)' 'Table = )'; do
   i=$((i + 1))
   write_conf "gl$i" "$(printf '[Interface]\nPrivateKey = k\n%s\n' "$bad")"
   : > "$LOG"
@@ -277,6 +279,10 @@ write_conf gl9 "$(printf '[Interface]\nPrivateKey = k\n[Peer]\nPublicKey = p\nAl
 run up gl9; expect_code 1 "up refuses a glob in a Peer value"
 write_conf gl10 "$(printf '[Interface]\nPrivateKey = k\n[Peer]\nPublicKey = p\nEndpoint = h*:1\n')"
 run up gl10; expect_code 1 "up refuses * in Endpoint"
+write_conf gl11 "$(printf '[Interface]\nPrivateKey = k\n[Peer]\nPublicKey = p\nEndpoint = @(a|b):1\n')"
+run up gl11; expect_code 1 "up refuses an extglob in Endpoint"
+if printf '%s' "$ERR" | grep -qF '(* ? [ ( ))'; then ok "  the refusal names the parentheses"
+else fail "  the refusal names the parentheses" "err=[$ERR]"; fi
 # Endpoint is never word-split by wg-quick, and IPv6 endpoints need brackets.
 write_conf v6 "$(printf '[Interface]\nPrivateKey = k\n[Peer]\nPublicKey = p\nEndpoint = [2001:db8::1]:51820\n')"
 run up v6; expect_code 0 "up accepts an IPv6 endpoint in brackets"

@@ -31,7 +31,7 @@
 "config.error.malformed" = "%lld行目を読み取れません。";
 "config.error.outside_section" = "%lld行目：セクション外のキーです。";
 "config.error.control_character" = "%lld行目：使用できない制御文字があります。";
-"config.error.wildcard" = "%lld行目：使用できないワイルドカード文字（* ? [）があります。";
+"config.error.wildcard" = "%lld行目：使用できないワイルドカード文字（* ? [ ( )）があります。";
 "import.zip.temp_failed" = "一時フォルダを作成できません。";
 "import.zip.unreadable" = "ZIPアーカイブを読み取れません。";
 "import.skip.unreadable" = "ファイルを読み取れません。";
@@ -125,7 +125,7 @@
 "helper.conf_unreadable" = "構成を読み取れません";
 "helper.conf_control" = "構成を拒否しました：使用できない制御文字があります";
 "helper.conf_control_line" = "構成を拒否しました：%@行目に使用できない制御文字があります";
-"helper.conf_glob" = "構成を拒否しました：%@行目に使用できないワイルドカード文字（* ? [）があります";
+"helper.conf_glob" = "構成を拒否しました：%@行目に使用できないワイルドカード文字（* ? [ ( )）があります";
 "helper.conf_copy" = "構成をコピーできません";
 "helper.wg_quick_failed" = "「%2$@」でwg-quick %1$@に失敗しました";
 "helper.interface_skipped" = "インターフェイス%1$@（%2$@）を読み取れないため、スキップしました";

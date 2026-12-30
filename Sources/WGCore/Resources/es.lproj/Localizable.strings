@@ -31,7 +31,7 @@
 "config.error.malformed" = "La línea %lld es ilegible.";
 "config.error.outside_section" = "Línea %lld: clave fuera de una sección.";
 "config.error.control_character" = "Línea %lld: carácter de control prohibido.";
-"config.error.wildcard" = "Línea %lld: carácter comodín prohibido (* ? [).";
+"config.error.wildcard" = "Línea %lld: carácter comodín prohibido (* ? [ ( )).";
 "import.zip.temp_failed" = "No se puede crear una carpeta temporal.";
 "import.zip.unreadable" = "Archivo ZIP ilegible.";
 "import.skip.unreadable" = "No se puede leer el archivo.";
@@ -125,7 +125,7 @@
 "helper.conf_unreadable" = "configuración ilegible";
 "helper.conf_control" = "configuración rechazada: carácter de control prohibido";
 "helper.conf_control_line" = "configuración rechazada: carácter de control prohibido en la línea %@";
-"helper.conf_glob" = "configuración rechazada: carácter comodín prohibido (* ? [) en la línea %@";
+"helper.conf_glob" = "configuración rechazada: carácter comodín prohibido (* ? [ ( )) en la línea %@";
 "helper.conf_copy" = "no se pudo copiar la configuración";
 "helper.wg_quick_failed" = "wg-quick %@ ha fallado para “%@”";
 "helper.interface_skipped" = "interfaz %@ (%@) ilegible, omitida";
