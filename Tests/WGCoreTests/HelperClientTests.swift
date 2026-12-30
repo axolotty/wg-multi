@@ -141,37 +141,64 @@ private let goodNonce = String(repeating: "0f", count: 32)
     let content = Data("[Interface]\nPrivateKey = k\n".utf8)
     let sig = Data([1, 2, 3, 250])
     let cmd = try SignedCommand.replace("wg0", content: content)
-    #expect(try make(r).signed(cmd, signature: sig) == "done\n")
+    #expect(try make(r).signed(cmd, nonce: goodNonce, signature: sig) == "done\n")
     #expect(r.calls[0].exe == "/usr/bin/sudo")
     #expect(r.calls[0].args == ["-n", helper, "signed", "replace", "wg0"])
-    #expect(r.calls[0].stdin == Data((sig.base64EncodedString() + "\n").utf8) + content)
+    #expect(r.calls[0].stdin == Data((goodNonce + "\n" + sig.base64EncodedString() + "\n").utf8) + content)
     #expect(!r.calls[0].args.contains(sig.base64EncodedString()))
+    #expect(!r.calls[0].args.contains(goodNonce))
+}
+
+@Test func keyIDReadsTheHelpersAnswer() throws {
+    let r = FakeRunner()
+    let id = String(repeating: "3c", count: 32)
+    r.result = (0, id + "\n", "")
+    #expect(try make(r).keyID() == id)
+    #expect(r.calls[0].args == ["-n", helper, "keyid"])
+    #expect(r.calls[0].stdin == nil)
+    r.result = (0, "none\n", "")
+    #expect(try make(r).keyID() == nil)
+}
+
+@Test(.fr) func keyIDRefusesAnythingElse() {
+    let r = FakeRunner()
+    for bad in ["", "NONE\n", String(repeating: "3C", count: 32) + "\n", "abc\n", String(repeating: "3c", count: 32) + "\nnone\n"] {
+        r.result = (0, bad, "")
+        #expect(throws: SignedError.failed("Réponse du helper illisible")) { try make(r).keyID() }
+    }
+    // A helper whose sudoers rule predates keyid.
+    r.result = (1, "", "sudo: a password is required\n")
+    #expect(throws: SignedError.helperOutdated) { try make(r).keyID() }
 }
 
 @Test(.fr) func signedErrorsAreMapped() throws {
     let r = FakeRunner()
     let cmd = try SignedCommand.delete("wg0")
-    #expect(throws: SignedError.notInstalled) { try make(r, installed: false).signed(cmd, signature: Data([1])) }
+    #expect(throws: SignedError.notInstalled) { try make(r, installed: false).signed(cmd, nonce: goodNonce, signature: Data([1])) }
     #expect(throws: SignedError.notInstalled) { try make(r, installed: false).challenge() }
     #expect(r.calls.isEmpty)
     // A helper installed before Touch ID: sudoers lacks challenge and signed.
     r.result = (1, "", "sudo: a password is required\n")
     #expect(throws: SignedError.helperOutdated) { try make(r).challenge() }
-    #expect(throws: SignedError.helperOutdated) { try make(r).signed(cmd, signature: Data([1])) }
+    #expect(throws: SignedError.helperOutdated) { try make(r).signed(cmd, nonce: goodNonce, signature: Data([1])) }
     r.result = (3, "", "wg-multi : installation non fiable : x\n")
     #expect(throws: SignedError.untrustedInstall) { try make(r).challenge() }
     r.result = (1, "", "wg-multi : Touch ID n'est pas activé\n")
     #expect(throws: SignedError.notEnrolled) { try make(r).challenge() }
     r.result = (1, "", "wg-multi : signature refusée\n")
-    #expect(throws: SignedError.signatureRefused) { try make(r).signed(cmd, signature: Data([1])) }
+    #expect(throws: SignedError.signatureRefused) { try make(r).signed(cmd, nonce: goodNonce, signature: Data([1])) }
+    // An unknown or expired nonce is not a refused signature.
+    r.result = (1, "", "wg-multi : défi inconnu ou expiré\n")
+    #expect(throws: SignedError.challengeUnknown) { try make(r).signed(cmd, nonce: goodNonce, signature: Data([1])) }
     r.result = (1, "", "wg-multi : le tunnel « wg0 » est actif : désactivez-le d'abord\n")
     #expect(throws: SignedError.failed("le tunnel « wg0 » est actif : désactivez-le d'abord")) {
-        try make(r).signed(cmd, signature: Data([1]))
+        try make(r).signed(cmd, nonce: goodNonce, signature: Data([1]))
     }
 }
 
 @Test(.fr) func signedErrorMessagesAreFrench() {
-    for e in [SignedError.notInstalled, .helperOutdated, .untrustedInstall, .notEnrolled, .signatureRefused] {
+    for e in [SignedError.notInstalled, .helperOutdated, .untrustedInstall, .notEnrolled, .signatureRefused,
+              .challengeUnknown, .keyMismatch] {
         #expect(!e.message.isEmpty)
     }
     #expect(SignedError.failed("x").message == "x")

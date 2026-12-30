@@ -61,7 +61,9 @@
 "client.not_installed" = "L'assistente non è installato.";
 "client.outdated" = "L'assistente installato non supporta Touch ID: aggiornalo con “Aggiorna l'assistente…”.";
 "client.not_enrolled" = "Touch ID non è attivato nell'assistente.";
-"client.signature_refused" = "L'assistente rifiuta la firma Touch ID: la sua chiave non corrisponde più a quella dell'app.";
+"client.signature_refused" = "L'assistente rifiuta la firma Touch ID.";
+"touchid.key_mismatch" = "La chiave Touch ID salvata nell'assistente non è quella di WG-Multi. Disattiva e poi riattiva Touch ID.";
+"client.challenge_unknown" = "La sfida Touch ID dell'assistente è sconosciuta o scaduta, anche dopo un secondo tentativo. Riprova tra un momento.";
 "client.unreadable_reply" = "Risposta illeggibile dall'assistente";
 "client.invalid_name" = "Nome del tunnel non valido: %@";
 "client.unreadable_config" = "Configurazione illeggibile: %@";

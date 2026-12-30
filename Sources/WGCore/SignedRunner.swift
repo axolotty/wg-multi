@@ -61,20 +61,20 @@ public struct SignedRun: Equatable, Sendable {
 }
 
 public enum SignedRunner {
-    /// For each command in turn: challenge, sign, signed. The helper keeps one
-    /// nonce at a time, so the commands never overlap. A refused command is
+    /// For each command in turn: challenge, sign, signed. A refused command is
     /// recorded and the next one runs, unless `stopOnFailure`. A Touch ID error,
     /// or a helper error that would fail every command (not enrolled, outdated,
-    /// untrusted, signature refused twice), stops the run. Blocking.
+    /// untrusted, signature refused, nonce unknown twice), stops the run. Blocking.
     public static func run(_ ops: [SignedCommand], client: SignedHelper, signer: TouchIDSigner,
                            stopOnFailure: Bool = false) -> SignedRun {
         var results: [SignedOpResult] = []
         for op in ops {
-            // A refused signature may only mean that another challenge replaced
-            // ours before the call: one retry with a fresh nonce (same Touch ID
-            // match, no new prompt). A second refusal means the key is wrong.
+            // An unknown nonce only means that ours was dropped (a flood of
+            // challenges, or expiry) before the call: one retry with a fresh
+            // nonce (same Touch ID match, no new prompt). A refused signature
+            // is not retried: the caller looks into it (see TouchIDKeyCheck).
             var outcome = attempt(op, client: client, signer: signer)
-            if case .stop(.helper(.signatureRefused)) = outcome {
+            if case .stop(.helper(.challengeUnknown)) = outcome {
                 outcome = attempt(op, client: client, signer: signer)
             }
             switch outcome {
@@ -94,9 +94,10 @@ public enum SignedRunner {
 
     /// One challenge, one signature, one signed call.
     private static func attempt(_ op: SignedCommand, client: SignedHelper, signer: TouchIDSigner) -> Attempt {
-        let message: Data
+        let message: Data, nonce: String
         do {
-            message = try op.message(nonce: try client.challenge())
+            nonce = try client.challenge()
+            message = try op.message(nonce: nonce)
         } catch {
             return .stop(.helper(helperError(error)))
         }
@@ -105,7 +106,7 @@ public enum SignedRunner {
             return .stop(.touchID(error as? TouchIDError ?? .failed(error.localizedDescription)))
         }
         do {
-            return .done(.ok(try client.signed(op, signature: signature)))
+            return .done(.ok(try client.signed(op, nonce: nonce, signature: signature)))
         } catch {
             let e = helperError(error)
             guard case .failed(let msg) = e else { return .stop(.helper(e)) }

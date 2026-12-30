@@ -61,7 +61,9 @@
 "client.not_installed" = "Das Hilfsprogramm ist nicht installiert.";
 "client.outdated" = "Das installierte Hilfsprogramm kennt Touch ID nicht: Aktualisiere es mit „Hilfsprogramm aktualisieren…“.";
 "client.not_enrolled" = "Touch ID ist im Hilfsprogramm nicht aktiviert.";
-"client.signature_refused" = "Das Hilfsprogramm lehnt die Touch ID-Signatur ab: Sein Schlüssel passt nicht mehr zu dem der App.";
+"client.signature_refused" = "Das Hilfsprogramm lehnt die Touch ID-Signatur ab.";
+"touchid.key_mismatch" = "Der im Hilfsprogramm gespeicherte Touch ID-Schlüssel ist nicht der von WG-Multi. Deaktiviere Touch ID und aktiviere es dann erneut.";
+"client.challenge_unknown" = "Die Touch ID-Challenge des Hilfsprogramms ist unbekannt oder abgelaufen, auch nach einem zweiten Versuch. Versuche es gleich noch einmal.";
 "client.unreadable_reply" = "Unlesbare Antwort des Hilfsprogramms";
 "client.invalid_name" = "Ungültiger Tunnelname: %@";
 "client.unreadable_config" = "Unlesbare Konfiguration: %@";

@@ -61,7 +61,9 @@
 "client.not_installed" = "El asistente no está instalado.";
 "client.outdated" = "El asistente instalado no admite Touch ID: actualízalo con “Actualizar el asistente…”.";
 "client.not_enrolled" = "Touch ID no está activado en el asistente.";
-"client.signature_refused" = "El asistente rechaza la firma de Touch ID: su clave ya no coincide con la de la app.";
+"client.signature_refused" = "El asistente rechaza la firma de Touch ID.";
+"touchid.key_mismatch" = "La clave de Touch ID guardada en el asistente no es la de WG-Multi. Desactiva Touch ID y vuelve a activarlo.";
+"client.challenge_unknown" = "El desafío de Touch ID del asistente es desconocido o ha caducado, incluso tras un segundo intento. Vuelve a intentarlo en un momento.";
 "client.unreadable_reply" = "Respuesta ilegible del asistente";
 "client.invalid_name" = "Nombre de túnel no válido: %@";
 "client.unreadable_config" = "Configuración ilegible: %@";

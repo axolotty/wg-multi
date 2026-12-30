@@ -17,17 +17,18 @@ private final class SoftSigner: TouchIDSigner, @unchecked Sendable {
     }
 }
 
-/// Behaves like the helper: one pending nonce, single use, checked with the
-/// enrolled public key over the canonical message rebuilt independently.
+/// Behaves like the helper: several pending nonces, each single use and
+/// named by the caller, checked with the enrolled public key over the
+/// canonical message rebuilt independently.
 private final class FakeHelper: SignedHelper, @unchecked Sendable {
     let enrolled: P256.Signing.PublicKey?
-    var pending: String?
+    var pending: Set<String> = []
     var log: [String] = []
     var executed: [(SignedCommand, Data)] = []
     /// Helper message for a command on this tunnel name.
     var refuse: [String: String] = [:]
     var challengeError: SignedError?
-    /// Another caller asks for a challenge between ours and our signed call.
+    /// Our nonce is dropped (flood of challenges, expiry) before our signed call.
     var interfere = 0
     private var counter = 0
 
@@ -39,18 +40,17 @@ private final class FakeHelper: SignedHelper, @unchecked Sendable {
         guard enrolled != nil else { throw SignedError.notEnrolled }
         counter += 1
         let nonce = String(format: "%064x", counter * 7919)
-        pending = nonce
+        pending.insert(nonce)
         return nonce
     }
 
-    func signed(_ command: SignedCommand, signature: Data) throws -> String {
+    func signed(_ command: SignedCommand, nonce: String, signature: Data) throws -> String {
         log.append("signed " + command.verb.rawValue)
         if interfere > 0 {
             interfere -= 1
-            pending = String(repeating: "e", count: 64)
+            pending.remove(nonce)
         }
-        guard let nonce = pending else { throw SignedError.failed("aucun défi en cours : recommencez") }
-        pending = nil
+        guard pending.remove(nonce) != nil else { throw SignedError.challengeUnknown }
         guard let enrolled else { throw SignedError.notEnrolled }
         let sha = SHA256.hash(data: command.content).map { String(format: "%02x", $0) }.joined()
         let text = "wgm1\n\(nonce)\n\(command.verb.rawValue)\n" + command.args.map { $0 + "\n" }.joined() + sha + "\n"
@@ -60,6 +60,12 @@ private final class FakeHelper: SignedHelper, @unchecked Sendable {
         if let msg = refuse[command.args[0]] { throw SignedError.failed(msg) }
         executed.append((command, signature))
         return command.verb == .export ? "[Interface]\n" : ""
+    }
+
+    var keyIDAnswer: Result<String?, SignedError> = .success(nil)
+    func keyID() throws -> String? {
+        log.append("keyid")
+        return try keyIDAnswer.get()
     }
 }
 
@@ -152,12 +158,12 @@ private func imports(_ names: [String]) throws -> [SignedCommand] {
     #expect(run.results.isEmpty)
     #expect(run.stop == .helper(.signatureRefused))
     #expect(helper.executed.isEmpty)
-    // One retry with a fresh challenge, then the run stops.
-    #expect(helper.log == ["challenge", "signed import", "challenge", "signed import"])
-    #expect(signer.signed.count == 2)
+    // A refused signature is not retried: only an unknown nonce is.
+    #expect(helper.log == ["challenge", "signed import"])
+    #expect(signer.signed.count == 1)
 }
 
-@Test func aNonceReplacedByAnotherCallerIsRetriedOnce() throws {
+@Test func aDroppedNonceIsRetriedOnce() throws {
     let signer = SoftSigner()
     let helper = FakeHelper(enrolled: signer.key.publicKey)
     helper.interfere = 1
@@ -167,28 +173,28 @@ private func imports(_ names: [String]) throws -> [SignedCommand] {
     #expect(helper.log == ["challenge", "signed import", "challenge", "signed import", "challenge", "signed import"])
 }
 
-@Test func twoRefusalsInARowStop() throws {
+@Test func twoUnknownNoncesInARowStop() throws {
     let signer = SoftSigner()
     let helper = FakeHelper(enrolled: signer.key.publicKey)
     helper.interfere = 2
-    let run = SignedRunner.run([try .delete("a")], client: helper, signer: signer)
+    let run = SignedRunner.run([try .delete("a"), try .delete("b")], client: helper, signer: signer)
     #expect(run.results.isEmpty)
-    #expect(run.stop == .helper(.signatureRefused))
+    #expect(run.stop == .helper(.challengeUnknown))
+    #expect(helper.log == ["challenge", "signed delete", "challenge", "signed delete"])
 }
 
-/// A signature over a nonce that was since replaced (another challenge in
-/// between) is refused: the runner must not prefetch nonces.
-@Test func staleNonceSignatureIsRefused() throws {
+/// The signature covers the nonce the runner names; another pending nonce
+/// (a concurrent challenge) neither breaks it nor can stand in for it.
+@Test func theNamedNonceIsTheSignedOne() throws {
     let signer = SoftSigner()
     let helper = FakeHelper(enrolled: signer.key.publicKey)
     let op = try SignedCommand.delete("a")
     let first = try helper.challenge()
     let sig = try signer.sign(try op.message(nonce: first))
-    _ = try helper.challenge()
-    #expect(throws: SignedError.signatureRefused) { try helper.signed(op, signature: sig) }
-    // And the real message bytes are what the fake checks.
-    let fresh = try helper.challenge()
-    #expect(try helper.signed(op, signature: try signer.sign(try op.message(nonce: fresh))) == "")
+    let second = try helper.challenge()
+    #expect(throws: SignedError.signatureRefused) { try helper.signed(op, nonce: second, signature: sig) }
+    #expect(try helper.signed(op, nonce: first, signature: sig) == "")
+    #expect(throws: SignedError.challengeUnknown) { try helper.signed(op, nonce: first, signature: sig) }
 }
 
 @Test func remainingListsTheCommandsNotRun() throws {

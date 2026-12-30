@@ -31,13 +31,22 @@ private let emptySHA = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b
     #expect(try SignedCommand.export("a").helperArguments == ["signed", "export", "a"])
 }
 
-@Test func payloadIsBase64LineThenContent() throws {
+@Test func payloadIsNonceLineThenBase64LineThenContent() throws {
     let sig = Data([0x30, 0x44, 0xff, 0x00, 0x10])
+    let nonce = String(repeating: "a1", count: 32)
     let content = Data("[Interface]\n".utf8)
     let cmd = try SignedCommand.replace("wg0", content: content)
-    #expect(cmd.stdinPayload(signature: sig) == Data((sig.base64EncodedString() + "\n").utf8) + content)
-    let bare = try SignedCommand.delete("wg0").stdinPayload(signature: sig)
-    #expect(bare == Data("MET/ABA=\n".utf8))
+    #expect(try cmd.stdinPayload(nonce: nonce, signature: sig)
+        == Data((nonce + "\n" + sig.base64EncodedString() + "\n").utf8) + content)
+    let bare = try SignedCommand.delete("wg0").stdinPayload(nonce: nonce, signature: sig)
+    #expect(bare == Data((nonce + "\nMET/ABA=\n").utf8))
+}
+
+@Test func payloadRefusesAMalformedNonce() throws {
+    let cmd = try SignedCommand.delete("wg0")
+    for bad in ["", "zz", String(repeating: "A", count: 64), String(repeating: "a", count: 63), "../" + String(repeating: "a", count: 61)] {
+        #expect(throws: SignedCommandError.badNonce) { try cmd.stdinPayload(nonce: bad, signature: Data([1])) }
+    }
 }
 
 @Test func invalidNamesAreRefused() {

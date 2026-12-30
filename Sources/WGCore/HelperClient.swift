@@ -71,8 +71,12 @@ public enum SignedError: Error, Equatable, Sendable {
     case untrustedInstall
     /// The helper holds no enrolled key.
     case notEnrolled
-    /// The helper's enrolled key does not match the app's.
+    /// The helper checked the signature and refused it.
     case signatureRefused
+    /// The nonce named was never issued, already used, dropped or expired.
+    case challengeUnknown
+    /// The key enrolled in the helper (`helper keyid`) is not the app's.
+    case keyMismatch
     /// The helper's own message (e.g. « le tunnel « x » existe déjà »).
     case failed(String)
 
@@ -85,6 +89,8 @@ public enum SignedError: Error, Equatable, Sendable {
         case .notEnrolled: return L10n.tr("client.not_enrolled")
         case .signatureRefused:
             return L10n.tr("client.signature_refused")
+        case .challengeUnknown: return L10n.tr("client.challenge_unknown")
+        case .keyMismatch: return L10n.tr("touchid.key_mismatch")
         case .failed(let m): return m.isEmpty ? L10n.tr("common.action_failed") : HelperMessages.localized(m)
         }
     }
@@ -94,8 +100,11 @@ public enum SignedError: Error, Equatable, Sendable {
 public protocol SignedHelper: Sendable {
     /// A fresh single-use nonce (64 lowercase hex digits).
     func challenge() throws -> String
-    /// Runs `command` authorized by `signature`; returns the helper's stdout.
-    func signed(_ command: SignedCommand, signature: Data) throws -> String
+    /// Runs `command` authorized by `signature` over its message for `nonce`;
+    /// returns the helper's stdout.
+    func signed(_ command: SignedCommand, nonce: String, signature: Data) throws -> String
+    /// SHA-256 hex of the enrolled public key (DER), nil when none is enrolled.
+    func keyID() throws -> String?
 }
 
 public final class HelperClient: SignedHelper, Sendable {
@@ -128,6 +137,7 @@ public final class HelperClient: SignedHelper, Sendable {
         if r.err.contains("a password is required") { throw SignedError.helperOutdated }
         if r.status == 3 { throw SignedError.untrustedInstall }
         if r.err.contains("Touch ID n'est pas activé") { throw SignedError.notEnrolled }
+        if r.err.contains("défi inconnu ou expiré") { throw SignedError.challengeUnknown }
         if r.err.contains("signature refusée") { throw SignedError.signatureRefused }
         throw SignedError.failed(ConfEditor.adminErrorMessage(r.err))
     }
@@ -140,8 +150,16 @@ public final class HelperClient: SignedHelper, Sendable {
         return nonce
     }
 
-    public func signed(_ command: SignedCommand, signature: Data) throws -> String {
-        try callSigned(command.helperArguments, stdin: command.stdinPayload(signature: signature))
+    public func signed(_ command: SignedCommand, nonce: String, signature: Data) throws -> String {
+        try callSigned(command.helperArguments, stdin: try command.stdinPayload(nonce: nonce, signature: signature))
+    }
+
+    public func keyID() throws -> String? {
+        let out = try callSigned(["keyid"], stdin: nil)
+        let id = out.hasSuffix("\n") ? String(out.dropLast()) : out
+        if id == "none" { return nil }
+        guard TouchIDKeyID.isValid(id) else { throw SignedError.failed(L10n.tr("client.unreadable_reply")) }
+        return id
     }
 
     private func checked(_ name: String) throws {

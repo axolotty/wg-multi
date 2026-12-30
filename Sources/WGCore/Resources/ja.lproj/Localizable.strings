@@ -61,7 +61,9 @@
 "client.not_installed" = "ヘルパーがインストールされていません。";
 "client.outdated" = "インストールされているヘルパーはTouch IDに対応していません：「ヘルパーをアップデート…」でアップデートしてください。";
 "client.not_enrolled" = "ヘルパーでTouch IDがオンになっていません。";
-"client.signature_refused" = "ヘルパーがTouch IDの署名を拒否しました：ヘルパーの鍵がアプリの鍵と一致しなくなっています。";
+"client.signature_refused" = "ヘルパーがTouch IDの署名を拒否しました。";
+"touchid.key_mismatch" = "ヘルパーに保存されているTouch IDの鍵はWG-Multiのものではありません。Touch IDをオフにしてから、もう一度オンにしてください。";
+"client.challenge_unknown" = "ヘルパーのTouch IDチャレンジが不明か期限切れです（再試行後も同様）。少し待ってからもう一度試してください。";
 "client.unreadable_reply" = "ヘルパーの応答を読み取れません";
 "client.invalid_name" = "トンネル名が無効です：%@";
 "client.unreadable_config" = "構成を読み取れません：%@";

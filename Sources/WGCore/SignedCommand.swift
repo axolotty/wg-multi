@@ -58,15 +58,27 @@ public struct SignedCommand: Equatable, Sendable {
     /// The signed message: "wgm1", nonce, command, each argument, then the
     /// lowercase hex SHA-256 of the content, every line ended by "\n".
     public func message(nonce: String) throws -> Data {
-        guard nonce.range(of: "^[0-9a-f]{64}$", options: .regularExpression) != nil, !nonce.contains("\n")
-        else { throw SignedCommandError.badNonce }
+        try Self.check(nonce)
         let digest = SHA256.hash(data: content).map { String(format: "%02x", $0) }.joined()
         let lines = ["wgm1", nonce, verb.rawValue] + args + [digest]
         return Data(lines.map { $0 + "\n" }.joined().utf8)
     }
 
-    /// The helper's stdin: the base64 DER signature on one line, then the content.
-    public func stdinPayload(signature: Data) -> Data {
-        Data((signature.base64EncodedString() + "\n").utf8) + content
+    /// The helper's stdin: the nonce the signature covers on one line, the
+    /// base64 DER signature on the next, then the content. The nonce names
+    /// which pending challenge the helper consumes; like the signature, it
+    /// never goes in argv, where another caller could see it and burn it.
+    public func stdinPayload(nonce: String, signature: Data) throws -> Data {
+        try Self.check(nonce)
+        return Data((nonce + "\n" + signature.base64EncodedString() + "\n").utf8) + content
+    }
+
+    /// 64 lowercase hex digits, as printed by `helper challenge`.
+    public static func isValidNonce(_ nonce: String) -> Bool {
+        nonce.utf8.count == 64 && nonce.utf8.allSatisfy { (0x30...0x39).contains($0) || (0x61...0x66).contains($0) }
+    }
+
+    private static func check(_ nonce: String) throws {
+        guard isValidNonce(nonce) else { throw SignedCommandError.badNonce }
     }
 }
