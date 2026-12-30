@@ -152,9 +152,8 @@
 "helper.create_failed" = "无法创建：%@";
 "helper.challenge_gen" = "无法生成质询";
 "helper.challenge_save" = "无法保存质询";
-"helper.no_challenge" = "没有待处理的质询：请重试";
+"helper.challenge_unknown" = "未知或已过期的质询";
 "helper.bad_challenge" = "质询无效";
-"helper.challenge_expired" = "质询已过期：请重试";
 "helper.bad_signature" = "签名缺失或格式错误";
 "helper.no_content" = "%@ 不需要内容";
 "helper.signature_refused" = "签名被拒绝";

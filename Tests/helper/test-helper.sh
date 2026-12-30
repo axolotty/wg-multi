@@ -581,9 +581,11 @@ if [ -z "$OUT" ]; then ok "  and prints nothing"; else fail "  and prints nothin
 run unenroll
 
 # --- Touch ID: challenge ----------------------------------------------------
-NONCE_FILE="$STATE/nonce"
+# One file per pending nonce, STATE/nonce.NONCE holding "NONCE EPOCH".
+nonce_file() { printf '%s/nonce.%s' "$STATE" "$1"; }
+pending() { ls "$STATE" 2>/dev/null | grep -c '^nonce\.' ; }
 run_sudo challenge < /dev/null; expect_code 1 "challenge refused when not enrolled"
-if [ ! -e "$NONCE_FILE" ]; then ok "  no nonce stored"; else fail "  no nonce stored"; fi
+if [ "$(pending)" = 0 ]; then ok "  no nonce stored"; else fail "  no nonce stored"; fi
 run_stdin "$KEYS/k1.pub" enroll; expect_code 0 "enroll k1 again"
 run_sudo challenge < /dev/null
 N1="$OUT"
@@ -592,14 +594,24 @@ else fail "challenge prints a 32-byte hex nonce" "code=$CODE out=[$OUT] err=[$ER
 if [ -d "$STATE" ] && [ "$(stat -f '%Lp' "$STATE")" = 700 ]; then ok "  state dir created with mode 700"
 else fail "  state dir created with mode 700"; fi
 now="$(date +%s)"
-sn=""; st=""; read -r sn st < "$NONCE_FILE" 2>/dev/null
+sn=""; st=""; read -r sn st < "$(nonce_file "$N1")" 2>/dev/null
 if [ "$sn" = "$N1" ] && [[ $st =~ ^[0-9]+$ ]] && [ $((now - st)) -ge 0 ] && [ $((now - st)) -le 5 ] \
-  && [ "$(stat -f '%Lp' "$NONCE_FILE")" = 600 ]; then ok "  nonce stored with its time, mode 600"
-else fail "  nonce stored with its time, mode 600" "$(cat "$NONCE_FILE")"; fi
+  && [ "$(stat -f '%Lp' "$(nonce_file "$N1")")" = 600 ]; then ok "  nonce stored in its own file with its time, mode 600"
+else fail "  nonce stored in its own file with its time, mode 600" "$(ls -A "$STATE")"; fi
 run challenge; N2="$OUT"
-if [ "$CODE" = 0 ] && [ "$N2" != "$N1" ] && [ "$(cut -d' ' -f1 "$NONCE_FILE")" = "$N2" ] \
-  && [ "$(ls -A "$STATE")" = nonce ]; then ok "a new challenge replaces the old one"
-else fail "a new challenge replaces the old one" "code=$CODE $(ls -A "$STATE")"; fi
+if [ "$CODE" = 0 ] && [ "$N2" != "$N1" ] && [ -f "$(nonce_file "$N1")" ] && [ -f "$(nonce_file "$N2")" ] \
+  && [ "$(pending)" = 2 ]; then ok "a new challenge keeps the earlier ones pending"
+else fail "a new challenge keeps the earlier ones pending" "code=$CODE $(ls -A "$STATE")"; fi
+# At most 16 pending: a new challenge drops the oldest, never fails.
+i=0; while [ $i -lt 20 ]; do run challenge; i=$((i + 1)); done; NLAST="$OUT"
+if [ "$CODE" = 0 ] && [ "$(pending)" = 16 ] && [ ! -e "$(nonce_file "$N1")" ] && [ ! -e "$(nonce_file "$N2")" ] \
+  && [ -f "$(nonce_file "$NLAST")" ]; then ok "challenge keeps at most 16 nonces, dropping the oldest"
+else fail "challenge keeps at most 16 nonces, dropping the oldest" "code=$CODE pending=$(pending)"; fi
+# Expired nonces are dropped by the next challenge.
+for f in "$STATE"/nonce.*; do n="${f##*/nonce.}"; printf '%s %s\n' "$n" "$(( $(date +%s) - 120 ))" > "$f"; done
+run challenge
+if [ "$CODE" = 0 ] && [ "$(pending)" = 1 ] && [ -f "$(nonce_file "$OUT")" ]; then ok "challenge drops expired nonces"
+else fail "challenge drops expired nonces" "pending=$(pending)"; fi
 run challenge extra; expect_code 2 "challenge rejects extra args"
 mkdir "$STATE/.signed.old" "$STATE/.challenge.old" "$STATE/.signed.new"
 : > "$STATE/.signed.old/in"
@@ -611,7 +623,7 @@ else fail "challenge sweeps scratch dirs older than one hour" "code=$CODE $(ls -
 rmdir "$STATE/.signed.new"
 OUT="$(env SUDO_USER=x WGM_TEST=1 WGM_BASE="$BASE" WGM_CONF_DIR="$CONF" WGM_RUN_DIR="$RUN" \
   WGM_STATE_DIR="$ROOT/elsewhere" WGM_TRUSTED_UID="$(id -u)" "$BASE/helper" challenge 2>/dev/null)"; CODE=$?
-if [ "$CODE" = 0 ] && [ ! -e "$ROOT/elsewhere" ] && [ "$(cut -d' ' -f1 "$NONCE_FILE")" = "$OUT" ]; then
+if [ "$CODE" = 0 ] && [ ! -e "$ROOT/elsewhere" ] && [ -f "$(nonce_file "$OUT")" ]; then
   ok "state dir is always under the conf dir (WGM_STATE_DIR ignored)"
 else fail "state dir is always under the conf dir (WGM_STATE_DIR ignored)" "code=$CODE"; fi
 run list
@@ -657,9 +669,14 @@ sign_with() { # sign_with KEY NONCE CONTENT CMD ARGS...: sets SIG
   $OSSL dgst -sha256 -sign "$key" -out "$ROOT/sig" "$ROOT/msg"
   SIG="$(base64 < "$ROOT/sig" | tr -d '\n')"
 }
-# Call form: helper signed COMMAND ARGS..., stdin = "SIG_B64\n" then content.
+# Call form: helper signed COMMAND ARGS..., stdin = "NONCE\n" "SIG_B64\n"
+# then content. The nonce sent is NONCE, or SEND when set.
+SEND=""
 sig_stdin() { # sig_stdin CONTENT: stdin for signed in $ROOT/stdin
-  { printf '%s\n' "$SIG"; cat "$1"; } > "$ROOT/stdin"
+  { printf '%s\n%s\n' "${SEND:-$NONCE}" "$SIG"; cat "$1"; } > "$ROOT/stdin"
+}
+expect_err() { # expect_err TEXT DESC: exit 1 and TEXT in the error
+  if [ "$CODE" = 1 ] && printf '%s' "$ERR" | grep -qF "$1"; then ok "$2"; else fail "$2" "code=$CODE err=[$ERR]"; fi
 }
 signed_call() { # signed_call CONTENT ARGS...: signed ARGS with SIG + CONTENT on stdin, as a sudo caller
   local c="$1"
@@ -677,7 +694,8 @@ printf '[Interface]\nPrivateKey = dHQ=\nAddress = 10.1.1.1/32\n' > "$ROOT/tt.in"
 write_conf sd "$GOOD_CONF"
 fresh_nonce; sign_with "$K1" "$NONCE" /dev/null delete sd; signed_call /dev/null delete sd
 if [ "$CODE" = 0 ] && [ ! -e "$CONF/sd.conf" ]; then ok "signed delete"; else fail "signed delete" "code=$CODE err=[$ERR]"; fi
-if [ ! -e "$NONCE_FILE" ]; then ok "  nonce consumed"; else fail "  nonce consumed"; fi
+if [ ! -e "$(nonce_file "$NONCE")" ] && [ -z "$(ls -A "$STATE" | grep -v '^nonce\.')" ]; then ok "  nonce consumed, no scratch left"
+else fail "  nonce consumed, no scratch left" "$(ls -A "$STATE")"; fi
 write_conf sr1 "$GOOD_CONF"
 fresh_nonce; sign_with "$K1" "$NONCE" /dev/null rename sr1 sr2; signed_call /dev/null rename sr1 sr2
 if [ "$CODE" = 0 ] && [ ! -e "$CONF/sr1.conf" ] && [ "$(cat "$CONF/sr2.conf")" = "$GOOD_CONF" ]; then ok "signed rename"
@@ -700,11 +718,13 @@ cp "$ROOT/tt.in" "$CONF/tt.conf"; chmod 600 "$CONF/tt.conf"
 write_conf tt2 "$GOOD_CONF"
 SNAP="$(snap)"
 fresh_nonce; SIG="$(head -c 70 /dev/urandom | base64 | tr -d '\n')"; signed_call /dev/null delete tt
-expect_code 1 "signed refuses a random signature"; expect_unchanged "random signature"
+expect_err "signature refusée" "signed refuses a random signature"; expect_unchanged "random signature"
 sign_with "$K1" "$NONCE" /dev/null delete tt; signed_call /dev/null delete tt
-expect_code 1 "  a refused attempt burns the nonce"; expect_unchanged "burnt nonce"
+expect_err "défi inconnu ou expiré" "  a refused attempt burns the nonce"; expect_unchanged "burnt nonce"
+if printf '%s' "$ERR" | grep -q "signature refusée"; then fail "  a burnt nonce is not reported as a refused signature"
+else ok "  a burnt nonce is not reported as a refused signature"; fi
 fresh_nonce; sign_with "$KEYS/k2.key" "$NONCE" /dev/null delete tt; signed_call /dev/null delete tt
-expect_code 1 "signed refuses a signature from another key"; expect_unchanged "other key"
+expect_err "signature refusée" "signed refuses a signature from another key"; expect_unchanged "other key"
 fresh_nonce; sign_with "$K1" "$NONCE" /dev/null delete tt; signed_call "$ROOT/edit.in" replace tt
 expect_code 1 "signed refuses another command (delete signed, replace sent)"; expect_unchanged "other command"
 fresh_nonce; sign_with "$K1" "$NONCE" /dev/null delete tt; signed_call /dev/null export tt
@@ -722,8 +742,32 @@ fresh_nonce; sign_with "$K1" "$NONCE" "$ROOT/edit.in" import ni; signed_call "$R
 expect_code 1 "signed refuses other import content"; expect_unchanged "other import content"
 fresh_nonce; sign_with "$K1" "$NONCE" /dev/null replace tt; signed_call "$ROOT/edit.in" replace tt
 expect_code 1 "signed refuses content when none was signed"; expect_unchanged "unsigned content"
-OLD="$NONCE"; fresh_nonce; fresh_nonce; sign_with "$K1" "$OLD" /dev/null delete tt; signed_call /dev/null delete tt
-expect_code 1 "signed refuses a replaced nonce"; expect_unchanged "replaced nonce"
+# The nonce named on stdin is the one checked and consumed.
+fresh_nonce; OLD="$NONCE"; fresh_nonce; sign_with "$K1" "$OLD" /dev/null delete tt; signed_call /dev/null delete tt
+expect_err "signature refusée" "signed refuses a signature over another pending nonce"; expect_unchanged "other nonce"
+if [ ! -e "$(nonce_file "$NONCE")" ] && [ -f "$(nonce_file "$OLD")" ]; then ok "  only the named nonce is consumed"
+else fail "  only the named nonce is consumed" "$(ls -A "$STATE")"; fi
+SEND="$OLD"; sign_with "$K1" "$OLD" /dev/null export a; signed_call /dev/null export a; SEND=""
+expect_out "$GOOD_CONF" "an older pending nonce still works when named"
+for badn in "$(printf '%s' "$NONCE" | tr a-f A-F)" "${NONCE:0:63}" "${NONCE}0" "../../x" "" "zz"; do
+  fresh_nonce; sign_with "$K1" "$NONCE" /dev/null delete tt; SEND="$badn"; [ -n "$badn" ] || SEND=" "
+  signed_call /dev/null delete tt; SEND=""
+  expect_err "défi invalide" "signed refuses a malformed nonce line [${badn:0:12}]"
+  if [ -f "$(nonce_file "$NONCE")" ]; then ok "  and consumes nothing"; else fail "  and consumes nothing"; fi
+done
+expect_unchanged "malformed nonce lines"
+# A flood of challenges cannot block a legitimate one: 40 before ours, then
+# up to 15 after it, and our signature still goes through.
+i=0; while [ $i -lt 40 ]; do run challenge; i=$((i + 1)); done
+fresh_nonce
+i=0; while [ $i -lt 15 ]; do run challenge; i=$((i + 1)); done
+sign_with "$K1" "$NONCE" /dev/null export a; signed_call /dev/null export a
+expect_out "$GOOD_CONF" "a flood of challenges does not break a signature over its own nonce"
+fresh_nonce
+i=0; while [ $i -lt 16 ]; do run challenge; i=$((i + 1)); done
+sign_with "$K1" "$NONCE" /dev/null delete tt; signed_call /dev/null delete tt
+expect_err "défi inconnu ou expiré" "  16 newer challenges drop it: unknown nonce, not a refused signature"
+expect_unchanged "dropped nonce"
 fresh_nonce; sign_with "$K1" "$NONCE" "$ROOT/bad.in" import evil; signed_call "$ROOT/bad.in" import evil
 expect_code 1 "signed import still applies the whitelist"; expect_unchanged "whitelist"
 fresh_nonce; sign_with "$K1" "$NONCE" "$ROOT/empty.in" replace tt; signed_call "$ROOT/empty.in" replace tt
@@ -740,19 +784,26 @@ expect_code 1 "signed delete of unknown tunnel fails"
 # Nonce lifetime: single use, 60 seconds, must exist.
 fresh_nonce; sign_with "$K1" "$NONCE" /dev/null export a; signed_call /dev/null export a
 expect_out "$GOOD_CONF" "signed export with a fresh nonce"
-signed_call /dev/null export a; expect_code 1 "signed refuses a reused nonce"
+signed_call /dev/null export a; expect_err "défi inconnu ou expiré" "signed refuses a reused nonce"
 if [ -z "$OUT" ]; then ok "  reused nonce prints nothing"; else fail "  reused nonce prints nothing"; fi
-backdate() { printf '%s %s\n' "$NONCE" "$(( $(date +%s) - $1 ))" > "$NONCE_FILE"; }
+backdate() { printf '%s %s\n' "$NONCE" "$(( $(date +%s) - $1 ))" > "$(nonce_file "$NONCE")"; }
 fresh_nonce; backdate 61; sign_with "$K1" "$NONCE" /dev/null delete tt; signed_call /dev/null delete tt
-expect_code 1 "signed refuses a nonce older than 60 s"; expect_unchanged "expired nonce"
+expect_err "défi inconnu ou expiré" "signed refuses a nonce older than 60 s"; expect_unchanged "expired nonce"
 fresh_nonce; backdate 50; sign_with "$K1" "$NONCE" /dev/null export a; signed_call /dev/null export a
 expect_out "$GOOD_CONF" "signed accepts a 50 s old nonce"
 fresh_nonce; backdate -120; sign_with "$K1" "$NONCE" /dev/null delete tt; signed_call /dev/null delete tt
-expect_code 1 "signed refuses a nonce from the future"; expect_unchanged "future nonce"
-fresh_nonce; printf 'zz %s\n' "$(date +%s)" > "$NONCE_FILE"; sign_with "$K1" zz /dev/null delete tt; signed_call /dev/null delete tt
-expect_code 1 "signed refuses a malformed stored nonce"; expect_unchanged "malformed nonce"
-fresh_nonce; rm -f "$NONCE_FILE"; sign_with "$K1" "$NONCE" /dev/null delete tt; signed_call /dev/null delete tt
-expect_code 1 "signed refuses without a pending challenge"; expect_unchanged "missing nonce"
+expect_err "défi inconnu ou expiré" "signed refuses a nonce from the future"; expect_unchanged "future nonce"
+fresh_nonce; printf 'zz\n' > "$(nonce_file "$NONCE")"; sign_with "$K1" "$NONCE" /dev/null delete tt; signed_call /dev/null delete tt
+expect_err "défi invalide" "signed refuses a malformed stored nonce"; expect_unchanged "malformed stored nonce"
+fresh_nonce; printf '%s %s\n' "$(printf 'cd%.0s' $(seq 32))" "$(date +%s)" > "$(nonce_file "$NONCE")"
+sign_with "$K1" "$NONCE" /dev/null delete tt; signed_call /dev/null delete tt
+expect_err "défi invalide" "signed refuses a stored nonce that names another"; expect_unchanged "mismatched stored nonce"
+fresh_nonce; N_LINK="$NONCE"; printf '%s %s\n' "$N_LINK" "$(date +%s)" > "$ROOT/linked"
+rm -f "$(nonce_file "$N_LINK")"; ln -s "$ROOT/linked" "$(nonce_file "$N_LINK")"
+sign_with "$K1" "$N_LINK" /dev/null delete tt; signed_call /dev/null delete tt
+expect_err "défi invalide" "signed refuses a symlinked nonce file"; expect_unchanged "symlinked nonce"
+fresh_nonce; rm -f "$(nonce_file "$NONCE")"; sign_with "$K1" "$NONCE" /dev/null delete tt; signed_call /dev/null delete tt
+expect_err "défi inconnu ou expiré" "signed refuses an unknown nonce"; expect_unchanged "missing nonce"
 
 # Usage: only the five admin commands, with their exact arguments.
 fresh_nonce; sign_with "$K1" "$NONCE" /dev/null delete tt
@@ -772,17 +823,21 @@ run_sudo signed < /dev/null; expect_code 2 "signed requires a command"
 A300="$(head -c 300 /dev/zero | tr '\0' 'A')"
 A600="$(head -c 600 /dev/zero | tr '\0' 'A')"
 for bad in '' '!!!!' 'abc$def' 'AAAA BBBB' "$A300" "$A600"; do
-  fresh_nonce; printf '%s\n' "$bad" > "$ROOT/stdin"
+  fresh_nonce; printf '%s\n%s\n' "$NONCE" "$bad" > "$ROOT/stdin"
   run_sudo signed delete tt < "$ROOT/stdin"; expect_code 1 "signed rejects signature line [${bad:0:12}]"
 done
-fresh_nonce; sign_with "$K1" "$NONCE" /dev/null delete tt; printf '%s' "$SIG" > "$ROOT/stdin"
+fresh_nonce; sign_with "$K1" "$NONCE" /dev/null delete tt; printf '%s\n%s' "$NONCE" "$SIG" > "$ROOT/stdin"
 run_sudo signed delete tt < "$ROOT/stdin"; expect_code 1 "signed rejects a signature line without newline"
 fresh_nonce; run_sudo signed delete tt < /dev/null; expect_code 1 "signed rejects empty stdin"
+fresh_nonce; sign_with "$K1" "$NONCE" /dev/null delete tt; printf '%s\n' "$SIG" > "$ROOT/stdin"
+run_sudo signed delete tt < "$ROOT/stdin"; expect_err "défi invalide" "signed rejects a signature without a nonce line"
+fresh_nonce; sign_with "$K1" "$NONCE" /dev/null delete tt; printf '%s\n%s\n' "$SIG" "$NONCE" > "$ROOT/stdin"
+run_sudo signed delete tt < "$ROOT/stdin"; expect_err "défi invalide" "signed rejects the lines swapped"
 fresh_nonce; sign_with "$K1" "$NONCE" /dev/null delete tt
-printf '%s\0\n' "$SIG" > "$ROOT/stdin"; run_sudo signed delete tt < "$ROOT/stdin"
+printf '%s\n%s\0\n' "$NONCE" "$SIG" > "$ROOT/stdin"; run_sudo signed delete tt < "$ROOT/stdin"
 expect_code 1 "signed rejects a NUL byte in the signature line"
 fresh_nonce; sign_with "$K1" "$NONCE" /dev/null delete tt
-printf '%s\r\n' "$SIG" > "$ROOT/stdin"; run_sudo signed delete tt < "$ROOT/stdin"
+printf '%s\n%s\r\n' "$NONCE" "$SIG" > "$ROOT/stdin"; run_sudo signed delete tt < "$ROOT/stdin"
 expect_code 1 "signed rejects a CRLF signature line"
 # Content after the signature line is an error for export, rename, delete.
 fresh_nonce; sign_with "$K1" "$NONCE" /dev/null delete tt; signed_call "$ROOT/good.in" delete tt
@@ -800,7 +855,7 @@ env SUDO_USER=x WGM_TEST=1 WGM_BASE="$BASE" WGM_CONF_DIR="$CONF" WGM_RUN_DIR="$R
   WGM_TRUSTED_UID="$(id -u)" "$BASE/helper" signed import held < "$ROOT/fifo" > /dev/null 2>"$ROOT/err" &
 HPID=$!
 exec 9> "$ROOT/fifo"
-printf '%s\n' "$SIG" >&9; cat "$ROOT/good.in" >&9
+printf '%s\n%s\n' "$NONCE" "$SIG" >&9; cat "$ROOT/good.in" >&9
 sleep 2
 if ! ls "$CONF"/.import* >/dev/null 2>&1 && ls -d "$STATE"/.signed.* >/dev/null 2>&1; then
   ok "unverified content stays in the state dir, not the conf dir"
@@ -815,7 +870,7 @@ SNAP="$(snap)"
 # Unenroll: challenge and signed fail afterwards.
 fresh_nonce; sign_with "$K1" "$NONCE" /dev/null delete tt
 run unenroll; expect_code 0 "unenroll with a pending challenge"
-if [ ! -e "$NONCE_FILE" ]; then ok "  unenroll drops the pending nonce"; else fail "  unenroll drops the pending nonce"; fi
+if [ "$(pending)" = 0 ]; then ok "  unenroll drops the pending nonces"; else fail "  unenroll drops the pending nonces"; fi
 if [ ! -e "$STATE" ]; then ok "unenroll removes the state dir"; else fail "unenroll removes the state dir" "$(ls -A "$STATE")"; fi
 signed_call /dev/null delete tt; expect_code 1 "signed refused after unenroll"
 if [ -e "$CONF/tt.conf" ]; then ok "  unenrolled signed delete keeps the conf"; else fail "  unenrolled signed delete keeps the conf"; fi

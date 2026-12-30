@@ -152,9 +152,8 @@
 "helper.create_failed" = "création impossible : %@";
 "helper.challenge_gen" = "génération du défi impossible";
 "helper.challenge_save" = "enregistrement du défi impossible";
-"helper.no_challenge" = "aucun défi en cours : recommencez";
+"helper.challenge_unknown" = "défi inconnu ou expiré";
 "helper.bad_challenge" = "défi invalide";
-"helper.challenge_expired" = "défi expiré : recommencez";
 "helper.bad_signature" = "signature absente ou mal formée";
 "helper.no_content" = "aucun contenu attendu pour %@";
 "helper.signature_refused" = "signature refusée";

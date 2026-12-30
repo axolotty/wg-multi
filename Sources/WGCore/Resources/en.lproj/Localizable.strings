@@ -152,9 +152,8 @@
 "helper.create_failed" = "cannot create: %@";
 "helper.challenge_gen" = "cannot generate the challenge";
 "helper.challenge_save" = "cannot save the challenge";
-"helper.no_challenge" = "no pending challenge: try again";
+"helper.challenge_unknown" = "unknown or expired challenge";
 "helper.bad_challenge" = "invalid challenge";
-"helper.challenge_expired" = "challenge expired: try again";
 "helper.bad_signature" = "missing or malformed signature";
 "helper.no_content" = "no content expected for %@";
 "helper.signature_refused" = "signature refused";

@@ -38,7 +38,7 @@ fi
 export PATH="/usr/bin:/bin:/usr/sbin:/sbin"
 TOOLS_PATH="$BASE/bin:$PATH"
 # Touch ID public key, stored by enroll, and the root-only state directory
-# (pending challenge, scratch files). Both live in the trusted CONF_DIR, whose
+# (pending challenges, scratch files). Both live in the trusted CONF_DIR, whose
 # parents are all root-owned; /var/run is group-writable (root:daemon 775)
 # and would fail the trust check. Dot-names: list only shows *.conf.
 KEY_FILE="$CONF_DIR/.touchid.pem"
@@ -48,6 +48,9 @@ SELF="$0"
 NAME_RE='^[a-zA-Z0-9_=+.-]{1,15}$'
 # Base64 of a DER ECDSA P-256 signature (at most 72 bytes, so 96 characters).
 SIG_RE='^[A-Za-z0-9+/]{4,252}={0,2}$'
+# A nonce printed by challenge: 32 random bytes in lowercase hex. It also
+# names its file in STATE_DIR, so nothing else may pass this check.
+NONCE_RE='^[0-9a-f]{64}$'
 
 die() { # die CODE MESSAGE
   local code="$1"
@@ -535,7 +538,7 @@ cmd_enroll() {
   mv -f "$WORK_DIR/key.pem" "$KEY_FILE" || die 1 "enregistrement de la clé impossible"
 }
 
-# unenroll: forget the key, any pending challenge and the state directory.
+# unenroll: forget the key, any pending challenges and the state directory.
 cmd_unenroll() {
   refuse_sudo unenroll
   rm -f "$KEY_FILE" || die 1 "suppression de la clé impossible"
@@ -568,7 +571,7 @@ require_key() {
   check_path "$KEY_FILE" > /dev/null || exit 3
 }
 
-# Root-only directory holding the pending challenge and the scratch files of
+# Root-only directory holding the pending challenges and the scratch files of
 # signed commands. Created if missing, then trusted like the others.
 prepare_state() {
   if [ ! -e "$STATE_DIR" ] && [ ! -L "$STATE_DIR" ]; then
@@ -579,22 +582,66 @@ prepare_state() {
   check_path "$STATE_DIR" > /dev/null || exit 3
 }
 
-# challenge: new single-use nonce (32 random bytes, hex), stored with its
-# creation time as "NONCE EPOCH" in STATE_DIR/nonce; replaces any previous one.
+# Pending challenges: one file per nonce, STATE_DIR/nonce.NONCE, holding
+# "NONCE EPOCH". Several may be pending at once (one per concurrent action),
+# so another challenge never invalidates ours. At most NONCE_MAX are kept:
+# a new challenge drops expired ones, then the oldest, so a flood of
+# challenges cannot block a fresh one for longer than it takes to ask again.
+NONCE_TTL=60
+NONCE_MAX=16
+
+# Epoch of a nonce file, or nothing when it is not a plain, well-formed one.
+nonce_epoch() { # nonce_epoch FILE NONCE
+  local n="" t=""
+  [ -f "$1" ] && [ ! -L "$1" ] || return 1
+  IFS=' ' read -r n t < "$1" || return 1
+  [ "$n" = "$2" ] && [[ $t =~ ^[0-9]{1,12}$ ]] || return 1
+  printf '%s\n' "$t"
+}
+
+# Drop expired or malformed nonces, then the oldest until there is room for
+# one more. Ordered by file time (nanoseconds, set by the helper only).
+prune_nonces() {
+  local f n t now count=0 drop list
+  now="$(date +%s)"
+  for f in "$STATE_DIR"/nonce.*; do
+    [ -e "$f" ] || [ -L "$f" ] || continue
+    n="${f##*/nonce.}"
+    if [[ $n =~ $NONCE_RE ]] && t="$(nonce_epoch "$f" "$n")" \
+      && [ $((now - 10#$t)) -ge 0 ] && [ $((now - 10#$t)) -le "$NONCE_TTL" ]; then
+      count=$((count + 1))
+    else
+      rm -f "$f"
+    fi
+  done
+  drop=$((count - NONCE_MAX + 1))
+  [ "$drop" -gt 0 ] || return 0
+  list="$(for f in "$STATE_DIR"/nonce.*; do
+    if [ -f "$f" ]; then printf '%s %s\n' "$(stat -f '%Fm' "$f")" "${f##*/nonce.}"; fi
+  done | sort -n)" || true
+  while [ "$drop" -gt 0 ] && read -r t n; do
+    if [[ $n =~ $NONCE_RE ]]; then rm -f "$STATE_DIR/nonce.$n"; fi
+    drop=$((drop - 1))
+  done <<< "$list"
+}
+
+# challenge: new single-use nonce, printed and stored in its own file.
 cmd_challenge() {
   local nonce
   require_key
   prepare_state
   # Scratch dirs left behind (power loss while one was held) are swept after
-  # an hour.
+  # an hour, along with the single nonce file of earlier versions.
   /usr/bin/find "$STATE_DIR" -mindepth 1 -maxdepth 1 \( -name '.signed.*' -o -name '.challenge.*' \) \
     -mmin +60 -exec /bin/rm -rf {} + 2>/dev/null || true
+  rm -f "$STATE_DIR/nonce"
+  prune_nonces
   nonce="$(run_sys /usr/bin/openssl rand -hex 32)" || die 1 "génération du défi impossible"
-  [[ $nonce =~ ^[0-9a-f]{64}$ ]] || die 1 "génération du défi impossible"
+  [[ $nonce =~ $NONCE_RE ]] || die 1 "génération du défi impossible"
   WORK_DIR="$(mktemp -d "$STATE_DIR/.challenge.XXXXXX")" || die 1 "dossier temporaire impossible à créer"
   printf '%s %s\n' "$nonce" "$(date +%s)" > "$WORK_DIR/nonce"
   chmod 600 "$WORK_DIR/nonce"
-  mv -f "$WORK_DIR/nonce" "$STATE_DIR/nonce" || die 1 "enregistrement du défi impossible"
+  mv "$WORK_DIR/nonce" "$STATE_DIR/nonce.$nonce" || die 1 "enregistrement du défi impossible"
   printf '%s\n' "$nonce"
 }
 
@@ -602,46 +649,55 @@ cmd_challenge() {
 # signature instead of an administrator prompt. Allowed through sudo: the
 # signature is the authorization. COMMAND and ARGS are checked by main.
 #
-# stdin: first line the base64 DER signature, ended by "\n" (line capped at
-# 512 bytes), then the content: the configuration for import and replace,
-# nothing for export, rename and delete (any byte there is refused). The
-# signature is never in argv, which ps shows to every user.
+# stdin: first line the nonce, as printed by challenge; second line the
+# base64 DER signature (line capped at 512 bytes); each ended by "\n"; then
+# the content: the configuration for import and replace, nothing for export,
+# rename and delete (any byte there is refused). Neither the nonce nor the
+# signature is in argv, which ps shows to every user: a nonce seen there
+# could be burnt by another caller before ours arrives.
 #
 # The app signs, with the enrolled key (ECDSA P-256, SHA-256, DER), this
 # exact message, every line ending with "\n":
 #   wgm1
-#   NONCE         64 lowercase hex digits printed by challenge
+#   NONCE         64 lowercase hex digits printed by challenge (the one
+#                 named on the first stdin line)
 #   COMMAND       import, export, replace, rename or delete
 #   ARG           one line per argument (rename: OLD then NEW)
 #   SHA256        lowercase hex digest of the content (after the signature
 #                 line); for export, rename and delete, of the empty string
-NONCE_TTL=60
 SIGLINE_MAX=512
 cmd_signed() {
   local nonce="" t="" now age sig="" n size sha a
   prepare_state
   WORK_DIR="$(mktemp -d "$STATE_DIR/.signed.XXXXXX")" || die 1 "dossier temporaire impossible à créer"
-  # 1. Consume the nonce first: the rename is atomic, so it serves at most
-  #    once, whatever happens next.
-  mv "$STATE_DIR/nonce" "$WORK_DIR/nonce" 2>/dev/null || die 1 "aucun défi en cours : recommencez"
-  if [ -L "$WORK_DIR/nonce" ] || [ ! -f "$WORK_DIR/nonce" ]; then die 1 "défi invalide"; fi
-  IFS=' ' read -r nonce t < "$WORK_DIR/nonce" || die 1 "défi invalide"
-  [[ $nonce =~ ^[0-9a-f]{64}$ && $t =~ ^[0-9]{1,12}$ ]] || die 1 "défi invalide"
+  # 1. stdin, buffered in the root-only scratch dir (never in CONF_DIR before
+  #    the signature is verified).
+  head -c $((65 + SIGLINE_MAX + CONF_MAX + 1)) > "$WORK_DIR/in"
+  # 2. The nonce line: exactly 64 lowercase hex digits and "\n".
+  head -c 65 "$WORK_DIR/in" > "$WORK_DIR/line"
+  IFS= read -r nonce < "$WORK_DIR/line" || die 1 "défi invalide"
+  [[ $nonce =~ $NONCE_RE ]] || die 1 "défi invalide"
+  printf '%s\n' "$nonce" | cmp -s - "$WORK_DIR/line" || die 1 "défi invalide"
+  # 3. Consume the nonce it names before anything else is checked: the
+  #    rename is atomic, so a nonce serves at most once, whatever happens
+  #    next. Missing (never issued, used, dropped) or expired is reported
+  #    apart from a refused signature: the app asks again, nothing more.
+  mv "$STATE_DIR/nonce.$nonce" "$WORK_DIR/nonce" 2>/dev/null || die 1 "défi inconnu ou expiré"
+  t="$(nonce_epoch "$WORK_DIR/nonce" "$nonce")" || die 1 "défi invalide"
   # Wall clock: a clock change can only make a nonce expire or look future.
   now="$(date +%s)"
   age=$((now - 10#$t))
-  if [ "$age" -lt 0 ] || [ "$age" -gt "$NONCE_TTL" ]; then die 1 "défi expiré : recommencez"; fi
+  if [ "$age" -lt 0 ] || [ "$age" -gt "$NONCE_TTL" ]; then die 1 "défi inconnu ou expiré"; fi
   require_key
-  # 2. stdin, buffered in the root-only scratch dir (never in CONF_DIR before
-  #    the signature is verified), split into signature line and content.
-  head -c $((SIGLINE_MAX + CONF_MAX + 1)) > "$WORK_DIR/in"
-  head -c "$SIGLINE_MAX" "$WORK_DIR/in" > "$WORK_DIR/line"
+  # 4. Signature line and content.
+  tail -c +66 "$WORK_DIR/in" > "$WORK_DIR/rest"
+  head -c "$SIGLINE_MAX" "$WORK_DIR/rest" > "$WORK_DIR/line"
   IFS= read -r sig < "$WORK_DIR/line" || die 1 "signature absente ou mal formée"
   [[ $sig =~ $SIG_RE ]] || die 1 "signature absente ou mal formée"
   printf '%s\n' "$sig" > "$WORK_DIR/line"
   n="$(stat -f '%z' "$WORK_DIR/line")"
-  head -c "$n" "$WORK_DIR/in" | cmp -s - "$WORK_DIR/line" || die 1 "signature absente ou mal formée"
-  tail -c +$((n + 1)) "$WORK_DIR/in" > "$WORK_DIR/content"
+  head -c "$n" "$WORK_DIR/rest" | cmp -s - "$WORK_DIR/line" || die 1 "signature absente ou mal formée"
+  tail -c +$((n + 1)) "$WORK_DIR/rest" > "$WORK_DIR/content"
   size="$(stat -f '%z' "$WORK_DIR/content")"
   case "$1" in
     import | replace)
@@ -649,21 +705,21 @@ cmd_signed() {
       ;;
     *) [ "$size" -eq 0 ] || die 1 "aucun contenu attendu pour $1" ;;
   esac
-  # 3. Digest of the content.
+  # 5. Digest of the content.
   sha="$(run_sys /usr/bin/shasum -a 256 < "$WORK_DIR/content")" || die 1 "calcul du sha256 impossible"
   sha="${sha%% *}"
   [[ $sha =~ ^[0-9a-f]{64}$ ]] || die 1 "calcul du sha256 impossible"
-  # 4. Canonical message.
+  # 6. Canonical message.
   {
     printf 'wgm1\n%s\n' "$nonce"
     for a in "$@"; do printf '%s\n' "$a"; done
     printf '%s\n' "$sha"
   } > "$WORK_DIR/msg"
-  # 5. Signature check against the enrolled key.
+  # 7. Signature check against the enrolled key.
   printf '%s' "$sig" | run_sys /usr/bin/base64 -D > "$WORK_DIR/sig" 2>/dev/null || die 1 "signature refusée"
   run_sys /usr/bin/openssl dgst -sha256 -verify "$KEY_FILE" -signature "$WORK_DIR/sig" "$WORK_DIR/msg" \
     > /dev/null 2>&1 || die 1 "signature refusée"
-  # 6. The command itself, same code and checks as the direct path.
+  # 8. The command itself, same code and checks as the direct path.
   case "$1" in
     import | replace) read_conf_stdin < "$WORK_DIR/content" ;;
   esac

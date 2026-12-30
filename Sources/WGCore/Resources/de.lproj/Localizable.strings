@@ -152,9 +152,8 @@
 "helper.create_failed" = "Erstellen nicht möglich: %@";
 "helper.challenge_gen" = "Challenge kann nicht erzeugt werden";
 "helper.challenge_save" = "Challenge kann nicht gesichert werden";
-"helper.no_challenge" = "keine ausstehende Challenge: Versuche es erneut";
+"helper.challenge_unknown" = "unbekannte oder abgelaufene Challenge";
 "helper.bad_challenge" = "ungültige Challenge";
-"helper.challenge_expired" = "Challenge abgelaufen: Versuche es erneut";
 "helper.bad_signature" = "fehlende oder fehlerhafte Signatur";
 "helper.no_content" = "kein Inhalt für %@ erwartet";
 "helper.signature_refused" = "Signatur abgelehnt";

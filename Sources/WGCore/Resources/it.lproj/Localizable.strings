@@ -152,9 +152,8 @@
 "helper.create_failed" = "impossibile creare: %@";
 "helper.challenge_gen" = "impossibile generare la sfida";
 "helper.challenge_save" = "impossibile salvare la sfida";
-"helper.no_challenge" = "nessuna sfida in corso: riprova";
+"helper.challenge_unknown" = "sfida sconosciuta o scaduta";
 "helper.bad_challenge" = "sfida non valida";
-"helper.challenge_expired" = "sfida scaduta: riprova";
 "helper.bad_signature" = "firma assente o malformata";
 "helper.no_content" = "nessun contenuto atteso per %@";
 "helper.signature_refused" = "firma rifiutata";

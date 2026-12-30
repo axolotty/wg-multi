@@ -152,9 +152,8 @@
 "helper.create_failed" = "no se puede crear: %@";
 "helper.challenge_gen" = "no se puede generar el desafío";
 "helper.challenge_save" = "no se puede guardar el desafío";
-"helper.no_challenge" = "ningún desafío pendiente: vuelve a intentarlo";
+"helper.challenge_unknown" = "desafío desconocido o caducado";
 "helper.bad_challenge" = "desafío no válido";
-"helper.challenge_expired" = "desafío caducado: vuelve a intentarlo";
 "helper.bad_signature" = "firma ausente o mal formada";
 "helper.no_content" = "no se espera contenido para %@";
 "helper.signature_refused" = "firma rechazada";

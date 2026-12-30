@@ -152,9 +152,8 @@
 "helper.create_failed" = "作成できません：%@";
 "helper.challenge_gen" = "チャレンジを生成できません";
 "helper.challenge_save" = "チャレンジを保存できません";
-"helper.no_challenge" = "保留中のチャレンジがありません：もう一度試してください";
+"helper.challenge_unknown" = "不明または期限切れのチャレンジ";
 "helper.bad_challenge" = "チャレンジが無効です";
-"helper.challenge_expired" = "チャレンジの有効期限が切れました：もう一度試してください";
 "helper.bad_signature" = "署名がないか、形式が正しくありません";
 "helper.no_content" = "%@には内容は不要です";
 "helper.signature_refused" = "署名を拒否しました";
