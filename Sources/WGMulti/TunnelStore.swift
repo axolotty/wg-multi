@@ -108,6 +108,7 @@ final class TunnelStore: ObservableObject {
         setup = (needsInstall && !Self.resourcesExist(resources)) ? .toolsMissing : s.setup
         loadError = s.error
         lastError = actionError ?? s.error
+        offerHelperUpdate(launchOffer.record(setup: setup))
     }
 
     // MARK: Action outcomes
@@ -140,6 +141,7 @@ final class TunnelStore: ObservableObject {
               Self.resourcesExist(r)
         else {
             installedFiles = .current
+            offerHelperUpdate(launchOffer.record(files: .current))
             return
         }
         var installed = ["helper": Self.installDir + "/helper"]
@@ -156,7 +158,39 @@ final class TunnelStore: ObservableObject {
                                      installedVersion: InstalledFiles.installedVersion(installDir: Self.installDir),
                                      appVersion: appVersion)
             }.value
+            offerHelperUpdate(launchOffer.record(files: installedFiles))
         }
+    }
+
+    /// The launch alert (once, see LaunchOffer): an older helper, with security
+    /// fixes in its update.
+    private var launchOffer = LaunchOffer()
+
+    private func offerHelperUpdate(_ prompt: InstalledFiles.Prompt?) {
+        guard let prompt else { return }
+        // Not inside the refresh that found it: the alert is modal.
+        Task {
+            let button = choose(title: prompt.title, lines: [prompt.text], buttons: prompt.buttons,
+                                escapeCancels: true)
+            if HelperGate.confirmsUpdate(button: button) { updateHelper() }
+        }
+    }
+
+    /// The helper update of the menu: the warning first when the app's files
+    /// were modified since the install.
+    func updateHelper() {
+        if installedFiles == .modified { installModified() } else { install() }
+    }
+
+    /// Actions that need this app's helper (see HelperGate) ask for the helper
+    /// update instead while an older or different one is installed. True when
+    /// the action may go on.
+    private func helperReady() -> Bool {
+        guard let prompt = HelperGate.blocker(installedFiles) else { return true }
+        let button = choose(title: prompt.title, lines: [prompt.text], buttons: prompt.buttons,
+                            escapeCancels: true)
+        if HelperGate.confirmsUpdate(button: button) { updateHelper() }
+        return false
     }
 
     /// Version of the running app; nil outside a packaged app.
@@ -462,6 +496,7 @@ final class TunnelStore: ObservableObject {
         }
         guard !busy, setup == .ok, inactiveRow(name) != nil else { return }
         beginAction()
+        guard helperReady() else { return }
         busy = true
         Task {
             let text = await exportText(name, title: L10n.tr("edit.failed.title", name),
@@ -490,6 +525,7 @@ final class TunnelStore: ObservableObject {
         guard !busy, !model.saving else { return }
         model.existing = tunnels.map(\.name)
         guard model.problem == nil else { return }
+        guard helperReady() else { return }
         if touchIDEnabled {
             saveSigned(model, controller: controller)
         } else {
@@ -599,6 +635,7 @@ final class TunnelStore: ObservableObject {
     func export(_ name: String) {
         guard !busy, setup == .ok, tunnels.contains(where: { $0.name == name }) else { return }
         beginAction()
+        guard helperReady() else { return }
         busy = true
         Task {
             let title = L10n.tr("export.failed.title", name)
@@ -642,6 +679,7 @@ final class TunnelStore: ObservableObject {
     func delete(_ names: [String]) {
         guard !busy, setup == .ok, !names.isEmpty, names.allSatisfy({ inactiveRow($0) != nil }) else { return }
         beginAction()
+        guard helperReady() else { return }
         let title = names.count == 1 ? L10n.tr("delete.failed.title.one", names[0]) : L10n.tr("delete.failed.title")
         let ops: [SignedCommand]
         do {
@@ -808,6 +846,7 @@ final class TunnelStore: ObservableObject {
     func enableTouchID() {
         guard !busy, !touchIDEnabled else { return }
         beginAction()
+        if setup == .ok && !helperReady() { return }
         if let why = TouchIDAdmin.enrollBlocker(setup: setup, helperOutdated: helperOutdated)
             ?? TouchIDKey.unavailableReason() {
             inform(why, title: L10n.tr("touchid.unavailable.title"))
@@ -871,6 +910,7 @@ final class TunnelStore: ObservableObject {
             forgetTouchIDKey()
             return
         }
+        guard helperReady() else { return }
         busy = true
         Task {
             let result = await runAdmin(TouchIDAdmin.unenrollCommand())
@@ -891,6 +931,7 @@ final class TunnelStore: ObservableObject {
     func importConfigs() {
         guard !busy, setup == .ok else { return }
         beginAction()
+        guard helperReady() else { return }
         NSApp.activate(ignoringOtherApps: true)
         let panel = NSOpenPanel()
         panel.allowsMultipleSelection = true
@@ -916,6 +957,7 @@ final class TunnelStore: ObservableObject {
     func importFromOfficialApp() {
         guard !busy, setup == .ok else { return }
         beginAction()
+        guard helperReady() else { return }
         busy = true
         let existing = Set(tunnels.map(\.name))
         Task {

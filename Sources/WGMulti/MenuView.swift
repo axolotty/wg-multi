@@ -23,9 +23,7 @@ struct MenuView: View {
             case .ok:
                 if let item = InstalledFiles.menuItem(store.installedFiles) {
                     Divider()
-                    Button(item) {
-                        if store.installedFiles == .modified { store.installModified() } else { store.install() }
-                    }
+                    Button(item) { store.updateHelper() }
                     .disabled(store.busy)
                 }
             case .helperMissing, .untrusted:
