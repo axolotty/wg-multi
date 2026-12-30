@@ -69,6 +69,8 @@ public enum HelperMessages {
         Entry("dossier temporaire impossible à créer", "helper.temp_folder"),
         Entry("configuration trop volumineuse (max {} octets)", "helper.conf_too_large"),
         Entry("configuration vide ou incomplète", "helper.conf_empty"),
+        Entry("configuration différente de celle validée : modifiée avant sa lecture, rien n'est écrit", "helper.conf_digest_mismatch"),
+        Entry("empreinte sha256 invalide (attendu : 64 caractères hexadécimaux en minuscules)", "helper.bad_digest"),
         Entry("le tunnel « {} » existe déjà", "helper.exists"),
         Entry("remplacement de « {} » impossible", "helper.replace_failed"),
         Entry("renommage de « {} » en « {} » incomplet : supprimez {}", "helper.rename_incomplete"),

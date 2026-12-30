@@ -141,6 +141,8 @@
 "helper.temp_folder" = "temporärer Ordner kann nicht erstellt werden";
 "helper.conf_too_large" = "Konfiguration zu groß (max. %@ Byte)";
 "helper.conf_empty" = "leere oder unvollständige Konfiguration";
+"helper.conf_digest_mismatch" = "Konfiguration weicht von der geprüften ab: vor dem Lesen geändert, nichts geschrieben";
+"helper.bad_digest" = "ungültige sha256-Prüfsumme (erwartet: 64 hexadezimale Kleinbuchstaben)";
 "helper.exists" = "Tunnel „%@“ ist bereits vorhanden";
 "helper.replace_failed" = "„%@“ kann nicht ersetzt werden";
 "helper.rename_incomplete" = "Umbenennen von „%@“ in „%@“ ist unvollständig: Lösche %@";

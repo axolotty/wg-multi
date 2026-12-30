@@ -141,6 +141,8 @@
 "helper.temp_folder" = "一時フォルダを作成できません";
 "helper.conf_too_large" = "構成が大きすぎます（最大%@バイト）";
 "helper.conf_empty" = "構成が空か不完全です";
+"helper.conf_digest_mismatch" = "構成が検証済みのものと異なります：読み込み前に変更されたため、何も書き込まれていません";
+"helper.bad_digest" = "sha256ダイジェストが無効です（16進数の小文字64文字が必要です）";
 "helper.exists" = "トンネル「%@」はすでに存在します";
 "helper.replace_failed" = "「%@」を置き換えられません";
 "helper.rename_incomplete" = "「%1$@」から「%2$@」への名前変更が完了していません：%3$@を削除してください";

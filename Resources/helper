@@ -51,6 +51,8 @@ SIG_RE='^[A-Za-z0-9+/]{4,252}={0,2}$'
 # A nonce printed by challenge: 32 random bytes in lowercase hex. It also
 # names its file in STATE_DIR, so nothing else may pass this check.
 NONCE_RE='^[0-9a-f]{64}$'
+# SHA-256 of a configuration, in lowercase hex, as the app computed it.
+SHA_RE='^[0-9a-f]{64}$'
 
 die() { # die CODE MESSAGE
   local code="$1"
@@ -60,7 +62,7 @@ die() { # die CODE MESSAGE
 }
 
 usage() {
-  die 2 "usage : helper list | status | version | show NOM | up NOM | down NOM | import NOM | export NOM | replace NOM | rename ANCIEN NOUVEAU | delete NOM | enroll | unenroll | keyid | challenge | signed COMMANDE ARGS... (signature sur stdin)"
+  die 2 "usage : helper list | status | version | show NOM | up NOM | down NOM | import NOM SHA256 | export NOM | replace NOM SHA256 | rename ANCIEN NOUVEAU | delete NOM | enroll | unenroll | keyid | challenge | signed COMMANDE ARGS... (signature sur stdin)"
 }
 
 # wg-quick's own name rule, plus no leading dot (no ".", ".." or hidden file).
@@ -412,13 +414,22 @@ cleanup() {
 }
 
 # Read a configuration from stdin into a mode 600 temp file in CONF_DIR,
-# checked against the whitelist; its path is left in CONF_TMP.
-read_conf_stdin() {
-  local size
+# checked against the whitelist; its path is left in CONF_TMP. With SHA256,
+# the bytes read must have that digest: on the administrator path the app
+# passes the digest of the content it validated, so a staged file swapped
+# before root reads it is refused. The signed path signs the digest instead.
+read_conf_stdin() { # read_conf_stdin [SHA256]
+  local size sha
   CONF_TMP="$(mktemp "$CONF_DIR/.import.XXXXXX")" || die 1 "fichier temporaire impossible à créer"
   head -c $((CONF_MAX + 1)) > "$CONF_TMP"
   size="$(stat -f '%z' "$CONF_TMP")"
   [ "$size" -le "$CONF_MAX" ] || die 1 "configuration trop volumineuse (max $CONF_MAX octets)"
+  if [ $# -eq 1 ]; then
+    sha="$(run_sys /usr/bin/shasum -a 256 < "$CONF_TMP")" || die 1 "calcul du sha256 impossible"
+    sha="${sha%% *}"
+    [[ $sha =~ $SHA_RE ]] || die 1 "calcul du sha256 impossible"
+    [ "$sha" = "$1" ] || die 1 "configuration différente de celle validée : modifiée avant sa lecture, rien n'est écrit"
+  fi
   check_conf "$CONF_TMP"
   # Empty input (e.g. a failed read upstream of the pipe) must never replace
   # or create a config.
@@ -505,13 +516,17 @@ run_admin() {
 }
 
 # Direct admin path (administrator prompt): no sudo caller, configuration
-# read from stdin before the command runs.
+# read from stdin before the command runs. import and replace take NAME and
+# the SHA-256 of the configuration, both checked by main.
 cmd_admin() { # cmd_admin CMD ARGS...
   refuse_sudo "$1"
   case "$1" in
-    import | replace) read_conf_stdin ;;
+    import | replace)
+      read_conf_stdin "$3"
+      run_admin "$1" "$2"
+      ;;
+    *) run_admin "$@" ;;
   esac
-  run_admin "$@"
 }
 
 # System tools (openssl, base64) run with an empty environment, so that
@@ -744,9 +759,14 @@ main() {
   shift
   case "$cmd" in
     list | status | version | enroll | unenroll | keyid | challenge) [ $# -eq 0 ] || usage ;;
-    show | up | down | import | export | replace | delete)
+    show | up | down | export | delete)
       [ $# -eq 1 ] || usage
       check_name "$1"
+      ;;
+    import | replace)
+      [ $# -eq 2 ] || usage
+      check_name "$1"
+      [[ $2 =~ $SHA_RE ]] || die 2 "empreinte sha256 invalide (attendu : 64 caractères hexadécimaux en minuscules)"
       ;;
     rename)
       [ $# -eq 2 ] || usage

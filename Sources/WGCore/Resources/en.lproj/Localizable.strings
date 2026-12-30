@@ -141,6 +141,8 @@
 "helper.temp_folder" = "cannot create a temporary folder";
 "helper.conf_too_large" = "configuration too large (max %@ bytes)";
 "helper.conf_empty" = "empty or incomplete configuration";
+"helper.conf_digest_mismatch" = "configuration differs from the one validated: changed before it was read, nothing written";
+"helper.bad_digest" = "invalid sha256 digest (expected: 64 lowercase hexadecimal characters)";
 "helper.exists" = "tunnel “%@” already exists";
 "helper.replace_failed" = "cannot replace “%@”";
 "helper.rename_incomplete" = "renaming “%@” to “%@” is incomplete: delete %@";

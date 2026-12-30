@@ -141,6 +141,8 @@
 "helper.temp_folder" = "dossier temporaire impossible à créer";
 "helper.conf_too_large" = "configuration trop volumineuse (max %@ octets)";
 "helper.conf_empty" = "configuration vide ou incomplète";
+"helper.conf_digest_mismatch" = "configuration différente de celle validée : modifiée avant sa lecture, rien n'est écrit";
+"helper.bad_digest" = "empreinte sha256 invalide (attendu : 64 caractères hexadécimaux en minuscules)";
 "helper.exists" = "le tunnel « %@ » existe déjà";
 "helper.replace_failed" = "remplacement de « %@ » impossible";
 "helper.rename_incomplete" = "renommage de « %@ » en « %@ » incomplet : supprimez %@";

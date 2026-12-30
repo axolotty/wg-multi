@@ -141,6 +141,8 @@
 "helper.temp_folder" = "无法创建临时文件夹";
 "helper.conf_too_large" = "配置过大（最多 %@ 字节）";
 "helper.conf_empty" = "配置为空或不完整";
+"helper.conf_digest_mismatch" = "配置与已验证的不一致：读取前已被修改，未写入任何内容";
+"helper.bad_digest" = "sha256 摘要无效（应为 64 个小写十六进制字符）";
 "helper.exists" = "隧道“%@”已存在";
 "helper.replace_failed" = "无法替换“%@”";
 "helper.rename_incomplete" = "将“%@”重命名为“%@”未完成：请删除 %@";

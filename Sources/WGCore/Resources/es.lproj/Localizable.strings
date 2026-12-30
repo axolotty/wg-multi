@@ -141,6 +141,8 @@
 "helper.temp_folder" = "no se puede crear una carpeta temporal";
 "helper.conf_too_large" = "configuración demasiado grande (máx. %@ bytes)";
 "helper.conf_empty" = "configuración vacía o incompleta";
+"helper.conf_digest_mismatch" = "la configuración difiere de la validada: modificada antes de leerse, no se ha escrito nada";
+"helper.bad_digest" = "huella sha256 no válida (se esperan 64 caracteres hexadecimales en minúsculas)";
 "helper.exists" = "el túnel “%@” ya existe";
 "helper.replace_failed" = "no se puede reemplazar “%@”";
 "helper.rename_incomplete" = "el cambio de nombre de “%@” a “%@” está incompleto: elimina %@";

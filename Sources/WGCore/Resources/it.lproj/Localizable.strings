@@ -141,6 +141,8 @@
 "helper.temp_folder" = "impossibile creare una cartella temporanea";
 "helper.conf_too_large" = "configurazione troppo grande (max %@ byte)";
 "helper.conf_empty" = "configurazione vuota o incompleta";
+"helper.conf_digest_mismatch" = "configurazione diversa da quella convalidata: modificata prima della lettura, nulla è stato scritto";
+"helper.bad_digest" = "impronta sha256 non valida (attesi 64 caratteri esadecimali minuscoli)";
 "helper.exists" = "il tunnel “%@” esiste già";
 "helper.replace_failed" = "impossibile sostituire “%@”";
 "helper.rename_incomplete" = "la rinomina di “%@” in “%@” è incompleta: elimina %@";

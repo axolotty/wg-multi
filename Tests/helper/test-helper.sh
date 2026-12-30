@@ -70,6 +70,11 @@ run_stdin() { # run_stdin FILE args...
   local input="$1"; shift
   run "$@" < "$input"
 }
+# Lowercase hex SHA-256 of a file, as the app passes it to import and replace.
+sha_of() { local s; s="$(shasum -a 256 < "$1")"; printf '%s' "${s%% *}"; }
+run_conf() { # run_conf FILE import|replace NAME: the app's call, with the file's digest
+  run_stdin "$1" "$2" "$3" "$(sha_of "$1")"
+}
 
 ok() { echo "ok   - $1"; }
 fail() { echo "FAIL - $1"; [ -n "${2:-}" ] && echo "       $2"; FAILS=$((FAILS + 1)); }
@@ -127,7 +132,8 @@ done
 run show a extra;  expect_code 2 "show rejects extra args"
 run up a extra;    expect_code 2 "up rejects extra args"
 run down a extra;  expect_code 2 "down rejects extra args"
-run import a extra; expect_code 2 "import rejects extra args"
+run import a 0000000000000000000000000000000000000000000000000000000000000000 extra
+expect_code 2 "import rejects extra args"
 run list extra;    expect_code 2 "list rejects extra args"
 run status extra;  expect_code 2 "status rejects extra args"
 run version extra; expect_code 2 "version rejects extra args"
@@ -226,9 +232,9 @@ expect_ctrl_refused() { # expect_ctrl_refused NAME DESC
   run export "$1"; expect_code 1 "  export refuses $2"
   [ -z "$OUT" ] && ok "  export prints nothing for $2" || fail "  export prints nothing for $2" "out=[$OUT]"
   cp "$CONF/$1.conf" "$ROOT/ctrl.in"
-  run_stdin "$ROOT/ctrl.in" import "$1-i"; expect_code 1 "  import refuses $2"
+  run_conf "$ROOT/ctrl.in" import "$1-i"; expect_code 1 "  import refuses $2"
   [ -e "$CONF/$1-i.conf" ] && fail "  refused import leaves no file ($2)" || ok "  refused import leaves no file ($2)"
-  run_stdin "$ROOT/ctrl.in" replace a; expect_code 1 "  replace refuses $2"
+  run_conf "$ROOT/ctrl.in" replace a; expect_code 1 "  replace refuses $2"
 }
 write_raw nul0 '[Interface]\nPrivateKey = k\n\000PostUp = touch /tmp/x\n'
 expect_ctrl_refused nul0 "a NUL at line start"
@@ -295,36 +301,57 @@ run up v6; expect_code 0 "up accepts an IPv6 endpoint in brackets"
 if grep -qx 'Endpoint = \[2001:db8::1\]:51820' "$WGQ.conf"; then ok "  the IPv6 endpoint reaches wg-quick"
 else fail "  the IPv6 endpoint reaches wg-quick" "got=[$(cat "$WGQ.conf")]"; fi
 printf '[Interface]\nPrivateKey = k\nAddress = 10.0.0.*\n' > "$ROOT/glob.in"
-run_stdin "$ROOT/glob.in" import globtun; expect_code 1 "import refuses a glob in a value"
+run_conf "$ROOT/glob.in" import globtun; expect_code 1 "import refuses a glob in a value"
 rm -f "$CONF"/nul?.conf "$CONF"/ct?.conf "$CONF"/gl*.conf "$CONF"/{crlf,cr,tab,utf8,v6}.conf
 
 # --- import -----------------------------------------------------------------
 printf '%s\n' "$GOOD_CONF" > "$ROOT/good.in"
 printf '[Interface]\nPrivateKey = k\n  postup = touch /tmp/x\n' > "$ROOT/bad.in"
-run_stdin "$ROOT/good.in" import newtun
+run_conf "$ROOT/good.in" import newtun
 if [ "$CODE" = 0 ] && cmp -s "$ROOT/good.in" "$CONF/newtun.conf" \
   && [ "$(stat -f '%Lp' "$CONF/newtun.conf")" = 600 ]; then ok "import writes conf with mode 600"
 else fail "import writes conf with mode 600" "code=$CODE err=[$ERR]"; fi
-run_stdin "$ROOT/good.in" import newtun; expect_code 1 "import refuses existing file"
-run_stdin "$ROOT/bad.in" import badtun; expect_code 1 "import refuses postup"
+run_conf "$ROOT/good.in" import newtun; expect_code 1 "import refuses existing file"
+run_conf "$ROOT/bad.in" import badtun; expect_code 1 "import refuses postup"
 if [ -e "$CONF/badtun.conf" ]; then fail "refused import leaves no file"; else ok "refused import leaves no file"; fi
 OUT="$(env SUDO_USER=x WGM_TEST=1 WGM_BASE="$BASE" WGM_CONF_DIR="$CONF" WGM_RUN_DIR="$RUN" \
-  WGM_TRUSTED_UID="$(id -u)" "$BASE/helper" import sudotun < "$ROOT/good.in" 2>/dev/null)"; CODE=$?
+  WGM_TRUSTED_UID="$(id -u)" "$BASE/helper" import sudotun "$(sha_of "$ROOT/good.in")" < "$ROOT/good.in" 2>/dev/null)"; CODE=$?
 expect_code 1 "import refuses when SUDO_USER is set"
 if [ -e "$CONF/sudotun.conf" ]; then fail "sudo import leaves no file"; else ok "sudo import leaves no file"; fi
-run_stdin "$ROOT/good.in" import '../x'; expect_code 2 "import rejects invalid name"
-run_stdin "$ROOT/good.in" import '.hidden'; expect_code 2 "import rejects name starting with a dot"
+run_conf "$ROOT/good.in" import '../x'; expect_code 2 "import rejects invalid name"
+run_conf "$ROOT/good.in" import '.hidden'; expect_code 2 "import rejects name starting with a dot"
 { printf '[Interface]\n'; head -c 70000 /dev/zero | tr '\0' '#'; printf '\n'; } > "$ROOT/big.in"
-run_stdin "$ROOT/big.in" import bigtun; expect_code 1 "import refuses input over 64 KiB"
+run_conf "$ROOT/big.in" import bigtun; expect_code 1 "import refuses input over 64 KiB"
 if [ -e "$CONF/bigtun.conf" ]; then fail "oversized import leaves no file"; else ok "oversized import leaves no file"; fi
 if ls "$CONF"/.import* >/dev/null 2>&1; then fail "no temp files left in conf dir"; else ok "no temp files left in conf dir"; fi
+# The digest of the validated content binds what root reads: a file swapped
+# after validation is refused before anything is written.
+printf '%s\n' "$GOOD_CONF" 'MTU = 1380' > "$ROOT/other.in"
+GOOD_SHA="$(sha_of "$ROOT/good.in")"
+run_stdin "$ROOT/good.in" import hashok "$GOOD_SHA"
+if [ "$CODE" = 0 ] && cmp -s "$ROOT/good.in" "$CONF/hashok.conf"; then ok "import accepts the matching digest"
+else fail "import accepts the matching digest" "code=$CODE err=[$ERR]"; fi
+run_stdin "$ROOT/other.in" import hashbad "$GOOD_SHA"; expect_code 1 "import refuses a digest mismatch"
+if printf '%s' "$ERR" | grep -q 'configuration différente de celle validée'; then ok "  mismatch is explained"
+else fail "  mismatch is explained" "err=[$ERR]"; fi
+if [ -e "$CONF/hashbad.conf" ]; then fail "  mismatched import leaves no file"; else ok "  mismatched import leaves no file"; fi
+UPPER="$(printf '%s' "$GOOD_SHA" | tr '[:lower:]' '[:upper:]')"
+for h in "" x "${GOOD_SHA%?}" "${GOOD_SHA}0" "$UPPER" "${GOOD_SHA%?}g" " $GOOD_SHA" "../$GOOD_SHA"; do
+  run_stdin "$ROOT/good.in" import hashmal "$h"; expect_code 2 "import rejects malformed digest [$h]"
+done
+if printf '%s' "$ERR" | grep -q 'empreinte sha256 invalide'; then ok "  malformed digest is explained"
+else fail "  malformed digest is explained" "err=[$ERR]"; fi
+if [ -e "$CONF/hashmal.conf" ]; then fail "  malformed digest leaves no file"; else ok "  malformed digest leaves no file"; fi
+run_stdin "$ROOT/good.in" import hashnone; expect_code 2 "import requires a digest"
+if [ -e "$CONF/hashnone.conf" ]; then fail "  import without digest leaves no file"; else ok "  import without digest leaves no file"; fi
+rm -f "$CONF/hashok.conf"
 # Empty or incomplete input (e.g. a failed read upstream of the pipe) is refused.
 : > "$ROOT/empty.in"
 printf '# only a comment\n\n   \n' > "$ROOT/comment.in"
 printf '[Peer]\nPublicKey = cHVibGlj\nAllowedIPs = 10.0.0.0/24\n' > "$ROOT/peeronly.in"
 printf '[Interface]\nAddress = 10.0.0.3/32\n' > "$ROOT/nokey.in"
 for kind in empty comment peeronly nokey; do
-  run_stdin "$ROOT/$kind.in" import "inc-$kind"; expect_code 1 "import refuses $kind input"
+  run_conf "$ROOT/$kind.in" import "inc-$kind"; expect_code 1 "import refuses $kind input"
   if printf '%s' "$ERR" | grep -q 'configuration vide ou incomplète'; then ok "  $kind import is explained"
   else fail "  $kind import is explained" "err=[$ERR]"; fi
   if [ -e "$CONF/inc-$kind.conf" ]; then fail "  $kind import leaves no file"; else ok "  $kind import leaves no file"; fi
@@ -351,7 +378,7 @@ expect_out "$GOOD_CONF" "export prints the full conf, private key included"
 run export missing; expect_code 1 "export of unknown tunnel fails"
 run export h1
 expect_out "$(cat "$CONF/h1.conf")" "export prints a conf failing the whitelist, so it can be fixed"
-run_stdin "$ROOT/bad.in" replace h1; expect_code 1 "  but replace still validates on save"
+run_conf "$ROOT/bad.in" replace h1; expect_code 1 "  but replace still validates on save"
 run_sudo export a < /dev/null; expect_code 1 "export refuses when SUDO_USER is set"
 if [ -z "$OUT" ]; then ok "  sudo export prints nothing"; else fail "  sudo export prints nothing" "out=[$OUT]"; fi
 if printf '%s' "$ERR" | grep -q 'sudo'; then ok "  sudo refusal is explained"; else fail "  sudo refusal is explained" "err=[$ERR]"; fi
@@ -362,53 +389,62 @@ rm -f "$CONF/lnk.conf"
 # replace
 printf '[Interface]\nPrivateKey = bmV3\nAddress = 10.9.9.9/32\n' > "$ROOT/edit.in"
 cp "$CONF/newtun.conf" "$ROOT/newtun.orig"
-run_stdin "$ROOT/edit.in" replace newtun
+run_conf "$ROOT/edit.in" replace newtun
 if [ "$CODE" = 0 ] && same_file "$ROOT/edit.in" "$CONF/newtun.conf" \
   && [ "$(stat -f '%Lp' "$CONF/newtun.conf")" = 600 ]; then ok "replace rewrites conf with mode 600"
 else fail "replace rewrites conf with mode 600" "code=$CODE err=[$ERR]"; fi
 cp "$CONF/newtun.conf" "$ROOT/newtun.cur"
-run_stdin "$ROOT/bad.in" replace newtun; expect_code 1 "replace refuses postup"
+run_conf "$ROOT/bad.in" replace newtun; expect_code 1 "replace refuses postup"
 if same_file "$ROOT/newtun.cur" "$CONF/newtun.conf"; then ok "  refused replace keeps the conf"; else fail "  refused replace keeps the conf"; fi
-run_stdin "$ROOT/big.in" replace newtun; expect_code 1 "replace refuses input over 64 KiB"
+run_stdin "$ROOT/good.in" replace newtun "$(sha_of "$ROOT/edit.in")"; expect_code 1 "replace refuses a digest mismatch"
+if printf '%s' "$ERR" | grep -q 'configuration différente de celle validée'; then ok "  mismatch is explained"
+else fail "  mismatch is explained" "err=[$ERR]"; fi
+if same_file "$ROOT/newtun.cur" "$CONF/newtun.conf"; then ok "  mismatched replace keeps the conf"; else fail "  mismatched replace keeps the conf"; fi
+run_stdin "$ROOT/good.in" replace newtun; expect_code 2 "replace requires a digest"
+run_stdin "$ROOT/good.in" replace newtun "$(sha_of "$ROOT/good.in" | tr a-f A-F)"; expect_code 2 "replace rejects an uppercase digest"
+if same_file "$ROOT/newtun.cur" "$CONF/newtun.conf"; then ok "  replace without a valid digest keeps the conf"
+else fail "  replace without a valid digest keeps the conf"; fi
+if ls "$CONF"/.import* >/dev/null 2>&1; then fail "  no temp file left by a refused digest"; else ok "  no temp file left by a refused digest"; fi
+run_conf "$ROOT/big.in" replace newtun; expect_code 1 "replace refuses input over 64 KiB"
 if same_file "$ROOT/newtun.cur" "$CONF/newtun.conf"; then ok "  oversized replace keeps the conf"; else fail "  oversized replace keeps the conf"; fi
 for kind in empty comment peeronly nokey; do
-  run_stdin "$ROOT/$kind.in" replace newtun; expect_code 1 "replace refuses $kind input"
+  run_conf "$ROOT/$kind.in" replace newtun; expect_code 1 "replace refuses $kind input"
   if same_file "$ROOT/newtun.cur" "$CONF/newtun.conf"; then ok "  $kind replace keeps the conf"
   else fail "  $kind replace keeps the conf"; fi
 done
-run_stdin "$ROOT/good.in" replace nosuch; expect_code 1 "replace of unknown tunnel fails"
+run_conf "$ROOT/good.in" replace nosuch; expect_code 1 "replace of unknown tunnel fails"
 if [ -e "$CONF/nosuch.conf" ]; then fail "  replace never creates a tunnel"; else ok "  replace never creates a tunnel"; fi
 make_active newtun utun9
 if [ -S "$RUN/utun9.sock" ]; then ok "test socket created"; else fail "test socket created"; fi
-run_stdin "$ROOT/good.in" replace newtun; expect_code 1 "replace refuses an active tunnel"
+run_conf "$ROOT/good.in" replace newtun; expect_code 1 "replace refuses an active tunnel"
 if same_file "$ROOT/newtun.cur" "$CONF/newtun.conf"; then ok "  active replace keeps the conf"; else fail "  active replace keeps the conf"; fi
 clear_active newtun utun9
 for garbage in 'evil;rm' '' 'utun' 'utun9 x' '../utun9'; do
   printf '%s\n' "$garbage" > "$RUN/newtun.name"
-  run_stdin "$ROOT/good.in" replace newtun; expect_code 1 "replace refuses with .name [$garbage]"
+  run_conf "$ROOT/good.in" replace newtun; expect_code 1 "replace refuses with .name [$garbage]"
 done
 : > "$ROOT/empty.name"; cp "$ROOT/empty.name" "$RUN/newtun.name"
-run_stdin "$ROOT/good.in" replace newtun; expect_code 1 "replace refuses with an empty .name file"
+run_conf "$ROOT/good.in" replace newtun; expect_code 1 "replace refuses with an empty .name file"
 printf 'utun9\n' > "$RUN/newtun.name"; chmod 000 "$RUN/newtun.name"
-run_stdin "$ROOT/good.in" replace newtun; expect_code 1 "replace refuses with an unreadable .name"
+run_conf "$ROOT/good.in" replace newtun; expect_code 1 "replace refuses with an unreadable .name"
 chmod 600 "$RUN/newtun.name"
 if same_file "$ROOT/newtun.cur" "$CONF/newtun.conf"; then ok "  doubtful .name keeps the conf"; else fail "  doubtful .name keeps the conf"; fi
 printf 'utun9\n' > "$RUN/newtun.name"
 printf 'not a socket' > "$RUN/utun9.sock"
-run_stdin "$ROOT/edit.in" replace newtun; expect_code 0 "replace allowed when .sock is not a socket"
+run_conf "$ROOT/edit.in" replace newtun; expect_code 0 "replace allowed when .sock is not a socket"
 rm -f "$RUN/utun9.sock"
-run_stdin "$ROOT/newtun.cur" replace newtun; expect_code 0 "replace allowed with a stale .name (no socket)"
+run_conf "$ROOT/newtun.cur" replace newtun; expect_code 0 "replace allowed with a stale .name (no socket)"
 if same_file "$ROOT/newtun.cur" "$CONF/newtun.conf"; then ok "  stale .name replace writes the conf"; else fail "  stale .name replace writes the conf"; fi
 rm -f "$RUN/newtun.name"
-run_sudo replace newtun < "$ROOT/good.in"; expect_code 1 "replace refuses when SUDO_USER is set"
+run_sudo replace newtun "$(sha_of "$ROOT/good.in")" < "$ROOT/good.in"; expect_code 1 "replace refuses when SUDO_USER is set"
 if same_file "$ROOT/newtun.cur" "$CONF/newtun.conf"; then ok "  sudo replace keeps the conf"; else fail "  sudo replace keeps the conf"; fi
 ln -s "$CONF/a.conf" "$CONF/lnk.conf"
-run_stdin "$ROOT/good.in" replace lnk; expect_code 3 "replace refuses a symlinked conf"
+run_conf "$ROOT/good.in" replace lnk; expect_code 3 "replace refuses a symlinked conf"
 rm -f "$CONF/lnk.conf"
 if same_file "$ROOT/good.in" "$CONF/a.conf" || [ "$(cat "$CONF/a.conf")" = "$GOOD_CONF" ]; then ok "  symlink target untouched"
 else fail "  symlink target untouched"; fi
-run_stdin "$ROOT/good.in" replace '../x'; expect_code 2 "replace rejects invalid name"
-run_stdin "$ROOT/good.in" replace newtun extra; expect_code 2 "replace rejects extra args"
+run_conf "$ROOT/good.in" replace '../x'; expect_code 2 "replace rejects invalid name"
+run_stdin "$ROOT/good.in" replace newtun "$(sha_of "$ROOT/good.in")" extra; expect_code 2 "replace rejects extra args"
 
 # rename
 run rename newtun ren1
@@ -492,11 +528,11 @@ run rename sw2 sw3; expect_code 0 "rename with a stale copy"
 expect_copy s2old gone "  rename removes a stale copy of the old name"
 expect_copy s2new gone "  and of the new name"
 old_copy s3old sw3 5
-run_stdin "$ROOT/good.in" replace sw3; expect_code 0 "replace with a stale copy"
+run_conf "$ROOT/good.in" replace sw3; expect_code 0 "replace with a stale copy"
 expect_copy s3old gone "  replace removes a stale copy of the tunnel"
 run delete sw3
 old_copy s4old sw4 5
-run_stdin "$ROOT/good.in" import sw4; expect_code 0 "import with a stale copy"
+run_conf "$ROOT/good.in" import sw4; expect_code 0 "import with a stale copy"
 expect_copy s4old gone "  import removes a stale copy of the name"
 run delete sw4
 rm -rf "$CONF"/.updown.*
@@ -950,8 +986,8 @@ run list; expect_code 3 "planted tools in g+w bin/ -> 3"
 if [ -e "$MARK" ]; then fail "planted tools not run during trust check"; else ok "planted tools not run during trust check"; fi
 chmod 755 "$BASE/bin"
 run list; run show a; run status; run version; run up a
-run_stdin "$ROOT/good.in" import hijack
-run export a; run_stdin "$ROOT/good.in" replace hijack; run rename hijack hijack2; run delete hijack2
+run_conf "$ROOT/good.in" import hijack
+run export a; run_conf "$ROOT/good.in" replace hijack; run rename hijack hijack2; run delete hijack2
 run_stdin "$KEYS/k1.pub" enroll; HJ_ENROLL="$CODE"
 run challenge; NONCE="$OUT"; sign_with "$K1" "$NONCE" /dev/null export a; sig_stdin /dev/null
 run signed export a < "$ROOT/stdin"
