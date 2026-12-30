@@ -28,6 +28,8 @@ public indirect enum ImportError: Error, Equatable {
             case .unknownSection(let s, let line): return L10n.tr("config.error.forbidden_section", s, line)
             case .malformedLine(let line): return L10n.tr("config.error.malformed", line)
             case .keyOutsideSection(let line): return L10n.tr("config.error.outside_section", line)
+            case .controlCharacter(let line): return L10n.tr("config.error.control_character", line)
+            case .forbiddenCharacter(let line): return L10n.tr("config.error.wildcard", line)
             }
         }
     }

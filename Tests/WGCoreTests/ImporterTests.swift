@@ -49,6 +49,9 @@ private let helper = "/usr/local/libexec/wg-multi/helper"
     #expect(ImportError.invalidConfig(.unknownSection("Foo", line: 2)).message == "Section interdite : [Foo] (ligne 2)")
     #expect(ImportError.invalidConfig(.malformedLine(3)).message == "Ligne 3 illisible.")
     #expect(ImportError.invalidConfig(.keyOutsideSection(1)).message == "Ligne 1 : clé hors d'une section.")
+    #expect(ImportError.invalidConfig(.controlCharacter(line: 2)).message == "Ligne 2 : caractère de contrôle interdit.")
+    #expect(ImportError.invalidConfig(.forbiddenCharacter(line: 4)).message
+        == "Ligne 4 : caractère générique (* ? [) interdit.")
     #expect(ImportError.tooLarge.message == "Fichier trop volumineux (65536 octets maximum).")
 }
 

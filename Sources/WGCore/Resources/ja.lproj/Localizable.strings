@@ -30,6 +30,8 @@
 "config.error.forbidden_section" = "使用できないセクション：[%1$@]（%2$lld行目）";
 "config.error.malformed" = "%lld行目を読み取れません。";
 "config.error.outside_section" = "%lld行目：セクション外のキーです。";
+"config.error.control_character" = "%lld行目：使用できない制御文字があります。";
+"config.error.wildcard" = "%lld行目：使用できないワイルドカード文字（* ? [）があります。";
 "import.zip.temp_failed" = "一時フォルダを作成できません。";
 "import.zip.unreadable" = "ZIPアーカイブを読み取れません。";
 "import.skip.unreadable" = "ファイルを読み取れません。";

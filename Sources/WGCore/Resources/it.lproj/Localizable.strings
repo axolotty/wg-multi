@@ -30,6 +30,8 @@
 "config.error.forbidden_section" = "Sezione vietata: [%1$@] (riga %2$lld)";
 "config.error.malformed" = "La riga %lld è illeggibile.";
 "config.error.outside_section" = "Riga %lld: chiave fuori da una sezione.";
+"config.error.control_character" = "Riga %lld: carattere di controllo vietato.";
+"config.error.wildcard" = "Riga %lld: carattere jolly vietato (* ? [).";
 "import.zip.temp_failed" = "Impossibile creare una cartella temporanea.";
 "import.zip.unreadable" = "Archivio ZIP illeggibile.";
 "import.skip.unreadable" = "Impossibile leggere il file.";

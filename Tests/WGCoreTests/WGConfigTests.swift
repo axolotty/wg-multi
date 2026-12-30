@@ -115,3 +115,80 @@ func rejectsOtherHooks(key: String) {
         try WGConfig.parse("[Peer]\nPostUp = x\n")
     }
 }
+
+// The helper (bash 3.2) cuts a line at a NUL where wg-quick (bash 5) keeps
+// what follows: control characters are refused, as the helper refuses them.
+@Test(arguments: [
+    "[Interface]\n\u{0}PostUp = x\n",
+    "[Interface]\nPrivateKey = k\u{0}PostUp = x\n",
+    "[Interface]\nAddress = 10.0.0.1/32\u{1}\n",
+    "[Interface]\nAddress = 10.0.0.1/32\u{8}\n",
+    "[Interface]\nAddress = 10.0.0.1/32\u{B}\n",
+    "[Interface]\nAddress = 10.0.0.1/32\u{C}\n",
+    "[Interface]\nAddress = 10.0.0.1/32\u{E}\n",
+    "[Interface]\nAddress = 10.0.0.1/32\u{1B}\n",
+    "[Interface]\nAddress = 10.0.0.1/32\u{1F}\n",
+    "[Interface]\nAddress = 10.0.0.1/32\u{7F}\n",
+    "[Interface]\n# comment \u{0}\n",
+])
+func rejectsControlCharacters(text: String) {
+    #expect(throws: ConfigError.controlCharacter(line: 2)) { try WGConfig.parse(text) }
+}
+
+@Test func rejectsACarriageReturnInsideALine() {
+    #expect(throws: ConfigError.controlCharacter(line: 2)) {
+        try WGConfig.parse("[Interface]\nPrivateKey = k\rPostUp = x\n")
+    }
+}
+
+@Test func acceptsTabsAndUTF8Comments() throws {
+    let c = try WGConfig.parse("# café \u{2028} ✓\n[Interface]\n\tAddress\t=\t10.0.0.1/32\t# clé\n")
+    #expect(c.addresses == ["10.0.0.1/32"])
+}
+
+// Lines split as in the helper: on LF only, a CR before it is trimmed.
+@Test func crlfLinesAreNumberedAsInTheHelper() throws {
+    let c = try WGConfig.parse("[Interface]\r\nAddress = 10.0.0.1/32 \r\n\r\nPrivateKey = k\r\n")
+    #expect(c.addresses == ["10.0.0.1/32"])
+    #expect(c.hasPrivateKey)
+    #expect(throws: ConfigError.forbiddenKey("PostUp", line: 3)) {
+        try WGConfig.parse("[Interface]\r\n\r\nPostUp = x\r\n")
+    }
+}
+
+@Test func unicodeLineSeparatorsDoNotSplitLines() throws {
+    // The helper sees one comment line; so does the parser.
+    let c = try WGConfig.parse("[Interface]\n# a\u{2028}PostUp = x\u{85}DNS = 1.1.1.1\nAddress = 10.0.0.1/32\n")
+    #expect(c.dns.isEmpty)
+    #expect(c.addresses == ["10.0.0.1/32"])
+}
+
+@Test func commentMarkFollowedByACombiningMarkStillStartsAComment() throws {
+    let c = try WGConfig.parse("[Interface]\nAddress = 10.0.0.1/32 #\u{301} PostUp = x\n")
+    #expect(c.addresses == ["10.0.0.1/32"])
+}
+
+@Test func keysAreComparedInASCIIOnly() {
+    // "K" (Kelvin sign) lowercases to "k" in Unicode, not in the helper.
+    #expect(throws: ConfigError.forbiddenKey("Private\u{212A}ey", line: 2)) {
+        try WGConfig.parse("[Interface]\nPrivate\u{212A}ey = k\n")
+    }
+}
+
+// wg-quick word-splits some values unquoted: glob characters are refused.
+@Test(arguments: [
+    "[Interface]\nAddress = 10.0.0.*/32\n",
+    "[Interface]\nDNS = 10.0.0.?\n",
+    "[Interface]\nAddress = [0-9]\n",
+    "[Interface]\nMTU = *\u{301}\n",
+    "[Peer]\nAllowedIPs = 10.*\n",
+    "[Peer]\nEndpoint = h*:1\n",
+])
+func rejectsGlobCharactersInValues(text: String) {
+    #expect(throws: ConfigError.forbiddenCharacter(line: 2)) { try WGConfig.parse(text) }
+}
+
+@Test func acceptsAnIPv6EndpointInBrackets() throws {
+    let c = try WGConfig.parse("[Peer]\nEndpoint = [2001:db8::1]:51820\n")
+    #expect(c.peers[0].endpoint == "[2001:db8::1]:51820")
+}

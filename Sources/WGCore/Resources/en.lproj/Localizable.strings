@@ -30,6 +30,8 @@
 "config.error.forbidden_section" = "Forbidden section: [%1$@] (line %2$lld)";
 "config.error.malformed" = "Line %lld is unreadable.";
 "config.error.outside_section" = "Line %lld: key outside a section.";
+"config.error.control_character" = "Line %lld: forbidden control character.";
+"config.error.wildcard" = "Line %lld: forbidden wildcard character (* ? [).";
 "import.zip.temp_failed" = "Cannot create a temporary folder.";
 "import.zip.unreadable" = "Unreadable ZIP archive.";
 "import.skip.unreadable" = "Cannot read the file.";

@@ -30,6 +30,8 @@
 "config.error.forbidden_section" = "禁止的部分：[%1$@]（第 %2$lld 行）";
 "config.error.malformed" = "无法读取第 %lld 行。";
 "config.error.outside_section" = "第 %lld 行：键不在任何部分中。";
+"config.error.control_character" = "第 %lld 行：有禁止的控制字符。";
+"config.error.wildcard" = "第 %lld 行：有禁止的通配符（* ? [）。";
 "import.zip.temp_failed" = "无法创建临时文件夹。";
 "import.zip.unreadable" = "无法读取 ZIP 归档。";
 "import.skip.unreadable" = "无法读取文件。";

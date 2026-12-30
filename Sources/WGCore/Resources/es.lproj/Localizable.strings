@@ -30,6 +30,8 @@
 "config.error.forbidden_section" = "Sección prohibida: [%1$@] (línea %2$lld)";
 "config.error.malformed" = "La línea %lld es ilegible.";
 "config.error.outside_section" = "Línea %lld: clave fuera de una sección.";
+"config.error.control_character" = "Línea %lld: carácter de control prohibido.";
+"config.error.wildcard" = "Línea %lld: carácter comodín prohibido (* ? [).";
 "import.zip.temp_failed" = "No se puede crear una carpeta temporal.";
 "import.zip.unreadable" = "Archivo ZIP ilegible.";
 "import.skip.unreadable" = "No se puede leer el archivo.";

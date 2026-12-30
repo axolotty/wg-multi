@@ -13,6 +13,9 @@ import Testing
     #expect(ImportError.tooLarge.message == "File too large (65536 bytes at most).")
     #expect(ImportError.invalidConfig(.forbiddenKey("PostUp", line: 4)).message == "Forbidden key: PostUp (line 4)")
     #expect(ImportError.invalidConfig(.keyOutsideSection(3)).message == "Line 3: key outside a section.")
+    #expect(ImportError.invalidConfig(.controlCharacter(line: 2)).message == "Line 2: forbidden control character.")
+    #expect(ImportError.invalidConfig(.forbiddenCharacter(line: 4)).message
+        == "Line 4: forbidden wildcard character (* ? [).")
     #expect(KeychainReadError.other(-25300).message == "cannot read the keychain (code -25300)")
     #expect(SignedError.notInstalled.message == "The helper is not installed.")
     #expect(SignedError.failed("").message == "Action failed.")
