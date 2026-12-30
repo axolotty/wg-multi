@@ -36,6 +36,13 @@ private func splitList(_ value: String) -> [String] {
     value.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
 }
 
+/// Address and DNS as wg-quick reads them: commas become spaces, then the
+/// unquoted value is split on IFS (space, tab, newline).
+private func splitWords(_ value: String) -> [String] {
+    value.unicodeScalars.split(whereSeparator: { $0 == "," || $0 == " " || $0 == "\t" })
+        .map { String(Substring($0)) }
+}
+
 // The parser reads text the way the helper does (bash, LC_ALL=C): by Unicode
 // scalar rather than by Character (a combining mark never hides a "#" or an
 // "="), lines split on LF only, ASCII-only trimming and lowercasing. What
@@ -122,8 +129,8 @@ extension WGConfig {
             switch section {
             case .interface:
                 switch lower {
-                case "address": config.addresses += splitList(value)
-                case "dns": config.dns += splitList(value)
+                case "address": config.addresses += splitWords(value)
+                case "dns": config.dns += splitWords(value)
                 case "table": config.table = value
                 case "privatekey": config.hasPrivateKey = true
                 default: break

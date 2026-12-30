@@ -213,3 +213,18 @@ func rejectsGlobCharactersInValues(text: String) {
     let c = try WGConfig.parse("[Peer]\nEndpoint = [2001:db8::1]:51820\n")
     #expect(c.peers[0].endpoint == "[2001:db8::1]:51820")
 }
+
+// wg-quick splits Address and DNS on commas and on whitespace
+// (${value//,/ } unquoted); AllowedIPs goes to wg, which does not.
+@Test func addressAndDNSSplitOnCommasAndWhitespace() throws {
+    let c = try WGConfig.parse("""
+    [Interface]
+    Address = 10.0.0.1/32 10.0.0.2/32,\tfd00::1/128 ,, 10.0.0.3/32
+    DNS = 1.1.1.1\t9.9.9.9 example.com
+    [Peer]
+    AllowedIPs = 10.0.0.0/8, 192.168.0.0/16
+    """)
+    #expect(c.addresses == ["10.0.0.1/32", "10.0.0.2/32", "fd00::1/128", "10.0.0.3/32"])
+    #expect(c.dns == ["1.1.1.1", "9.9.9.9", "example.com"])
+    #expect(c.peers[0].allowedIPs == ["10.0.0.0/8", "192.168.0.0/16"])
+}
