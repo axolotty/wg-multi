@@ -208,6 +208,7 @@
 "quit.failed.text" = "WG-Multiは終了していません。";
 "quit.still_active" = "まだ有効です";
 "quit.timed_out" = "応答がありません";
+"quit.in_progress" = "操作はまだ実行中です";
 
 /* Windows */
 "manage.title" = "トンネルの管理";

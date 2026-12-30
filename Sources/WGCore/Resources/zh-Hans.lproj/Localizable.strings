@@ -208,6 +208,7 @@
 "quit.failed.text" = "WG-Multi 仍保持打开。";
 "quit.still_active" = "仍处于启用状态";
 "quit.timed_out" = "无响应";
+"quit.in_progress" = "操作仍在进行中";
 
 /* Windows */
 "manage.title" = "管理隧道";

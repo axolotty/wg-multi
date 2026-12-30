@@ -208,6 +208,7 @@
 "quit.failed.text" = "WG-Multi sigue abierto.";
 "quit.still_active" = "sigue activo";
 "quit.timed_out" = "sin respuesta";
+"quit.in_progress" = "operación todavía en curso";
 
 /* Windows */
 "manage.title" = "Gestionar túneles";

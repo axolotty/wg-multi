@@ -14,6 +14,8 @@ final class TunnelStore: ObservableObject {
     @Published private(set) var lastError: String?
     @Published private(set) var setup: SetupState = .ok
     @Published private(set) var busy = false
+    /// Tunnels whose up or down has not returned yet, even past its deadline.
+    @Published private(set) var inFlight = InFlight()
     /// Installed helper and tools compared with this app's (sha256 and the
     /// version recorded at install, see InstalledFiles).
     @Published private(set) var installedFiles: InstalledFiles = .current
@@ -180,7 +182,8 @@ final class TunnelStore: ObservableObject {
     }
 
     func toggle(_ name: String) {
-        guard !busy, !quitting, let row = tunnels.first(where: { $0.name == name }) else { return }
+        guard !busy, !quitting, inFlight.canToggle(name),
+              let row = tunnels.first(where: { $0.name == name }) else { return }
         busy = true
         beginAction()
         let client = client
@@ -195,7 +198,13 @@ final class TunnelStore: ObservableObject {
             }
             // A hung wg-quick (an Endpoint whose name does not resolve) must not
             // keep the menu busy: past the limit, its late result is dropped.
-            let outcome: String?? = await Deadline.run(seconds: MenuModel.upDownLimit) {
+            // The tunnel stays in flight until the real call returns.
+            guard inFlight.begin(name) else {
+                busy = false
+                return
+            }
+            let outcome: String?? = await Deadline.run(seconds: MenuModel.upDownLimit) { [self] in
+                defer { Task { @MainActor in self.inFlight.end(name) } }
                 do {
                     if wasActive { try client.down(name) } else { try client.up(name) }
                     return nil
@@ -319,9 +328,12 @@ final class TunnelStore: ObservableObject {
         // The state may have changed during the alert.
         let names = await freshStatus().map { QuitGuard.activeNames(rows: tunnels, status: $0) } ?? prompt.names
         let client = client
-        var results: [DownResult] = []
-        for name in names {
-            let result = await Deadline.run(seconds: Self.downLimit) { () -> DownResult in
+        // A tunnel whose up or down is still running is not touched again.
+        let plan = inFlight.quitPlan(names)
+        var results = plan.skipped
+        for name in plan.down where inFlight.begin(name) {
+            let result = await Deadline.run(seconds: Self.downLimit) { [self] () -> DownResult in
+                defer { Task { @MainActor in self.inFlight.end(name) } }
                 do {
                     try client.down(name)
                     return .down(name)

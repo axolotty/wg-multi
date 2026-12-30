@@ -14,7 +14,7 @@ struct MenuView: View {
             }
             ForEach(store.tunnels) { row in
                 Button(row.label) { store.toggle(row.name) }
-                    .disabled(store.busy || store.quitting)
+                    .disabled(store.busy || store.quitting || !store.inFlight.canToggle(row.name))
             }
             if store.setup == .ok {
                 Button(L10n.tr("menu.manage")) { store.manageTunnels() }

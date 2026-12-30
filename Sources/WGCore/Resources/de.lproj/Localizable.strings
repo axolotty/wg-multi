@@ -208,6 +208,7 @@
 "quit.failed.text" = "WG-Multi bleibt geöffnet.";
 "quit.still_active" = "noch aktiv";
 "quit.timed_out" = "keine Antwort";
+"quit.in_progress" = "Vorgang läuft noch";
 
 /* Windows */
 "manage.title" = "Tunnel verwalten";
