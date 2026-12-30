@@ -21,10 +21,12 @@ struct MenuView: View {
             }
             switch store.setup {
             case .ok:
-                if store.helperOutdated {
+                if let item = InstalledFiles.menuItem(store.installedFiles) {
                     Divider()
-                    Button(L10n.tr("menu.update_helper")) { store.install() }
-                        .disabled(store.busy)
+                    Button(item) {
+                        if store.installedFiles == .modified { store.installModified() } else { store.install() }
+                    }
+                    .disabled(store.busy)
                 }
             case .helperMissing, .untrusted:
                 Divider()

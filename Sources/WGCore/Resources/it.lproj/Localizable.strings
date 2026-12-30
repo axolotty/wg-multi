@@ -184,6 +184,10 @@
 /* Menu */
 "menu.manage" = "Gestisci i tunnel…";
 "menu.update_helper" = "Aggiorna l'assistente… (password di amministratore)";
+"menu.files_modified" = "File di WG-Multi modificati…";
+"files_modified.title" = "File di WG-Multi modificati";
+"files_modified.text" = "I file di WG-Multi sono stati modificati dopo l'installazione dell'assistente. Reinstalla WG-Multi dalla pagina ufficiale prima di aggiornare l'assistente.";
+"files_modified.update_anyway" = "Aggiorna comunque…";
 "menu.install_helper" = "Installa l'assistente…";
 "menu.tools_missing" = "Strumenti mancanti: usa l'app scaricata (WG-Multi.app)";
 "menu.import" = "Importa configurazioni…";

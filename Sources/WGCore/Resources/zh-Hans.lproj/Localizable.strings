@@ -70,7 +70,7 @@
 "client.unreadable_reply" = "无法读取辅助程序的回复";
 "client.invalid_name" = "隧道名称无效：%@";
 "client.unreadable_config" = "无法读取配置：%@";
-"refresh.timed_out" = "助手没有响应：显示的状态可能不是最新的。";
+"refresh.timed_out" = "辅助程序没有响应：显示的状态可能不是最新的。";
 "toggle.timed_out" = "“%@”在 45 秒后仍在进行中。下次刷新将显示其实际状态。";
 "keychain.denied" = "钥匙串访问被拒绝";
 "keychain.not_found" = "在钥匙串中找不到隧道";
@@ -184,6 +184,10 @@
 /* Menu */
 "menu.manage" = "管理隧道…";
 "menu.update_helper" = "更新辅助程序…（管理员密码）";
+"menu.files_modified" = "WG-Multi 文件已被修改…";
+"files_modified.title" = "WG-Multi 文件已被修改";
+"files_modified.text" = "自安装辅助程序以来，WG-Multi 的文件已被修改。请先从官方页面重新安装 WG-Multi，再更新辅助程序。";
+"files_modified.update_anyway" = "仍然更新…";
 "menu.install_helper" = "安装辅助程序…";
 "menu.tools_missing" = "缺少工具：请使用下载的 App（WG-Multi.app）";
 "menu.import" = "导入配置…";

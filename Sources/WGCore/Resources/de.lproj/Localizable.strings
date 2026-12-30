@@ -70,7 +70,7 @@
 "client.unreadable_reply" = "Unlesbare Antwort des Hilfsprogramms";
 "client.invalid_name" = "Ungültiger Tunnelname: %@";
 "client.unreadable_config" = "Unlesbare Konfiguration: %@";
-"refresh.timed_out" = "Der Helfer antwortet nicht: Der angezeigte Status ist möglicherweise veraltet.";
+"refresh.timed_out" = "Das Hilfsprogramm antwortet nicht: Der angezeigte Status ist möglicherweise veraltet.";
 "toggle.timed_out" = "„%@“ läuft nach 45 Sekunden noch. Die nächste Aktualisierung zeigt den tatsächlichen Status.";
 "keychain.denied" = "Zugriff auf den Schlüsselbund verweigert";
 "keychain.not_found" = "Tunnel nicht im Schlüsselbund gefunden";
@@ -184,6 +184,10 @@
 /* Menu */
 "menu.manage" = "Tunnel verwalten…";
 "menu.update_helper" = "Hilfsprogramm aktualisieren… (Administratorpasswort)";
+"menu.files_modified" = "WG-Multi-Dateien geändert…";
+"files_modified.title" = "WG-Multi-Dateien geändert";
+"files_modified.text" = "Die Dateien von WG-Multi wurden seit der Installation des Hilfsprogramms geändert. Installiere WG-Multi von der offiziellen Seite neu, bevor du das Hilfsprogramm aktualisierst.";
+"files_modified.update_anyway" = "Trotzdem aktualisieren…";
 "menu.install_helper" = "Hilfsprogramm installieren…";
 "menu.tools_missing" = "Werkzeuge fehlen: Verwende die heruntergeladene App (WG-Multi.app)";
 "menu.import" = "Konfigurationen importieren…";

@@ -184,6 +184,10 @@
 /* Menu */
 "menu.manage" = "Gestionar túneles…";
 "menu.update_helper" = "Actualizar el asistente… (contraseña de administrador)";
+"menu.files_modified" = "Archivos de WG-Multi modificados…";
+"files_modified.title" = "Archivos de WG-Multi modificados";
+"files_modified.text" = "Los archivos de WG-Multi se han modificado desde que se instaló el asistente. Reinstala WG-Multi desde la página oficial antes de actualizar el asistente.";
+"files_modified.update_anyway" = "Actualizar de todos modos…";
 "menu.install_helper" = "Instalar el asistente…";
 "menu.tools_missing" = "Faltan herramientas: usa la app descargada (WG-Multi.app)";
 "menu.import" = "Importar configuraciones…";

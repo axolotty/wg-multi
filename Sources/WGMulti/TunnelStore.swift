@@ -14,8 +14,11 @@ final class TunnelStore: ObservableObject {
     @Published private(set) var lastError: String?
     @Published private(set) var setup: SetupState = .ok
     @Published private(set) var busy = false
-    /// Installed helper or tools differ from the ones in this app (sha256).
-    @Published private(set) var helperOutdated = false
+    /// Installed helper and tools compared with this app's (sha256 and the
+    /// version recorded at install, see InstalledFiles).
+    @Published private(set) var installedFiles: InstalledFiles = .current
+    /// Installed helper or tools differ from the ones in this app.
+    var helperOutdated: Bool { installedFiles != .current }
     /// Admin actions are authorized by Touch ID (the key blob exists).
     @Published private(set) var touchIDEnabled = TouchIDKey.isEnabled
 
@@ -120,7 +123,7 @@ final class TunnelStore: ObservableObject {
         present(title: title, lines: [message], buttons: [L10n.tr("common.ok")])
     }
 
-    static let installDir = "/usr/local/libexec/wg-multi"
+    nonisolated static let installDir = "/usr/local/libexec/wg-multi"
     static let toolNames = ["bash", "wg", "wg-quick", "wireguard-go"]
 
     /// Compares the installed helper and tools with this app's copies.
@@ -128,7 +131,7 @@ final class TunnelStore: ObservableObject {
         guard let r = MenuModel.installResources(resourceURL: Bundle.main.resourceURL),
               Self.resourcesExist(r)
         else {
-            helperOutdated = false
+            installedFiles = .current
             return
         }
         var installed = ["helper": Self.installDir + "/helper"]
@@ -138,10 +141,37 @@ final class TunnelStore: ObservableObject {
             bundled[t] = r.tools + "/" + t
         }
         let (i, b) = (installed, bundled)
+        let appVersion = Self.appVersion
         Task {
-            let differing = await Task.detached { FileDigest.differing(installed: i, bundled: b) }.value
-            helperOutdated = !differing.isEmpty
+            installedFiles = await Task.detached {
+                InstalledFiles.state(differing: FileDigest.differing(installed: i, bundled: b),
+                                     installedVersion: InstalledFiles.installedVersion(installDir: Self.installDir),
+                                     appVersion: appVersion)
+            }.value
         }
+    }
+
+    /// Version of the running app; nil outside a packaged app.
+    nonisolated static var appVersion: SemVer? {
+        (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String).flatMap(SemVer.init)
+    }
+
+    /// The installed files differ but this app has the version that installed
+    /// them: warn, and install only on an explicit confirmation.
+    func installModified() {
+        guard !busy, installedFiles == .modified else { return }
+        let prompt = InstalledFiles.modifiedPrompt
+        let alert = NSAlert()
+        alert.alertStyle = .critical
+        alert.messageText = prompt.title
+        alert.informativeText = prompt.text
+        prompt.buttons.forEach { alert.addButton(withTitle: $0) }
+        alert.buttons.first?.keyEquivalent = "\r"
+        alert.buttons.last?.keyEquivalent = ""
+        alert.buttons.last?.hasDestructiveAction = true
+        NSApp.activate(ignoringOtherApps: true)
+        let button = alert.runModal().rawValue - NSApplication.ModalResponse.alertFirstButtonReturn.rawValue
+        if InstalledFiles.confirmsUpdate(button: button) { install() }
     }
 
     private static func resourcesExist(_ r: InstallResources?) -> Bool {
@@ -325,7 +355,7 @@ final class TunnelStore: ObservableObject {
         beginAction()
         let script = Installer.installCommand(
             user: NSUserName(), helperSource: r.helper, toolsSource: r.tools,
-            installScript: r.installScript)
+            installScript: r.installScript, appVersion: Self.appVersion)
         Task {
             let result = await runAdmin(script)
             await refresh()

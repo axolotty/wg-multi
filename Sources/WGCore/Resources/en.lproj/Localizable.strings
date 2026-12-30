@@ -184,6 +184,10 @@
 /* Menu */
 "menu.manage" = "Manage Tunnels…";
 "menu.update_helper" = "Update Helper… (administrator password)";
+"menu.files_modified" = "WG-Multi Files Modified…";
+"files_modified.title" = "WG-Multi files modified";
+"files_modified.text" = "WG-Multi's files have been modified since the helper was installed. Reinstall WG-Multi from the official page before updating the helper.";
+"files_modified.update_anyway" = "Update Anyway…";
 "menu.install_helper" = "Install Helper…";
 "menu.tools_missing" = "Tools missing: use the downloaded app (WG-Multi.app)";
 "menu.import" = "Import Configurations…";

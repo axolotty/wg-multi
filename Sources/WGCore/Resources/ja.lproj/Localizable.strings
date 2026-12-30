@@ -184,6 +184,10 @@
 /* Menu */
 "menu.manage" = "トンネルを管理…";
 "menu.update_helper" = "ヘルパーをアップデート…（管理者パスワード）";
+"menu.files_modified" = "WG-Multiのファイルが変更されています…";
+"files_modified.title" = "WG-Multiのファイルが変更されています";
+"files_modified.text" = "ヘルパーのインストール後にWG-Multiのファイルが変更されています。ヘルパーをアップデートする前に、公式ページからWG-Multiを再インストールしてください。";
+"files_modified.update_anyway" = "それでもアップデート…";
 "menu.install_helper" = "ヘルパーをインストール…";
 "menu.tools_missing" = "ツールがありません：ダウンロードしたアプリ（WG-Multi.app）を使用してください";
 "menu.import" = "構成をインポート…";
