@@ -103,7 +103,10 @@ enum TouchIDKey {
         touchLog.notice("authorize: evaluate start")
         let started = Date()
         let context = LAContext()
-        context.localizedFallbackTitle = L10n.tr("touchid.use_password")
+        // No fallback button: the key is biometry-only, so the Mac password
+        // could never unlock it. The administrator password stays offered by
+        // the app's own alert when Touch ID fails.
+        context.localizedFallbackTitle = ""
         context.localizedReason = reason
         do {
             try await context.evaluateAccessControl(try accessControl(), operation: .useKeySign,
