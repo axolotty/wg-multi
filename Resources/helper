@@ -310,14 +310,29 @@ cmd_updown() { # cmd_updown up|down NAME
   f="$(require_conf "$2")"
   check_conf "$f"
   require_tool wg-quick
-  # Copies left behind (power loss while one was held) are swept after an hour.
-  /usr/bin/find "$CONF_DIR" -mindepth 1 -maxdepth 1 -name '.updown.*' \
-    -mmin +60 -exec /bin/rm -rf {} + 2>/dev/null || true
   WORK_DIR="$(mktemp -d "$CONF_DIR/.updown.XXXXXX")" || die 1 "dossier temporaire impossible à créer"
   chmod 700 "$WORK_DIR"
   copy="$WORK_DIR/$2.conf"
   printf '%s' "$CONF_CANON" > "$copy" || die 1 "copie de la configuration impossible"
   run_clean "$BASE/bin/wg-quick" "$1" "$copy" || die 1 "échec de wg-quick $1 pour « $2 »"
+}
+
+# Copies of up/down are removed on exit. One left by a killed helper or a
+# power loss holds the PrivateKey, so it is swept: by every command when it
+# is older than an hour, and by delete, rename, replace and import when it
+# is a copy of their tunnel older than a minute (an up or down still running
+# has a younger one).
+sweep_copies() { # sweep_copies [NAME]
+  local d
+  /usr/bin/find "$CONF_DIR" -mindepth 1 -maxdepth 1 -name '.updown.*' \
+    -mmin +60 -exec /bin/rm -rf {} + 2>/dev/null || true
+  [ $# -eq 1 ] || return 0
+  for d in "$CONF_DIR"/.updown.*; do
+    [ -f "$d/$1.conf" ] && [ ! -L "$d" ] || continue
+    if [ -n "$(/usr/bin/find "$d/$1.conf" -mmin +1 2>/dev/null)" ]; then
+      rm -rf "$d"
+    fi
+  done
 }
 
 # One line per running tunnel: NAME<TAB>IFACE<TAB>RX<TAB>TX, bytes summed over
@@ -419,6 +434,7 @@ do_import() {
   if [ -e "$f" ] || [ -L "$f" ]; then
     die 1 "le tunnel « $1 » existe déjà"
   fi
+  sweep_copies "$1"
   # A hard link never replaces an existing file.
   ln "$CONF_TMP" "$f" 2>/dev/null || die 1 "le tunnel « $1 » existe déjà"
 }
@@ -441,6 +457,7 @@ do_replace() {
   local f
   f="$(require_conf "$1")"
   refuse_active "$1"
+  sweep_copies "$1"
   mv -f "$CONF_TMP" "$f" || die 1 "remplacement de « $1 » impossible"
   CONF_TMP=""
 }
@@ -450,10 +467,12 @@ do_rename() {
   local f g
   f="$(require_conf "$1")"
   refuse_active "$1"
+  sweep_copies "$1"
   g="$(conf_path "$2")"
   if [ -e "$g" ] || [ -L "$g" ]; then
     die 1 "le tunnel « $2 » existe déjà"
   fi
+  sweep_copies "$2"
   # A hard link never replaces an existing file, unlike mv.
   ln "$f" "$g" 2>/dev/null || die 1 "le tunnel « $2 » existe déjà"
   rm -f "$f" || die 1 "renommage de « $1 » en « $2 » incomplet : supprimez $f"
@@ -464,6 +483,7 @@ do_delete() {
   local f
   f="$(require_conf "$1")"
   refuse_active "$1"
+  sweep_copies "$1"
   rm -f "$f" || die 1 "suppression de « $1 » impossible"
 }
 
@@ -668,6 +688,7 @@ main() {
 
   check_trust
   trap cleanup EXIT
+  sweep_copies
 
   case "$cmd" in
     list) cmd_list ;;

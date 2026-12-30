@@ -456,6 +456,45 @@ run delete a extra; expect_code 2 "delete rejects extra args"
 run export a extra; expect_code 2 "export rejects extra args"
 if ls "$CONF"/.import* >/dev/null 2>&1; then fail "no temp files left after admin commands"; else ok "no temp files left after admin commands"; fi
 
+# --- stale up/down copies ---------------------------------------------------
+# A copy left by a killed helper holds the PrivateKey: every command sweeps
+# copies older than an hour, and delete, rename, replace and import remove
+# the copies of their tunnel older than a minute (a running up is younger).
+old_copy() { # old_copy ID NAME AGE_MINUTES
+  local d="$CONF/.updown.$1" t
+  mkdir -m 700 "$d"; printf 'PrivateKey = k\n' > "$d/$2.conf"
+  t="$(date -v-"$3"M +%Y%m%d%H%M.%S)"
+  touch -t "$t" "$d/$2.conf" "$d"
+}
+has_copy() { [ -e "$CONF/.updown.$1" ]; }
+expect_copy() { # expect_copy ID gone|kept DESC
+  if has_copy "$1"; then [ "$2" = kept ] && ok "$3" || fail "$3"
+  else [ "$2" = gone ] && ok "$3" || fail "$3"; fi
+}
+old_copy oldA other 120; old_copy midA other 30
+run list
+expect_copy oldA gone "list sweeps a copy older than an hour"
+expect_copy midA kept "  and keeps a younger one"
+write_conf sw1 "$GOOD_CONF"
+old_copy s1old sw1 5; old_copy s1new sw1 0; old_copy s1oth other 5
+run delete sw1; expect_code 0 "delete with a stale copy"
+expect_copy s1old gone "  delete removes a stale copy of the tunnel"
+expect_copy s1new kept "  but not a copy from a running up/down"
+expect_copy s1oth kept "  nor a copy of another tunnel"
+write_conf sw2 "$GOOD_CONF"; old_copy s2old sw2 5; old_copy s2new sw3 5
+run rename sw2 sw3; expect_code 0 "rename with a stale copy"
+expect_copy s2old gone "  rename removes a stale copy of the old name"
+expect_copy s2new gone "  and of the new name"
+old_copy s3old sw3 5
+run_stdin "$ROOT/good.in" replace sw3; expect_code 0 "replace with a stale copy"
+expect_copy s3old gone "  replace removes a stale copy of the tunnel"
+run delete sw3
+old_copy s4old sw4 5
+run_stdin "$ROOT/good.in" import sw4; expect_code 0 "import with a stale copy"
+expect_copy s4old gone "  import removes a stale copy of the name"
+run delete sw4
+rm -rf "$CONF"/.updown.*
+
 # --- Touch ID: enroll / unenroll --------------------------------------------
 OSSL=/usr/bin/openssl
 KEYS="$ROOT/keys"
