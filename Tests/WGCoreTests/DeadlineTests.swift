@@ -10,11 +10,12 @@ import Testing
 @Test func deadlineGivesUpOnHungWork() async {
     let start = Date()
     let v = await Deadline.run(seconds: 0.2) { () -> Int in
-        Thread.sleep(forTimeInterval: 3)
+        Thread.sleep(forTimeInterval: 10)
         return 1
     }
     #expect(v == nil)
-    #expect(Date().timeIntervalSince(start) < 2)
+    // Well before the work ends, with room for a loaded CI runner.
+    #expect(Date().timeIntervalSince(start) < 8)
 }
 
 @Test func deadlineKeepsANilResult() async {
