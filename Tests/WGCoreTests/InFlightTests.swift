@@ -27,3 +27,22 @@ import Testing
     #expect(InFlight().quitPlan(["a"]).down == ["a"])
     #expect(InFlight().quitPlan(["a"]).skipped.isEmpty)
 }
+
+@Test func lightLoadsDoNotPileUpBehindARunningOne() {
+    var gate = LoadGate()
+    let s1 = gate.start(full: false)
+    #expect(s1)
+    // A tick or a menu opening while that load (maybe hung) still runs: skipped.
+    let s2 = gate.start(full: false)
+    #expect(!s2)
+    // A full refresh (after an action) always runs.
+    let s3 = gate.start(full: true)
+    #expect(s3)
+    gate.finished()
+    let s4 = gate.start(full: false)
+    #expect(!s4)
+    gate.finished()
+    gate.finished()
+    let s5 = gate.start(full: false)
+    #expect(s5)
+}

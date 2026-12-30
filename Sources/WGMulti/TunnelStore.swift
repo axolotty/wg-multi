@@ -57,14 +57,18 @@ final class TunnelStore: ObservableObject {
     /// while the list of names stays the same. A load that does not answer in
     /// `MenuModel.refreshLimit` is dropped: the rows stay, with a note.
     func refresh(full: Bool = true) async {
+        // A light refresh waits for a load still running (maybe hung past its
+        // deadline) instead of piling up threads and helper processes.
+        guard loads.start(full: full) else { return }
         generation += 1
         let mine = generation
         let client = client
         // Dropped now, so that a light refresh started meanwhile reads them too.
         if full { configCache = nil }
         let cache = configCache
-        let snapshot = await Deadline.run(seconds: MenuModel.refreshLimit) {
-            MenuModel.load(client: client, reusing: cache)
+        let snapshot = await Deadline.run(seconds: MenuModel.refreshLimit) { [self] in
+            defer { Task { @MainActor in self.loads.finished() } }
+            return MenuModel.load(client: client, reusing: cache)
         }
         guard mine == generation else { return }  // a newer refresh supersedes this one
         guard let snapshot else {
@@ -76,6 +80,8 @@ final class TunnelStore: ObservableObject {
     }
 
     private var trafficTicker = TrafficTicker()
+    /// Loads whose work has not returned yet (see LoadGate).
+    private var loads = LoadGate()
 
     /// Traffic only (`helper status`, no password), for the manager window; a full
     /// refresh when the set of active tunnels changed, or every 30 s at most while

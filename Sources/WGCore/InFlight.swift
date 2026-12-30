@@ -22,3 +22,22 @@ public struct InFlight: Equatable, Sendable {
          active.filter { !canToggle($0) }.map { .failed($0, reason: L10n.tr("quit.in_progress")) })
     }
 }
+
+/// Loads (list, status, show) whose work has not returned yet. A load that
+/// misses its deadline keeps its thread and its helper processes: a light
+/// refresh (tick, menu opening) is not started behind it, so a helper stuck
+/// for long does not pile up threads. A full refresh always starts.
+public struct LoadGate: Equatable, Sendable {
+    public private(set) var running = 0
+
+    public init() {}
+
+    /// Whether to start a load now; when true, call `finished` once its work returns.
+    public mutating func start(full: Bool) -> Bool {
+        guard full || running == 0 else { return false }
+        running += 1
+        return true
+    }
+
+    public mutating func finished() { running = max(0, running - 1) }
+}
