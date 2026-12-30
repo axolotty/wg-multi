@@ -15,6 +15,9 @@ unset CDPATH GLOBIGNORE
 umask 077
 export LC_ALL=C
 IFS=$' \t\n'
+# No working directory to depend on: wg-quick word-splits values unquoted,
+# and the helper's own paths are all absolute.
+cd /
 
 VERSION="1"
 BASE="/usr/local/libexec/wg-multi"

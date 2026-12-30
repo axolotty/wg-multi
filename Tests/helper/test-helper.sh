@@ -28,14 +28,15 @@ chmod 700 "$CONF"
 cp "$SRC_HELPER" "$BASE/helper"
 chmod 755 "$BASE/helper"
 
-# The fake wg-quick also keeps what it was given: the file's content and the
-# mode of its directory.
+# The fake wg-quick also keeps what it was given: the file's content, the
+# mode of its directory and the working directory.
 WGQ="$ROOT/wgq"
 cat > "$BASE/bin/wg-quick" <<EOF
 #!/bin/sh
 echo "wg-quick \$*" >> "$LOG"
 /bin/cat "\$2" > "$WGQ.conf"
 /usr/bin/stat -f '%Lp' "\$(/usr/bin/dirname "\$2")" > "$WGQ.mode"
+pwd > "$WGQ.pwd"
 EOF
 cat > "$BASE/bin/wg" <<EOF
 #!/bin/sh
@@ -159,6 +160,8 @@ for verb in up down; do
   else fail "  $verb copy is canonical, without comments" "got=[$(cat "$WGQ.conf" 2>/dev/null)]"; fi
   if [ "$(cat "$WGQ.mode" 2>/dev/null)" = 700 ]; then ok "  $verb copy directory is mode 700"
   else fail "  $verb copy directory is mode 700" "mode=[$(cat "$WGQ.mode" 2>/dev/null)]"; fi
+  if [ "$(cat "$WGQ.pwd" 2>/dev/null)" = / ]; then ok "  $verb runs wg-quick from /"
+  else fail "  $verb runs wg-quick from /" "pwd=[$(cat "$WGQ.pwd" 2>/dev/null)]"; fi
   if ls -d "$CONF"/.updown.* >/dev/null 2>&1; then fail "  $verb removes the copy"; else ok "  $verb removes the copy"; fi
 done
 if cmp -s "$CONF/a.conf" <(printf '%s\n' "$GOOD_CONF"); then ok "  the original conf is untouched"
