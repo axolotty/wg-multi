@@ -347,3 +347,5 @@
 
 /* Review follow-up: modified gate text, relaunch waiting for an action */
 "gate.text.modified" = "インストール後にWG-Multiのファイルがインストール済みヘルパーのものと異なっているため、この操作はブロックされています。公式ページからWG-Multiを再インストールするか、ヘルパーをアップデートしてください（先に警告が表示されます）。";
+"settle.waiting_action" = "実行中の操作の完了を待っています…";
+"settle.text_action" = "実行中の操作（読み込み、編集、書き出し、削除、またはTouch ID）が1分たっても完了していません。WG-Multiはこのまま終了できますが、その結果は表示されません。";

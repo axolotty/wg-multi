@@ -165,3 +165,23 @@ private func report(_ outcome: QuitOutcome) -> (title: String, message: String, 
     #expect(!QuitGuard.quitsAnyway(button: 1))
     #expect(!QuitGuard.quitsAnyway(button: -1))
 }
+
+// The update's relaunch also waits for an admin action still running.
+@Test(.fr) func relaunchWaitsForABusyActionToo() throws {
+    let idle = InFlight()
+    #expect(QuitGuard.afterWait(idle, busy: false) == nil)
+    let p = try #require(QuitGuard.afterWait(idle, busy: true))
+    #expect(p.names.isEmpty)
+    #expect(p.text.contains("action en cours"))
+    #expect(p.buttons == ["Quitter quand même", "Annuler"])
+    #expect(QuitGuard.waitingText([], busy: true).contains("action en cours"))
+    var f = InFlight()
+    _ = f.begin("home")
+    #expect(try #require(QuitGuard.afterWait(f, busy: true)).text.contains("home"))
+}
+
+@Test func menuBarIconShowsTheWaitBeforeQuitting() {
+    let on = TunnelRow(name: "a", address: nil, active: true, rx: 0, tx: 0)
+    #expect(MenuModel.iconName(rows: [on], waiting: true) == "hourglass")
+    #expect(MenuModel.iconName(rows: [on], waiting: false) == "checkmark.shield.fill")
+}

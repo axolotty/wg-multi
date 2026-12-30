@@ -347,3 +347,5 @@
 
 /* Review follow-up: modified gate text, relaunch waiting for an action */
 "gate.text.modified" = "Die Dateien von WG-Multi unterscheiden sich seit der Installation von denen des installierten Hilfsprogramms, daher ist diese Aktion gesperrt. Installiere WG-Multi von der offiziellen Seite neu oder aktualisiere das Hilfsprogramm (zuerst erscheint eine Warnung).";
+"settle.waiting_action" = "Warten auf das Ende der laufenden Aktion…";
+"settle.text_action" = "Eine laufende Aktion (Import, Bearbeiten, Export, Löschen oder Touch ID) ist nach einer Minute nicht beendet. WG-Multi kann trotzdem beenden, aber du siehst ihr Ergebnis nicht.";

@@ -347,3 +347,5 @@
 
 /* Review follow-up: modified gate text, relaunch waiting for an action */
 "gate.text.modified" = "Les fichiers de WG-Multi diffèrent de ceux de l'assistant installé depuis son installation : cette action est bloquée. Réinstalle WG-Multi depuis la page officielle, ou mets à jour l'assistant (un avertissement suit).";
+"settle.waiting_action" = "Attente de la fin de l'action en cours…";
+"settle.text_action" = "Une action en cours (import, modification, export, suppression ou Touch ID) n'est pas terminée après une minute. WG-Multi peut quitter quand même, mais tu n'en verras pas le résultat.";

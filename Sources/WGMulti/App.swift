@@ -19,7 +19,7 @@ struct WGMultiApp: App {
         MenuBarExtra {
             MenuView(store: store, updater: updater)
         } label: {
-            Image(systemName: MenuModel.iconName(rows: store.tunnels))
+            Image(systemName: MenuModel.iconName(rows: store.tunnels, waiting: store.settling))
                 .task {
                     store.startPolling()
                     let store = store

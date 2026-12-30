@@ -347,3 +347,5 @@
 
 /* Review follow-up: modified gate text, relaunch waiting for an action */
 "gate.text.modified" = "自安装以来，WG-Multi 的文件与已安装辅助程序的文件不同，因此此操作已被阻止。请从官方页面重新安装 WG-Multi，或更新辅助程序（会先显示警告）。";
+"settle.waiting_action" = "正在等待进行中的操作完成…";
+"settle.text_action" = "进行中的操作（导入、编辑、导出、删除或 Touch ID）在一分钟后仍未完成。WG-Multi 仍可退出，但你将看不到其结果。";

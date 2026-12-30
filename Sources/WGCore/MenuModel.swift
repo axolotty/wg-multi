@@ -76,8 +76,10 @@ public enum MenuModel {
         }
     }
 
-    public static func iconName(rows: [TunnelRow]) -> String {
-        rows.contains { $0.active } ? "checkmark.shield.fill" : "shield"
+    /// `waiting`: Quit or an update's relaunch waits for operations to end.
+    public static func iconName(rows: [TunnelRow], waiting: Bool = false) -> String {
+        if waiting { return "hourglass" }
+        return rows.contains { $0.active } ? "checkmark.shield.fill" : "shield"
     }
 
     public static func setup(for error: Error?) -> SetupState {

@@ -84,18 +84,20 @@ public enum QuitGuard {
     /// them before it terminates.
     public static func pending(_ inFlight: InFlight) -> [String] { inFlight.names.sorted() }
 
-    /// The menu's line while the app waits.
-    public static func waitingText(_ names: [String]) -> String {
-        L10n.tr("settle.waiting", names.joined(separator: ", "))
+    /// The menu's line while the app waits. `busy`: an administrator action
+    /// (import, delete…) runs too; the update's relaunch waits for it.
+    public static func waitingText(_ names: [String], busy: Bool = false) -> String {
+        names.isEmpty && busy ? L10n.tr("settle.waiting_action") : L10n.tr("settle.waiting", names.joined(separator: ", "))
     }
 
     /// After `settleLimit`: nil when nothing is left, else the alert. Buttons,
     /// in order: quit anyway, cancel (the default is cancel on Escape).
-    public static func afterWait(_ inFlight: InFlight) -> QuitPrompt? {
+    public static func afterWait(_ inFlight: InFlight, busy: Bool = false) -> QuitPrompt? {
         let names = pending(inFlight)
-        guard !names.isEmpty else { return nil }
-        return QuitPrompt(names: names, title: L10n.tr("settle.title"),
-                          text: L10n.tr("settle.text", names.joined(separator: ", ")),
+        guard !names.isEmpty || busy else { return nil }
+        let text = names.isEmpty ? L10n.tr("settle.text_action")
+            : L10n.tr("settle.text", names.joined(separator: ", "))
+        return QuitPrompt(names: names, title: L10n.tr("settle.title"), text: text,
                           buttons: [L10n.tr("settle.quit_anyway"), L10n.tr("common.cancel")])
     }
 

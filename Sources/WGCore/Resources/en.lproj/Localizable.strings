@@ -347,3 +347,5 @@
 
 /* Review follow-up: modified gate text, relaunch waiting for an action */
 "gate.text.modified" = "WG-Multi's files differ from the installed helper's since it was installed, so this action is blocked. Reinstall WG-Multi from the official page, or update the helper (a warning comes first).";
+"settle.waiting_action" = "Waiting for the action in progress to finish…";
+"settle.text_action" = "An action in progress (import, edit, export, deletion or Touch ID) has not finished after a minute. WG-Multi can quit anyway, but you will not see its result.";

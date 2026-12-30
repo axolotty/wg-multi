@@ -326,6 +326,8 @@ final class TunnelStore: ObservableObject {
 
     /// A Quit is running (alert or downs): tunnels cannot be toggled meanwhile.
     @Published private(set) var quitting = false
+    /// Quit or an update's relaunch waits for operations still running.
+    @Published private(set) var settling = false
 
     private static let statusLimit = 15.0
     private static let downLimit = 30.0
@@ -352,15 +354,21 @@ final class TunnelStore: ObservableObject {
     /// Waits, at most `QuitGuard.settleLimit`, for the ups and downs in flight
     /// (`quitting` keeps new ones from starting); past it, the user chooses.
     /// The app must not terminate under a wg-quick it started.
-    private func settle() async -> Settled {
-        guard !QuitGuard.pending(inFlight).isEmpty else { return .settled }
-        lastError = QuitGuard.waitingText(QuitGuard.pending(inFlight))
+    /// With `andActions`, an administrator action still running (`busy`) is
+    /// waited for too (the update's relaunch; Quit sets `busy` itself).
+    private func settle(andActions: Bool = false) async -> Settled {
+        func waiting() -> Bool { !QuitGuard.pending(inFlight).isEmpty || (andActions && busy) }
+        guard waiting() else { return .settled }
+        // The menu is usually closed: the menu-bar icon shows the wait.
+        settling = true
+        lastError = QuitGuard.waitingText(QuitGuard.pending(inFlight), busy: andActions && busy)
         let deadline = Date().addingTimeInterval(QuitGuard.settleLimit)
-        while !QuitGuard.pending(inFlight).isEmpty && Date() < deadline {
+        while waiting() && Date() < deadline {
             try? await Task.sleep(nanoseconds: 200_000_000)
         }
+        settling = false
         lastError = actionError ?? loadError
-        guard let prompt = QuitGuard.afterWait(inFlight) else { return .settled }
+        guard let prompt = QuitGuard.afterWait(inFlight, busy: andActions && busy) else { return .settled }
         let button = choose(title: prompt.title, lines: [prompt.text], buttons: prompt.buttons,
                             escapeCancels: true)
         return QuitGuard.quitsAnyway(button: button) ? .forced : .cancelled
@@ -371,7 +379,7 @@ final class TunnelStore: ObservableObject {
     func settleForRelaunch() async -> Bool {
         guard !quitting else { return false }
         quitting = true
-        if await settle() == .cancelled {
+        if await settle(andActions: true) == .cancelled {
             quitting = false
             return false
         }
