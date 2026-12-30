@@ -176,40 +176,32 @@ cmd_list() {
   done | sort
 }
 
-# Print the configuration without comments, blank lines and secret keys.
-# The whitelist is checked first; the key test then ignores all whitespace,
-# like wg's own config parser, as a second line of defense.
+# Print the canonical form of the configuration (see check_conf) without
+# its secret keys: only what the whitelist accepted, never the raw file.
 cmd_show() {
-  local f line key
+  local f
   f="$(require_conf "$1")"
   check_conf "$f"
-  while IFS= read -r line || [ -n "$line" ]; do
-    line="${line%%#*}"
-    trim "$line"
-    line="$REPLY"
-    [ -n "$line" ] || continue
-    case "$line" in
-      *=*)
-        key="${line%%=*}"
-        key="$(lower "${key//[[:space:]]/}")"
-        case "$key" in
-          privatekey | presharedkey) continue ;;
-        esac
-        ;;
-    esac
-    printf '%s\n' "$line"
-  done < "$f"
+  printf '%s' "$CONF_PUBLIC"
 }
 
 # Whitelist check, same rules as WGConfig.parse in the app: sections
 # [Interface]/[Peer] (any case, no inner padding), keys compared without case
 # and without whitespace around "=", "#" starts a comment. Anything else is
 # refused, since wg-quick would run hooks such as PostUp as root.
-# Also sets CONF_HAS_KEY=1 when an [Interface] section has a PrivateKey.
+# Also sets CONF_HAS_KEY=1 when an [Interface] section has a PrivateKey, and
+# builds the canonical form of the file: "[Interface]", "[Peer]" and
+# "Key = value" lines with the canonical spelling of each key, without
+# comments or blank lines. CONF_CANON holds it all (for wg-quick),
+# CONF_PUBLIC without PrivateKey and PresharedKey (for show).
 CONF_HAS_KEY=0
+CONF_CANON=""
+CONF_PUBLIC=""
 check_conf() { # check_conf FILE
-  local line n=0 section="" name key lkey
+  local line n=0 section="" name key lkey ckey value
   CONF_HAS_KEY=0
+  CONF_CANON=""
+  CONF_PUBLIC=""
   while IFS= read -r line || [ -n "$line" ]; do
     n=$((n + 1))
     line="${line%%#*}"
@@ -229,6 +221,9 @@ check_conf() { # check_conf FILE
           peer) section=peer ;;
           *) die 1 "configuration refusée : section interdite « $name » ligne $n" ;;
         esac
+        [ "$section" = interface ] && line="[Interface]" || line="[Peer]"
+        CONF_CANON="$CONF_CANON$line"$'\n'
+        CONF_PUBLIC="$CONF_PUBLIC$line"$'\n'
         ;;
       *=*)
         trim "${line%%=*}"
@@ -237,12 +232,25 @@ check_conf() { # check_conf FILE
         [ -n "$section" ] || die 1 "configuration refusée : clé hors section ligne $n"
         lkey="$(lower "$key")"
         case "$section:$lkey" in
-          interface:privatekey) CONF_HAS_KEY=1 ;;
-          interface:address | interface:dns | interface:mtu | \
-            interface:listenport | interface:table) ;;
-          peer:publickey | peer:presharedkey | peer:allowedips | peer:endpoint | \
-            peer:persistentkeepalive) ;;
+          interface:privatekey) CONF_HAS_KEY=1; ckey=PrivateKey ;;
+          interface:address) ckey=Address ;;
+          interface:dns) ckey=DNS ;;
+          interface:mtu) ckey=MTU ;;
+          interface:listenport) ckey=ListenPort ;;
+          interface:table) ckey=Table ;;
+          peer:publickey) ckey=PublicKey ;;
+          peer:presharedkey) ckey=PresharedKey ;;
+          peer:allowedips) ckey=AllowedIPs ;;
+          peer:endpoint) ckey=Endpoint ;;
+          peer:persistentkeepalive) ckey=PersistentKeepalive ;;
           *) die 1 "configuration refusée : clé interdite « $key » ligne $n" ;;
+        esac
+        trim "${line#*=}"
+        value="$REPLY"
+        CONF_CANON="$CONF_CANON$ckey = $value"$'\n'
+        case "$ckey" in
+          PrivateKey | PresharedKey) ;;
+          *) CONF_PUBLIC="$CONF_PUBLIC$ckey = $value"$'\n' ;;
         esac
         ;;
       *) die 1 "configuration refusée : ligne $n mal formée" ;;
@@ -260,13 +268,25 @@ require_tool() { # require_tool NAME
 run_clean() { /usr/bin/env -i PATH="$TOOLS_PATH" "$@"; }
 
 # up/down: wg-quick runs PreDown/PostDown hooks on down too, so the whitelist
-# is checked for both. The full path avoids wg-quick's own search paths.
+# is checked for both. wg-quick never reads the raw file: it gets the
+# canonical copy built by check_conf, so a line it would read differently
+# from the whitelist cannot reach it. wg-quick takes the interface name from
+# the file name (down finds the running tunnel by RUN_DIR/NAME.name), so the
+# copy is NAME.conf, in a root-only directory removed on exit. The full path
+# avoids wg-quick's own search paths.
 cmd_updown() { # cmd_updown up|down NAME
-  local f
+  local f copy
   f="$(require_conf "$2")"
   check_conf "$f"
   require_tool wg-quick
-  run_clean "$BASE/bin/wg-quick" "$1" "$f" || die 1 "échec de wg-quick $1 pour « $2 »"
+  # Copies left behind (power loss while one was held) are swept after an hour.
+  /usr/bin/find "$CONF_DIR" -mindepth 1 -maxdepth 1 -name '.updown.*' \
+    -mmin +60 -exec /bin/rm -rf {} + 2>/dev/null || true
+  WORK_DIR="$(mktemp -d "$CONF_DIR/.updown.XXXXXX")" || die 1 "dossier temporaire impossible à créer"
+  chmod 700 "$WORK_DIR"
+  copy="$WORK_DIR/$2.conf"
+  printf '%s' "$CONF_CANON" > "$copy" || die 1 "copie de la configuration impossible"
+  run_clean "$BASE/bin/wg-quick" "$1" "$copy" || die 1 "échec de wg-quick $1 pour « $2 »"
 }
 
 # One line per running tunnel: NAME<TAB>IFACE<TAB>RX<TAB>TX, bytes summed over

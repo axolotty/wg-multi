@@ -120,6 +120,7 @@
 "helper.conf_section" = "構成を拒否しました：%2$@行目に使用できないセクション「%1$@」があります";
 "helper.conf_outside" = "構成を拒否しました：%@行目のキーがセクション外にあります";
 "helper.conf_key" = "構成を拒否しました：%2$@行目に使用できないキー「%1$@」があります";
+"helper.conf_copy" = "構成をコピーできません";
 "helper.wg_quick_failed" = "「%2$@」でwg-quick %1$@に失敗しました";
 "helper.interface_skipped" = "インターフェイス%1$@（%2$@）を読み取れないため、スキップしました";
 "helper.wg_output" = "%@に対するwgの出力が予期しないものです";

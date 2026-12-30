@@ -120,6 +120,7 @@
 "helper.conf_section" = "configuración rechazada: sección prohibida “%@” en la línea %@";
 "helper.conf_outside" = "configuración rechazada: clave fuera de una sección en la línea %@";
 "helper.conf_key" = "configuración rechazada: clave prohibida “%@” en la línea %@";
+"helper.conf_copy" = "no se pudo copiar la configuración";
 "helper.wg_quick_failed" = "wg-quick %@ ha fallado para “%@”";
 "helper.interface_skipped" = "interfaz %@ (%@) ilegible, omitida";
 "helper.wg_output" = "salida inesperada de wg para %@";

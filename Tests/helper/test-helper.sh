@@ -28,15 +28,20 @@ chmod 700 "$CONF"
 cp "$SRC_HELPER" "$BASE/helper"
 chmod 755 "$BASE/helper"
 
+# The fake wg-quick also keeps what it was given: the file's content and the
+# mode of its directory.
+WGQ="$ROOT/wgq"
 cat > "$BASE/bin/wg-quick" <<EOF
 #!/bin/sh
 echo "wg-quick \$*" >> "$LOG"
+/bin/cat "\$2" > "$WGQ.conf"
+/usr/bin/stat -f '%Lp' "\$(/usr/bin/dirname "\$2")" > "$WGQ.mode"
 EOF
 cat > "$BASE/bin/wg" <<EOF
 #!/bin/sh
 echo "wg \$*" >> "$LOG"
 if [ "\$1" = show ] && [ "\$3" = transfer ] && [ -f "$FIX/\$2.transfer" ]; then
-  cat "$FIX/\$2.transfer"
+  /bin/cat "$FIX/\$2.transfer"
   exit 0
 fi
 exit 1
@@ -133,12 +138,31 @@ expect_no_wgquick "no wg-quick call on usage errors"
 # --- up / down --------------------------------------------------------------
 : > "$LOG"
 run up a
-if [ "$CODE" = 0 ] && grep -qx "wg-quick up $CONF/a.conf" "$LOG"; then ok "up calls wg-quick with full path"
-else fail "up calls wg-quick with full path" "code=$CODE err=[$ERR] log=[$(cat "$LOG")]"; fi
-: > "$LOG"
-run down a
-if [ "$CODE" = 0 ] && grep -qx "wg-quick down $CONF/a.conf" "$LOG"; then ok "down calls wg-quick with full path"
-else fail "down calls wg-quick with full path" "code=$CODE err=[$ERR] log=[$(cat "$LOG")]"; fi
+# wg-quick gets a canonical copy named NAME.conf (it derives the interface
+# name from the file name) in a root-only directory, removed afterwards.
+COPY_RE="^wg-quick %s $CONF/\\.updown\\.[A-Za-z0-9]+/a\\.conf\$"
+CANON_GOOD='[Interface]
+PrivateKey = cHJpdmF0ZQ==
+Address = 10.0.0.2/32
+DNS = 10.0.0.1
+[Peer]
+PublicKey = cHVibGlj
+PresharedKey = c2VjcmV0
+AllowedIPs = 0.0.0.0/0
+Endpoint = vpn.example.com:51820'
+for verb in up down; do
+  : > "$LOG"; rm -f "$WGQ".*
+  run "$verb" a
+  if [ "$CODE" = 0 ] && grep -Eq "$(printf "$COPY_RE" "$verb")" "$LOG"; then ok "$verb calls wg-quick on a copy named a.conf"
+  else fail "$verb calls wg-quick on a copy named a.conf" "code=$CODE err=[$ERR] log=[$(cat "$LOG")]"; fi
+  if [ "$(cat "$WGQ.conf" 2>/dev/null)" = "$CANON_GOOD" ]; then ok "  $verb copy is canonical, without comments"
+  else fail "  $verb copy is canonical, without comments" "got=[$(cat "$WGQ.conf" 2>/dev/null)]"; fi
+  if [ "$(cat "$WGQ.mode" 2>/dev/null)" = 700 ]; then ok "  $verb copy directory is mode 700"
+  else fail "  $verb copy directory is mode 700" "mode=[$(cat "$WGQ.mode" 2>/dev/null)]"; fi
+  if ls -d "$CONF"/.updown.* >/dev/null 2>&1; then fail "  $verb removes the copy"; else ok "  $verb removes the copy"; fi
+done
+if cmp -s "$CONF/a.conf" <(printf '%s\n' "$GOOD_CONF"); then ok "  the original conf is untouched"
+else fail "  the original conf is untouched"; fi
 : > "$LOG"
 run up missing; expect_code 1 "up of unknown tunnel fails"
 ln -s "$CONF/a.conf" "$CONF/lnk.conf"
@@ -173,6 +197,11 @@ run up hm; expect_code 1 "up refuses line without ="
 write_conf hc "$(printf '[INTERFACE]\n  privatekey = k # PostUp = x\nmtu=1420\n[peer]\nPUBLICKEY = p\n')"
 : > "$LOG"
 run up hc; expect_code 0 "up accepts mixed case keys, sections and comments"
+if [ "$(cat "$WGQ.conf" 2>/dev/null)" = "$(printf '[Interface]\nPrivateKey = k\nMTU = 1420\n[Peer]\nPublicKey = p')" ]; then
+  ok "  lowercase keys and sections are canonicalised"
+else fail "  lowercase keys and sections are canonicalised" "got=[$(cat "$WGQ.conf" 2>/dev/null)]"; fi
+run show hc
+expect_out "$(printf '[Interface]\nMTU = 1420\n[Peer]\nPublicKey = p')" "show prints the canonical form"
 run up h1
 if printf '%s' "$ERR" | grep -q 'PostUp' && printf '%s' "$ERR" | grep -q 'ligne 3'; then ok "refusal names key and line"
 else fail "refusal names key and line" "err=[$ERR]"; fi
@@ -678,7 +707,7 @@ run list; expect_code 0 "trust restored after cleanup"
 
 # --- PATH hijack: helper must never run its own tools from bin/ -------------
 MARK="$ROOT/hijack.marker"
-PLANTED="dirname stat readlink basename tr sort head mktemp ln chmod rm shasum mv openssl base64 date grep env mkdir"
+PLANTED="dirname stat readlink basename tr sort head mktemp ln chmod rm shasum mv openssl base64 date grep env mkdir wc find cat"
 for tool in $PLANTED; do
   printf '#!/bin/sh\ntouch "%s"\n' "$MARK" > "$BASE/bin/$tool"
   chmod 755 "$BASE/bin/$tool"

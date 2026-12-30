@@ -120,6 +120,7 @@
 "helper.conf_section" = "配置被拒绝：第 %2$@ 行有禁止的部分“%1$@”";
 "helper.conf_outside" = "配置被拒绝：第 %@ 行的键不在任何部分中";
 "helper.conf_key" = "配置被拒绝：第 %2$@ 行有禁止的键“%1$@”";
+"helper.conf_copy" = "无法复制配置";
 "helper.wg_quick_failed" = "“%2$@”的 wg-quick %1$@ 失败";
 "helper.interface_skipped" = "无法读取接口 %@（%@），已跳过";
 "helper.wg_output" = "wg 对 %@ 的输出异常";
