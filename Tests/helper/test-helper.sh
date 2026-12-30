@@ -612,6 +612,14 @@ for f in "$STATE"/nonce.*; do n="${f##*/nonce.}"; printf '%s %s\n' "$n" "$(( $(d
 run challenge
 if [ "$CODE" = 0 ] && [ "$(pending)" = 1 ] && [ -f "$(nonce_file "$OUT")" ]; then ok "challenge drops expired nonces"
 else fail "challenge drops expired nonces" "pending=$(pending)"; fi
+# Entries that are not plain nonce files are skipped and never deleted.
+HX="$(printf 'ef%.0s' $(seq 32))"; HY="$(printf '12%.0s' $(seq 32))"
+mkdir "$STATE/nonce.$HX" "$STATE/nonce"; : > "$ROOT/target"; ln -s "$ROOT/target" "$STATE/nonce.$HY"
+i=0; while [ $i -lt 18 ]; do run challenge; i=$((i + 1)); done
+if [ "$CODE" = 0 ] && [ -d "$STATE/nonce.$HX" ] && [ -d "$STATE/nonce" ] && [ -L "$STATE/nonce.$HY" ] \
+  && [ -f "$ROOT/target" ]; then ok "challenge skips non-file entries and keeps them"
+else fail "challenge skips non-file entries and keeps them" "code=$CODE err=[$ERR] $(ls -A "$STATE")"; fi
+rmdir "$STATE/nonce"
 run challenge extra; expect_code 2 "challenge rejects extra args"
 mkdir "$STATE/.signed.old" "$STATE/.challenge.old" "$STATE/.signed.new"
 : > "$STATE/.signed.old/in"
@@ -802,6 +810,13 @@ fresh_nonce; N_LINK="$NONCE"; printf '%s %s\n' "$N_LINK" "$(date +%s)" > "$ROOT/
 rm -f "$(nonce_file "$N_LINK")"; ln -s "$ROOT/linked" "$(nonce_file "$N_LINK")"
 sign_with "$K1" "$N_LINK" /dev/null delete tt; signed_call /dev/null delete tt
 expect_err "défi invalide" "signed refuses a symlinked nonce file"; expect_unchanged "symlinked nonce"
+if [ -L "$(nonce_file "$N_LINK")" ] && [ -f "$ROOT/linked" ]; then ok "  and leaves the link and its target"
+else fail "  and leaves the link and its target"; fi
+rm -f "$(nonce_file "$N_LINK")"
+SEND="$HX"; sign_with "$K1" "$HX" /dev/null delete tt; signed_call /dev/null delete tt; SEND=""
+expect_err "défi invalide" "signed refuses a nonce that is a directory"
+if [ -d "$STATE/nonce.$HX" ]; then ok "  and keeps the directory"; else fail "  and keeps the directory"; fi
+rmdir "$STATE/nonce.$HX"; rm -f "$STATE/nonce.$HY"
 fresh_nonce; rm -f "$(nonce_file "$NONCE")"; sign_with "$K1" "$NONCE" /dev/null delete tt; signed_call /dev/null delete tt
 expect_err "défi inconnu ou expiré" "signed refuses an unknown nonce"; expect_unchanged "missing nonce"
 

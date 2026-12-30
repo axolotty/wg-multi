@@ -599,15 +599,22 @@ nonce_epoch() { # nonce_epoch FILE NONCE
   printf '%s\n' "$t"
 }
 
+# A plain file named nonce.NONCE: the only entries prune_nonces may delete.
+# Anything else (a directory, a link, another name) is left alone, so that
+# a stray entry can neither be removed nor stop challenge.
+is_nonce_file() { # is_nonce_file FILE NAME
+  [[ $2 =~ $NONCE_RE ]] && [ -f "$1" ] && [ ! -L "$1" ]
+}
+
 # Drop expired or malformed nonces, then the oldest until there is room for
 # one more. Ordered by file time (nanoseconds, set by the helper only).
 prune_nonces() {
   local f n t now count=0 drop list
   now="$(date +%s)"
   for f in "$STATE_DIR"/nonce.*; do
-    [ -e "$f" ] || [ -L "$f" ] || continue
     n="${f##*/nonce.}"
-    if [[ $n =~ $NONCE_RE ]] && t="$(nonce_epoch "$f" "$n")" \
+    is_nonce_file "$f" "$n" || continue
+    if t="$(nonce_epoch "$f" "$n")" \
       && [ $((now - 10#$t)) -ge 0 ] && [ $((now - 10#$t)) -le "$NONCE_TTL" ]; then
       count=$((count + 1))
     else
@@ -617,7 +624,7 @@ prune_nonces() {
   drop=$((count - NONCE_MAX + 1))
   [ "$drop" -gt 0 ] || return 0
   list="$(for f in "$STATE_DIR"/nonce.*; do
-    if [ -f "$f" ]; then printf '%s %s\n' "$(stat -f '%Fm' "$f")" "${f##*/nonce.}"; fi
+    if is_nonce_file "$f" "${f##*/nonce.}"; then printf '%s %s\n' "$(stat -f '%Fm' "$f")" "${f##*/nonce.}"; fi
   done | sort -n)" || true
   while [ "$drop" -gt 0 ] && read -r t n; do
     if [[ $n =~ $NONCE_RE ]]; then rm -f "$STATE_DIR/nonce.$n"; fi
@@ -634,7 +641,7 @@ cmd_challenge() {
   # an hour, along with the single nonce file of earlier versions.
   /usr/bin/find "$STATE_DIR" -mindepth 1 -maxdepth 1 \( -name '.signed.*' -o -name '.challenge.*' \) \
     -mmin +60 -exec /bin/rm -rf {} + 2>/dev/null || true
-  rm -f "$STATE_DIR/nonce"
+  if [ -f "$STATE_DIR/nonce" ] && [ ! -L "$STATE_DIR/nonce" ]; then rm -f "$STATE_DIR/nonce"; fi
   prune_nonces
   nonce="$(run_sys /usr/bin/openssl rand -hex 32)" || die 1 "génération du défi impossible"
   [[ $nonce =~ $NONCE_RE ]] || die 1 "génération du défi impossible"
@@ -667,7 +674,7 @@ cmd_challenge() {
 #                 line); for export, rename and delete, of the empty string
 SIGLINE_MAX=512
 cmd_signed() {
-  local nonce="" t="" now age sig="" n size sha a
+  local nonce="" t="" now age sig="" n size sha a f
   prepare_state
   WORK_DIR="$(mktemp -d "$STATE_DIR/.signed.XXXXXX")" || die 1 "dossier temporaire impossible à créer"
   # 1. stdin, buffered in the root-only scratch dir (never in CONF_DIR before
@@ -682,7 +689,12 @@ cmd_signed() {
   #    rename is atomic, so a nonce serves at most once, whatever happens
   #    next. Missing (never issued, used, dropped) or expired is reported
   #    apart from a refused signature: the app asks again, nothing more.
-  mv "$STATE_DIR/nonce.$nonce" "$WORK_DIR/nonce" 2>/dev/null || die 1 "défi inconnu ou expiré"
+  f="$STATE_DIR/nonce.$nonce"
+  if [ -e "$f" ] || [ -L "$f" ]; then
+    # Only a plain file is ever moved: a stray entry stays where it is.
+    is_nonce_file "$f" "$nonce" || die 1 "défi invalide"
+  fi
+  mv "$f" "$WORK_DIR/nonce" 2>/dev/null || die 1 "défi inconnu ou expiré"
   t="$(nonce_epoch "$WORK_DIR/nonce" "$nonce")" || die 1 "défi invalide"
   # Wall clock: a clock change can only make a nonce expire or look future.
   now="$(date +%s)"
