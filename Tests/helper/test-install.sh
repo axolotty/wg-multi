@@ -71,6 +71,10 @@ for t in bash wg wg-quick wireguard-go; do
 done
 expect "only the four tools in bin/" [ "$(ls -A "$LIB/bin" | tr '\n' ' ')" = "bash wg wg-quick wireguard-go " ]
 expect "helper mode 755" [ "$(mode_of "$H")" = 755 ]
+# The app compares this copy with its own install.sh (modified-app check).
+expect "installer copies itself unchanged" cmp -s "$INSTALL" "$LIB/install.sh"
+expect "installer copy mode 644" [ "$(mode_of "$LIB/install.sh")" = 644 ]
+expect "installer copy is a plain file" sh -c '[ -f "$1" ] && [ ! -L "$1" ]' _ "$LIB/install.sh"
 expect "wg-multi dir mode 755" [ "$(mode_of "$LIB")" = 755 ]
 expect "bin dir mode 755" [ "$(mode_of "$LIB/bin")" = 755 ]
 expect "libexec mode 755" [ "$(mode_of "$PREFIX/libexec")" = 755 ]

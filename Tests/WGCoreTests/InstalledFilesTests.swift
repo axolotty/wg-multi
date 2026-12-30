@@ -39,6 +39,13 @@ private let v124 = SemVer("1.2.4")
     #expect(InstalledFiles.state(differing: ["helper"], installedVersion: nil, appVersion: SemVer("0.0.0")) == .modified)
 }
 
+@Test func theInstallerIsComparedToo() {
+    #expect(InstalledFiles.comparedFiles(installDir: "/i", helper: "/a/helper", installScript: "/a/install.sh",
+                                         tools: "/a/tools", toolNames: ["wg"])
+        == (installed: ["helper": "/i/helper", "install.sh": "/i/install.sh", "wg": "/i/bin/wg"],
+            bundled: ["helper": "/a/helper", "install.sh": "/a/install.sh", "wg": "/a/tools/wg"]))
+}
+
 @Test func stampIsOneVersionLine() {
     #expect(InstalledFiles.stampVersion(Data("1.2.3\n".utf8)) == v123)
     #expect(InstalledFiles.stampVersion(Data("1.2.3".utf8)) == v123)

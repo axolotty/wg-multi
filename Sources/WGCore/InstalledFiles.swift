@@ -33,6 +33,22 @@ public enum InstalledFiles: Equatable, Sendable {
         return app > installed
     }
 
+    /// The files compared, by name: the helper, the installer (install.sh
+    /// keeps a copy of itself in the tree) and the tools.
+    public static func comparedFiles(installDir: String, helper: String, installScript: String,
+                                     tools: String, toolNames: [String])
+        -> (installed: [String: String], bundled: [String: String]) {
+        var installed = ["helper": installDir + "/helper", installScriptName: installDir + "/" + installScriptName]
+        var bundled = ["helper": helper, installScriptName: installScript]
+        for t in toolNames {
+            installed[t] = installDir + "/bin/" + t
+            bundled[t] = tools + "/" + t
+        }
+        return (installed, bundled)
+    }
+
+    public static let installScriptName = "install.sh"
+
     /// The version in an app-version stamp: one MAJOR.MINOR.PATCH line, nothing else.
     public static func stampVersion(_ data: Data?) -> SemVer? {
         guard let data, data.count <= 64, var text = String(data: data, encoding: .utf8) else { return nil }

@@ -144,13 +144,9 @@ final class TunnelStore: ObservableObject {
             offerHelperUpdate(launchOffer.record(files: .current))
             return
         }
-        var installed = ["helper": Self.installDir + "/helper"]
-        var bundled = ["helper": r.helper]
-        for t in Self.toolNames {
-            installed[t] = Self.installDir + "/bin/" + t
-            bundled[t] = r.tools + "/" + t
-        }
-        let (i, b) = (installed, bundled)
+        let (i, b) = InstalledFiles.comparedFiles(installDir: Self.installDir, helper: r.helper,
+                                                  installScript: r.installScript, tools: r.tools,
+                                                  toolNames: Self.toolNames)
         let appVersion = Self.appVersion
         Task {
             installedFiles = await Task.detached {

@@ -9,8 +9,10 @@
 # its Touch ID keyid, challenge and signed commands.
 # APP_VERSION (MAJOR.MINOR.PATCH) is the version of the app installing; it is
 # kept in the tree as app-version (root-owned, 644). The app compares it with
-# its own: same version but files that differ from the installed ones means
-# the app was modified after this install, not updated.
+# its own: files that differ from the installed ones while the app is not
+# newer means the app was modified after this install, not updated. For the
+# same check, the installer keeps a copy of itself in the tree (install.sh,
+# 644), compared like the helper and the tools.
 #
 # Exit codes: 0 ok, 1 failure, 2 usage or invalid user, 3 untrusted source.
 # Must stay compatible with the system bash 3.2.
@@ -128,6 +130,8 @@ main() {
   [[ $helper =~ $PATH_RE ]] || die 1 "chemin d'installation non pris en charge : $helper"
 
   check_source "$src_helper"
+  # The script running: "/bin/bash -p PATH ...", as the app calls it.
+  check_source "$0"
   if [ -L "$src_tools" ]; then die 3 "dossier non fiable (lien symbolique) : $src_tools"; fi
   [ -d "$src_tools" ] || die 1 "app incomplète, retélécharge-la (manquant : $src_tools)"
   for t in $TOOLS; do check_source "$src_tools/$t"; done
@@ -151,13 +155,15 @@ main() {
   new="$WORK/new"
   /bin/mkdir -p "$new/bin" || die 1 "création impossible : $new/bin"
   copy_in "$src_helper" "$new/helper"
+  copy_in "$0" "$new/install.sh"
+  /bin/chmod 644 "$new/install.sh"
   for t in $TOOLS; do copy_in "$src_tools/$t" "$new/bin/$t"; done
   if [ -n "$app_version" ]; then
     printf '%s\n' "$app_version" > "$new/app-version" || die 1 "création impossible : $new/app-version"
     /bin/chmod 644 "$new/app-version"
     own "$new/app-version"
   fi
-  own "$new" "$new/helper" "$new/bin" "$new"/bin/*
+  own "$new" "$new/helper" "$new/install.sh" "$new/bin" "$new"/bin/*
   /bin/chmod 755 "$new" "$new/bin"
 
   # sudoers rule, written where sudo ignores it (name contains a dot) and
