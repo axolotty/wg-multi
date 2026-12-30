@@ -209,6 +209,61 @@ run up h1
 if printf '%s' "$ERR" | grep -q 'PostUp' && printf '%s' "$ERR" | grep -q 'ligne 3'; then ok "refusal names key and line"
 else fail "refusal names key and line" "err=[$ERR]"; fi
 
+# --- control bytes and line endings -----------------------------------------
+# bash 3.2 (the helper) truncates a line at a NUL byte, bash 5 (wg-quick)
+# drops the NUL and keeps the rest: "\0PostUp = x" was empty for the
+# whitelist and a hook for wg-quick. Every reader refuses control bytes.
+write_raw() { printf "$2" > "$CONF/$1.conf"; chmod 600 "$CONF/$1.conf"; }
+expect_ctrl_refused() { # expect_ctrl_refused NAME DESC
+  : > "$LOG"
+  run up "$1"; expect_code 1 "up refuses $2"
+  if printf '%s' "$ERR" | grep -q 'caractère de contrôle'; then ok "  $2: refusal is explained"
+  else fail "  $2: refusal is explained" "err=[$ERR]"; fi
+  run down "$1"; expect_code 1 "  down refuses $2"
+  expect_no_wgquick "  no wg-quick for $2"
+  run show "$1"; expect_code 1 "  show refuses $2"
+  [ -z "$OUT" ] && ok "  show prints nothing for $2" || fail "  show prints nothing for $2" "out=[$OUT]"
+  run export "$1"; expect_code 1 "  export refuses $2"
+  [ -z "$OUT" ] && ok "  export prints nothing for $2" || fail "  export prints nothing for $2" "out=[$OUT]"
+  cp "$CONF/$1.conf" "$ROOT/ctrl.in"
+  run_stdin "$ROOT/ctrl.in" import "$1-i"; expect_code 1 "  import refuses $2"
+  [ -e "$CONF/$1-i.conf" ] && fail "  refused import leaves no file ($2)" || ok "  refused import leaves no file ($2)"
+  run_stdin "$ROOT/ctrl.in" replace a; expect_code 1 "  replace refuses $2"
+}
+write_raw nul0 '[Interface]\nPrivateKey = k\n\000PostUp = touch /tmp/x\n'
+expect_ctrl_refused nul0 "a NUL at line start"
+write_raw nul1 '[Interface]\nPrivateKey = k\000PostUp = touch /tmp/x\n'
+expect_ctrl_refused nul1 "a NUL mid-line"
+write_raw nul2 '[Interface]\nPrivateKey = k\n# x\000\nPostUp = touch /tmp/x\n'
+expect_ctrl_refused nul2 "a NUL in a comment"
+i=0
+for b in '\001' '\010' '\013' '\014' '\016' '\033' '\037' '\177'; do
+  i=$((i + 1))
+  write_raw "ct$i" "[Interface]\nPrivateKey = k\nAddress = 10.0.0.1/32$b\n"
+  : > "$LOG"
+  run up "ct$i"; expect_code 1 "up refuses control byte $b"
+  expect_no_wgquick "  no wg-quick for control byte $b"
+  run export "ct$i"; expect_code 1 "  export refuses control byte $b"
+done
+write_raw crlf '[Interface]\r\nPrivateKey = k\r\nAddress = 10.0.0.1/32 \r\n\r\n[Peer]\r\nPublicKey = p\r\n'
+: > "$LOG"
+run up crlf; expect_code 0 "up accepts CRLF line endings"
+if [ "$(cat "$WGQ.conf" 2>/dev/null)" = "$(printf '[Interface]\nPrivateKey = k\nAddress = 10.0.0.1/32\n[Peer]\nPublicKey = p')" ]; then
+  ok "  the copy has no CR"; else fail "  the copy has no CR" "got=[$(od -c "$WGQ.conf" 2>/dev/null)]"; fi
+run export crlf
+if [ "$CODE" = 0 ] && [ "$OUT" = "$(cat "$CONF/crlf.conf")" ]; then ok "  export prints a CRLF conf as it is"
+else fail "  export prints a CRLF conf as it is" "code=$CODE err=[$ERR]"; fi
+write_raw cr '[Interface]\nPrivateKey = k\rPostUp = touch /tmp/x\n'
+run up cr; expect_code 1 "up refuses a CR inside a line"
+write_raw tab '[Interface]\n\tPrivateKey\t=\tk\t\n'
+run up tab; expect_code 0 "up accepts tabs"
+write_raw utf8 '# caf\303\251 \342\200\250 \342\234\223\n[Interface]\nPrivateKey = k # cl\303\251 \343\201\202\n'
+run up utf8; expect_code 0 "up accepts UTF-8 in comments"
+run export utf8
+if [ "$CODE" = 0 ] && [ "$OUT" = "$(cat "$CONF/utf8.conf")" ]; then ok "  export prints UTF-8 comments"
+else fail "  export prints UTF-8 comments" "code=$CODE err=[$ERR]"; fi
+rm -f "$CONF"/nul?.conf "$CONF"/ct?.conf "$CONF"/{crlf,cr,tab,utf8}.conf
+
 # --- import -----------------------------------------------------------------
 printf '%s\n' "$GOOD_CONF" > "$ROOT/good.in"
 printf '[Interface]\nPrivateKey = k\n  postup = touch /tmp/x\n' > "$ROOT/bad.in"

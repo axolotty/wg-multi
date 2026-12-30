@@ -120,6 +120,9 @@
 "helper.conf_section" = "configurazione rifiutata: sezione vietata “%@” alla riga %@";
 "helper.conf_outside" = "configurazione rifiutata: chiave fuori da una sezione alla riga %@";
 "helper.conf_key" = "configurazione rifiutata: chiave vietata “%@” alla riga %@";
+"helper.conf_unreadable" = "configurazione illeggibile";
+"helper.conf_control" = "configurazione rifiutata: carattere di controllo vietato";
+"helper.conf_control_line" = "configurazione rifiutata: carattere di controllo vietato alla riga %@";
 "helper.conf_copy" = "impossibile copiare la configurazione";
 "helper.wg_quick_failed" = "wg-quick %@ non riuscito per “%@”";
 "helper.interface_skipped" = "interfaccia %@ (%@) illeggibile, ignorata";

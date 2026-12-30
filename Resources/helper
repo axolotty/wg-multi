@@ -188,6 +188,19 @@ cmd_show() {
   printf '%s' "$CONF_PUBLIC"
 }
 
+# Control bytes (all but tab, LF and CR) are refused in every configuration
+# the helper reads. bash 3.2, which runs the helper, cuts a line at a NUL,
+# while bash 5, which runs wg-quick, drops the NUL and keeps the rest: a
+# "\0PostUp = ..." line would be empty for the whitelist and a hook for
+# wg-quick. tr works on bytes (LC_ALL=C), NUL included.
+check_bytes() { # check_bytes FILE
+  local size kept
+  size="$(stat -f '%z' "$1")" || die 1 "configuration illisible"
+  kept="$(tr -d '\000-\010\013\014\016-\037\177' < "$1" | wc -c)" || die 1 "configuration illisible"
+  kept="${kept//[!0-9]/}"
+  [ "$kept" = "$size" ] || die 1 "configuration refusée : caractère de contrôle interdit"
+}
+
 # Whitelist check, same rules as WGConfig.parse in the app: sections
 # [Interface]/[Peer] (any case, no inner padding), keys compared without case
 # and without whitespace around "=", "#" starts a comment. Anything else is
@@ -205,12 +218,17 @@ check_conf() { # check_conf FILE
   CONF_HAS_KEY=0
   CONF_CANON=""
   CONF_PUBLIC=""
+  check_bytes "$1"
   while IFS= read -r line || [ -n "$line" ]; do
     n=$((n + 1))
     line="${line%%#*}"
     trim "$line"
     line="$REPLY"
     [ -n "$line" ] || continue
+    # A CR is accepted at the end of a line (CRLF files) only.
+    case "$line" in
+      *$'\r'*) die 1 "configuration refusée : caractère de contrôle interdit ligne $n" ;;
+    esac
     case "$line" in
       \[*)
         case "$line" in
@@ -397,10 +415,12 @@ do_import() {
 
 # export NAME: the full configuration, private keys included. No whitelist
 # check, so that the editor can open a hand-placed file and fix it; replace
-# validates on save, and up/down refuse it meanwhile.
+# validates on save, and up/down refuse it meanwhile. Control bytes are
+# refused, so that the editor never shows less than the file holds.
 do_export() {
   local f line
   f="$(require_conf "$1")"
+  check_bytes "$f"
   while IFS= read -r line || [ -n "$line" ]; do
     printf '%s\n' "$line"
   done < "$f"
