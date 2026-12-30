@@ -344,3 +344,6 @@
 
 /* down refused: the configuration changed */
 "helper.down_refused" = "已拒绝关闭“%@”：其配置已更改，不再通过检查";
+
+/* Review follow-up: modified gate text, relaunch waiting for an action */
+"gate.text.modified" = "自安装以来，WG-Multi 的文件与已安装辅助程序的文件不同，因此此操作已被阻止。请从官方页面重新安装 WG-Multi，或更新辅助程序（会先显示警告）。";

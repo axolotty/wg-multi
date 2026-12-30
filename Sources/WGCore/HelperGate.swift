@@ -12,7 +12,9 @@ public enum HelperGate {
     /// one of the menu: the warning of `.modified` included).
     public static func blocker(_ files: InstalledFiles) -> InstalledFiles.Prompt? {
         guard files != .current else { return nil }
-        return InstalledFiles.Prompt(title: L10n.tr("gate.title"), text: L10n.tr("gate.text"),
+        // Modified files are not an older helper: say what was found.
+        let text = files == .modified ? L10n.tr("gate.text.modified") : L10n.tr("gate.text")
+        return InstalledFiles.Prompt(title: L10n.tr("gate.title"), text: text,
                                      buttons: [L10n.tr("gate.update"), L10n.tr("common.cancel")])
     }
 

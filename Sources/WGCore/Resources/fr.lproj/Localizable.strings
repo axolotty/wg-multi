@@ -344,3 +344,6 @@
 
 /* down refused: the configuration changed */
 "helper.down_refused" = "désactivation de « %@ » refusée : sa configuration a changé et ne passe plus la vérification";
+
+/* Review follow-up: modified gate text, relaunch waiting for an action */
+"gate.text.modified" = "Les fichiers de WG-Multi diffèrent de ceux de l'assistant installé depuis son installation : cette action est bloquée. Réinstalle WG-Multi depuis la page officielle, ou mets à jour l'assistant (un avertissement suit).";

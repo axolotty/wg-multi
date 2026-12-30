@@ -344,3 +344,6 @@
 
 /* down refused: the configuration changed */
 "helper.down_refused" = "「%@」のオフを拒否しました：構成が変更され、チェックに通らなくなっています";
+
+/* Review follow-up: modified gate text, relaunch waiting for an action */
+"gate.text.modified" = "インストール後にWG-Multiのファイルがインストール済みヘルパーのものと異なっているため、この操作はブロックされています。公式ページからWG-Multiを再インストールするか、ヘルパーをアップデートしてください（先に警告が表示されます）。";

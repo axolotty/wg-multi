@@ -344,3 +344,6 @@
 
 /* down refused: the configuration changed */
 "helper.down_refused" = "Ausschalten von „%@“ abgelehnt: Die Konfiguration wurde geändert und besteht die Prüfung nicht mehr";
+
+/* Review follow-up: modified gate text, relaunch waiting for an action */
+"gate.text.modified" = "Die Dateien von WG-Multi unterscheiden sich seit der Installation von denen des installierten Hilfsprogramms, daher ist diese Aktion gesperrt. Installiere WG-Multi von der offiziellen Seite neu oder aktualisiere das Hilfsprogramm (zuerst erscheint eine Warnung).";

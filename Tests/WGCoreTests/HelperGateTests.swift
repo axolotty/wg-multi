@@ -10,7 +10,7 @@ import Testing
     for state in [InstalledFiles.outdated, .modified] {
         let p = try #require(HelperGate.blocker(state))
         #expect(p.title == "Mets d'abord à jour l'assistant")
-        #expect(p.text.contains("ne prend pas en charge cette action"))
+        #expect(p.text.contains(state == .outdated ? "ne prend pas en charge cette action" : "cette action est bloquée"))
         #expect(p.buttons == ["Mettre à jour l'assistant…", "Annuler"])
     }
     // The first button starts the update; Escape and Cancel do not.
@@ -87,4 +87,14 @@ import Testing
             }
         }
     }
+}
+
+@Test(.fr) func modifiedFilesGetTheirOwnGateText() throws {
+    let outdated = try #require(HelperGate.blocker(.outdated))
+    let modified = try #require(HelperGate.blocker(.modified))
+    #expect(modified.title == outdated.title)
+    #expect(modified.text != outdated.text)
+    #expect(modified.text.contains("diffèrent"))
+    #expect(!modified.text.contains("version précédente"))
+    #expect(modified.buttons == outdated.buttons)
 }
