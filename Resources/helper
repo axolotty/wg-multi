@@ -19,7 +19,7 @@ IFS=$' \t\n'
 # and the helper's own paths are all absolute.
 cd /
 
-VERSION="1"
+VERSION="2"
 BASE="/usr/local/libexec/wg-multi"
 CONF_DIR="/etc/wireguard"
 RUN_DIR="/var/run/wireguard"

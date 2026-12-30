@@ -982,6 +982,10 @@ run version
 SHA="$(shasum -a 256 "$BASE/helper" | awk '{print $1}')"
 if [ "$CODE" = 0 ] && printf '%s' "$OUT" | grep -Eq "^[^[:space:]]+	$SHA\$"; then ok "version prints VERSION<TAB>sha256"
 else fail "version prints VERSION<TAB>sha256" "code=$CODE out=[$OUT] sha=$SHA"; fi
+# Version 2: import and replace take the SHA-256, sudoers has keyid. The app
+# blocks those actions while an older helper is installed.
+if [ "${OUT%%	*}" = 2 ]; then ok "helper protocol version is 2"
+else fail "helper protocol version is 2" "out=[$OUT]"; fi
 
 # --- trust check ------------------------------------------------------------
 trust_case() { # trust_case PATH MODE DESC
