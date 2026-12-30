@@ -341,3 +341,6 @@
 /* Values starting with a dash */
 "config.error.leading_dash" = "Línea %lld: no se permite un valor que empiece por “-”.";
 "helper.conf_dash" = "configuración rechazada: valor que empieza por “-” en la línea %@";
+
+/* down refused: the configuration changed */
+"helper.down_refused" = "desactivación de “%@” rechazada: su configuración ha cambiado y ya no pasa la comprobación";

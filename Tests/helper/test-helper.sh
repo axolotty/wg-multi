@@ -315,6 +315,22 @@ for v in 'Address = -alias' 'Address = 10.0.0.2/32, -6' 'Address = 10.0.0.2/32 -
 done
 write_raw dashok '[Interface]\nPrivateKey = -k\nAddress = fd00::1-2/128\n[Peer]\nPublicKey = -p\nEndpoint = vpn-1.example.com:51820\n'
 run up dashok; expect_code 0 "up accepts a dash inside a word and in other keys"
+# down of a tunnel whose configuration no longer passes (changed by hand
+# while it was up): a first line says why down is refused, the next names
+# the bad line.
+write_raw dn1 '[Interface]\nPrivateKey = k\nPostUp = touch /tmp/x\n'
+write_raw dn2 '[Interface]\nPrivateKey = k\n# x\000\n'
+: > "$LOG"
+for t in "dn1:clé interdite « PostUp » ligne 3" "dn2:caractère de contrôle interdit ligne 3"; do
+  run down "${t%%:*}"; expect_code 1 "down refuses ${t%%:*}"
+  first="$(printf '%s\n' "$ERR" | head -1)"
+  if [ "$first" = "wg-multi : désactivation de « ${t%%:*} » refusée : sa configuration a changé et ne passe plus la vérification" ] \
+    && printf '%s\n' "$ERR" | sed -n 2p | grep -qF "${t#*:}"; then ok "  down of ${t%%:*} explains and names the line"
+  else fail "  down of ${t%%:*} explains and names the line" "err=[$ERR]"; fi
+done
+run up dn1
+if [ "$(printf '%s\n' "$ERR" | wc -l | tr -d ' ')" = 1 ]; then ok "  up keeps a one-line refusal"; else fail "  up keeps a one-line refusal" "err=[$ERR]"; fi
+expect_no_wgquick "  no wg-quick for a refused down"
 write_raw crlf '[Interface]\r\nPrivateKey = k\r\nAddress = 10.0.0.1/32 \r\n\r\n[Peer]\r\nPublicKey = p\r\n'
 : > "$LOG"
 run up crlf; expect_code 0 "up accepts CRLF line endings"

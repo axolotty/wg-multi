@@ -341,3 +341,6 @@
 /* Values starting with a dash */
 "config.error.leading_dash" = "第 %lld 行：不允许以“-”开头的值。";
 "helper.conf_dash" = "配置被拒绝：第 %@ 行有以“-”开头的值";
+
+/* down refused: the configuration changed */
+"helper.down_refused" = "已拒绝关闭“%@”：其配置已更改，不再通过检查";

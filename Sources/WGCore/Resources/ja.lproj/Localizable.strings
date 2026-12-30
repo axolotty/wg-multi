@@ -341,3 +341,6 @@
 /* Values starting with a dash */
 "config.error.leading_dash" = "%lld行目：「-」で始まる値は使用できません。";
 "helper.conf_dash" = "構成を拒否しました：%@行目に「-」で始まる値があります";
+
+/* down refused: the configuration changed */
+"helper.down_refused" = "「%@」のオフを拒否しました：構成が変更され、チェックに通らなくなっています";

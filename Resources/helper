@@ -60,9 +60,12 @@ NONCE_RE='^[0-9a-f]{64}$'
 # SHA-256 of a configuration, in lowercase hex, as the app computed it.
 SHA_RE='^[0-9a-f]{64}$'
 
+# DIE_CONTEXT, when set, is printed as a line of its own before the message.
+DIE_CONTEXT=""
 die() { # die CODE MESSAGE
   local code="$1"
   shift
+  if [ -n "$DIE_CONTEXT" ]; then printf 'wg-multi : %s\n' "$DIE_CONTEXT" >&2; fi
   printf 'wg-multi : %s\n' "$*" >&2
   exit "$code"
 }
@@ -203,11 +206,18 @@ cmd_show() {
 # "\0PostUp = ..." line would be empty for the whitelist and a hook for
 # wg-quick. tr works on bytes (LC_ALL=C), NUL included.
 check_bytes() { # check_bytes FILE
-  local size kept
+  local size kept n
   size="$(stat -f '%z' "$1")" || die 1 "configuration illisible"
   kept="$(tr -d '\000-\010\013\014\016-\037\177' < "$1" | wc -c)" || die 1 "configuration illisible"
   kept="${kept//[!0-9]/}"
-  [ "$kept" = "$size" ] || die 1 "configuration refusée : caractère de contrôle interdit"
+  [ "$kept" = "$size" ] && return 0
+  # The line of the first one (LF only ends a line), as the app reports it.
+  # awk reads all of od's output: an early exit would fail the pipeline.
+  n="$(od -An -v -tu1 < "$1" | awk '{ for (i = 1; i <= NF; i++) { b = $i + 0
+      if (b == 10) l++; else if (!f && ((b < 32 && b != 9 && b != 13) || b == 127)) f = l + 1 } }
+      END { if (f) print f }')" || n=""
+  if [[ $n =~ ^[0-9]+$ ]]; then die 1 "configuration refusée : caractère de contrôle interdit ligne $n"; fi
+  die 1 "configuration refusée : caractère de contrôle interdit"
 }
 
 # Whitelist check, same rules as WGConfig.parse in the app: sections
@@ -338,7 +348,13 @@ run_clean() { /usr/bin/env -i PATH="$TOOLS_PATH" "$@"; }
 cmd_updown() { # cmd_updown up|down NAME
   local f copy
   f="$(require_conf "$2")"
+  # A tunnel up with a configuration changed since cannot go down through the
+  # app: say so before the reason (which names the line).
+  if [ "$1" = down ]; then
+    DIE_CONTEXT="désactivation de « $2 » refusée : sa configuration a changé et ne passe plus la vérification"
+  fi
   check_conf "$f"
+  DIE_CONTEXT=""
   require_tool wg-quick
   WORK_DIR="$(mktemp -d "$CONF_DIR/.updown.XXXXXX")" || die 1 "dossier temporaire impossible à créer"
   chmod 700 "$WORK_DIR"

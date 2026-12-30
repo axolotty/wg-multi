@@ -341,3 +341,6 @@
 /* Values starting with a dash */
 "config.error.leading_dash" = "Riga %lld: un valore che inizia con “-” non è consentito.";
 "helper.conf_dash" = "configurazione rifiutata: valore che inizia con “-” alla riga %@";
+
+/* down refused: the configuration changed */
+"helper.down_refused" = "disattivazione di “%@” rifiutata: la sua configurazione è cambiata e non supera più il controllo";

@@ -341,3 +341,6 @@
 /* Values starting with a dash */
 "config.error.leading_dash" = "Zeile %lld: Ein Wert, der mit „-“ beginnt, ist unzulässig.";
 "helper.conf_dash" = "Konfiguration abgelehnt: Wert, der mit „-“ beginnt, in Zeile %@";
+
+/* down refused: the configuration changed */
+"helper.down_refused" = "Ausschalten von „%@“ abgelehnt: Die Konfiguration wurde geändert und besteht die Prüfung nicht mehr";

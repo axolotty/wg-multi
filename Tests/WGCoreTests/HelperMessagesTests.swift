@@ -122,3 +122,12 @@ private let ambiguous: [String: String] = [
     }
     #expect(seen == Set(ambiguous.keys))
 }
+
+// down of a tunnel whose configuration changed: two lines, both translated.
+@Test(.en) func refusedDownExplainsThenNamesTheLine() {
+    let err = "wg-multi : désactivation de « vpn » refusée : sa configuration a changé et ne passe plus la vérification\n"
+        + "wg-multi : configuration refusée : clé interdite « PostUp » ligne 3"
+    #expect(MenuModel.errorText(for: HelperError.failed(err))
+        == "wg-multi : turning off “vpn” refused: its configuration has changed and no longer passes the check\n"
+        + "wg-multi : configuration refused: forbidden key “PostUp” on line 3")
+}
