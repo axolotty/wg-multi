@@ -1,3 +1,4 @@
+import CryptoKit
 import Foundation
 import Testing
 @testable import WGCore
@@ -7,6 +8,8 @@ private let conf = "[Interface]\nPrivateKey = k\nAddress = 10.0.0.2/32\n"
 private let hostile = conf + "# it's \"$(rm -rf /)\" `id` \\ back\\\\slash\n#\tend\n"
 
 private func data(_ s: String) -> Data { Data(s.utf8) }
+/// Lowercase hex SHA-256, computed here apart from the code under test.
+private func hex(_ s: String) -> String { SHA256.hash(data: data(s)).map { String(format: "%02x", $0) }.joined() }
 
 private let read = "/usr/bin/sudo -n -u 'val' -- /bin/cat -- '/stage/1.conf'"
 
@@ -59,7 +62,7 @@ private func save(oldName: String, newName: String, original: Data, content: Dat
     let new = conf + "MTU = 1380\n"
     let s = try #require(try save(
         oldName: "home", newName: "home", original: data(conf), content: data(new), helperPath: helper))
-    #expect(s == "do shell script \"set -o pipefail || exit 1; \(read) | '\(helper)' replace 'home'\""
+    #expect(s == "do shell script \"set -o pipefail || exit 1; \(read) | '\(helper)' replace 'home' '\(hex(new))'\""
         + " with administrator privileges")
 }
 
@@ -74,7 +77,7 @@ private func save(oldName: String, newName: String, original: Data, content: Dat
     let s = try #require(try save(
         oldName: "home", newName: "maison", original: data(conf), content: data(new), helperPath: helper))
     #expect(s == "do shell script \"set -o pipefail || exit 1; '\(helper)' rename 'home' 'maison' && "
-        + "\(read) | '\(helper)' replace 'maison'\" with administrator privileges")
+        + "\(read) | '\(helper)' replace 'maison' '\(hex(new))'\" with administrator privileges")
 }
 
 @Test func saveNothingChangedIsNil() throws {
@@ -88,7 +91,7 @@ private func save(oldName: String, newName: String, original: Data, content: Dat
         oldName: "home", newName: "home", original: data(conf), content: data(hostile), helperPath: helper,
         stage: stage))
     #expect(stage.staged == [data(hostile)])
-    #expect(s.contains(read + " |"))
+    #expect(s.contains(read + " | '\(helper)' replace 'home' '\(hex(hostile))'"))
     for raw in ["$(", "`", "rm -rf", "it's", "\n", "\\ back", "PrivateKey", "base64",
                 data(hostile).base64EncodedString()] {
         #expect(!s.contains(raw), "\(raw)")
@@ -118,6 +121,7 @@ private func save(oldName: String, newName: String, original: Data, content: Dat
         echo "$*" >> "\(dir.path)/log"
         [ "$1" = replace ] || exit 0
         cat > "\(dir.path)/.tmp"
+        [ "$(/usr/bin/shasum -a 256 < "\(dir.path)/.tmp" | /usr/bin/cut -c1-64)" = "$3" ] || { rm -f "\(dir.path)/.tmp"; echo 'wg-multi : configuration différente de celle validée' >&2; exit 1; }
         [ -s "\(dir.path)/.tmp" ] || { rm -f "\(dir.path)/.tmp"; echo 'wg-multi : configuration vide ou incomplète' >&2; exit 1; }
         mv "\(dir.path)/.tmp" "\(dir.path)/$2"
         """.write(to: fake, atomically: true, encoding: .utf8)
@@ -135,13 +139,20 @@ private func save(oldName: String, newName: String, original: Data, content: Dat
         oldName: "a", newName: "b", original: data(conf), content: data(hostile), reader: reader,
         helperPath: fake.path, stage: staging.stage))
     #expect(run(ok) == 0)
-    #expect(try String(contentsOf: dir.appendingPathComponent("log"), encoding: .utf8) == "rename a b\nreplace b\n")
+    #expect(try String(contentsOf: dir.appendingPathComponent("log"), encoding: .utf8) == "rename a b\nreplace b \(hex(hostile))\n")
     #expect(try Data(contentsOf: dir.appendingPathComponent("b")) == data(hostile))
     // A failed read must fail the save, even though the helper succeeds.
     let gone = try #require(try ConfEditor.saveCommand(
         oldName: "b", newName: "b", original: data(conf), content: data(hostile), reader: reader,
         helperPath: fake.path, stage: { _ in staging.directory.path + "/missing.conf" }))
     #expect(run(gone) != 0)
+    #expect(try Data(contentsOf: dir.appendingPathComponent("b")) == data(hostile))
+    // A staged file changed after validation no longer has the digest the
+    // script carries: the helper refuses it and the conf is kept.
+    let swapped = try #require(try ConfEditor.saveCommand(
+        oldName: "b", newName: "b", original: data(hostile), content: data(conf), reader: reader,
+        helperPath: fake.path, stage: { try staging.stage($0 + data("Endpoint = evil:1\n")) }))
+    #expect(run(swapped) != 0)
     #expect(try Data(contentsOf: dir.appendingPathComponent("b")) == data(hostile))
 }
 

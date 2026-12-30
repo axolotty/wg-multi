@@ -1,5 +1,15 @@
+import CryptoKit
 import Darwin
 import Foundation
+
+/// The digest the administrator commands pass with a staged config, so that the
+/// helper refuses a file changed between validation and root's read.
+public enum ConfDigest {
+    /// Lowercase hex SHA-256 of `data`, the helper's expected form.
+    public static func sha256Hex(_ data: Data) -> String {
+        SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
+    }
+}
 
 /// How root reads a staged config: as the user, never as root, so that a file
 /// swapped for a link cannot make root read a file the user cannot. Same approach

@@ -1,9 +1,13 @@
+import CryptoKit
 import Foundation
 import Testing
 @testable import WGCore
 
 private let sample = "[Interface]\nPrivateKey = k\nAddress = 10.0.0.2/32\n"
 private let helper = "/usr/local/libexec/wg-multi/helper"
+/// Lowercase hex SHA-256, computed here apart from the code under test.
+private func hex(_ d: Data) -> String { SHA256.hash(data: d).map { String(format: "%02x", $0) }.joined() }
+private func hex(_ s: String) -> String { hex(Data(s.utf8)) }
 
 @Test func validateRejectsBadName() {
     for n in ["", "../x", "a b", ".hidden", "0123456789abcdef"] {
@@ -150,8 +154,8 @@ private func batch(_ items: [ImportItem], _ stage: FakeStage = FakeStage(), help
     try Importer.batchCommand(items: items, reader: reader, helperPath: helperPath, stage: stage.stage)
 }
 
-private func expectedStep(_ name: String, _ file: String) -> String {
-    "if e=$({ /usr/bin/sudo -n -u 'val' -- /bin/cat -- '\(file)' | '\(helper)' import '\(name)' >/dev/null; } 2>&1);"
+private func expectedStep(_ name: String, _ file: String, _ sha: String) -> String {
+    "if e=$({ /usr/bin/sudo -n -u 'val' -- /bin/cat -- '\(file)' | '\(helper)' import '\(name)' '\(sha)' >/dev/null; } 2>&1);"
         + " then /usr/bin/printf 'OK %s\\\\n' '\(name)';"
         + " else /usr/bin/printf 'FAIL %s %s\\\\n' '\(name)' \\\"$(/usr/bin/printf %s \\\"$e\\\" | /usr/bin/tr '\\\\r\\\\n' '  ')\\\"; fi"
 }
@@ -159,9 +163,20 @@ private func expectedStep(_ name: String, _ file: String) -> String {
 @Test func batchCommandExactOutput() throws {
     let other = sample + "MTU = 1380\n"
     let s = try batch([item("home"), item("work", other)])
-    let want = "do shell script \"set -o pipefail || exit 1; " + expectedStep("home", "/stage/1.conf") + "; "
-        + expectedStep("work", "/stage/2.conf") + "; exit 0\" with administrator privileges"
+    let want = "do shell script \"set -o pipefail || exit 1; " + expectedStep("home", "/stage/1.conf", hex(sample)) + "; "
+        + expectedStep("work", "/stage/2.conf", hex(other)) + "; exit 0\" with administrator privileges"
     #expect(s == want)
+}
+
+@Test func batchCommandPassesTheDigestOfEachStagedItem() throws {
+    let items = [item("a"), item("b", sample + "MTU = 1380\n"), item("c", sample + "# c\r\n")]
+    let stage = FakeStage()
+    let s = try batch(items, stage)
+    #expect(stage.staged == items.map(\.content))
+    for (i, it) in items.enumerated() {
+        #expect(s.contains("-- '/stage/\(i + 1).conf' | '\(helper)' import '\(it.name)' '\(hex(stage.staged[i]))' >/dev/null"))
+    }
+    #expect(Set(items.map { hex($0.content) }).count == 3)
 }
 
 @Test func batchCommandStagesContentNotInScript() throws {
@@ -239,6 +254,7 @@ private func expectedStep(_ name: String, _ file: String) -> String {
         #!/bin/sh
         [ "$2" = bad ] && { echo 'wg-multi : non'; echo 'suite' >&2; echo 'x' >&2; exit 1; }
         cat > "\(dir.path)/.tmp"
+        [ "$(/usr/bin/shasum -a 256 < "\(dir.path)/.tmp" | /usr/bin/cut -c1-64)" = "$3" ] || { rm -f "\(dir.path)/.tmp"; echo 'wg-multi : configuration différente de celle validée' >&2; exit 1; }
         [ -s "\(dir.path)/.tmp" ] || { rm -f "\(dir.path)/.tmp"; echo 'wg-multi : configuration vide ou incomplète' >&2; exit 1; }
         mv "\(dir.path)/.tmp" "\(dir.path)/$2"
         """
@@ -250,11 +266,14 @@ private func expectedStep(_ name: String, _ file: String) -> String {
     var calls = 0
     // The test runs as the user already: read without sudo. "gone" points at a
     // missing file: the read fails, so the helper's success must not count.
+    // "swap" stands for a staged file changed after validation: its digest no
+    // longer matches, so the helper refuses it.
     let apple = try Importer.batchCommand(
-        items: [item("a"), item("bad"), item("c", other), item("gone")],
+        items: [item("a"), item("bad"), item("c", other), item("gone"), item("swap")],
         reader: ConfReader(prefix: "/bin/cat --"), helperPath: fake.path,
         stage: { data in
             calls += 1
+            if calls == 5 { return try staging.stage(data + Data("Endpoint = evil:1\n".utf8)) }
             return calls == 4 ? staging.directory.path + "/missing.conf" : try staging.stage(data)
         })
     // Undo the AppleScript string literal to get the shell command back.
@@ -264,7 +283,9 @@ private func expectedStep(_ name: String, _ file: String) -> String {
     #expect(r.status == 0)
     let out = Importer.parseBatchOutput(r.out)
     #expect(out.prefix(3) == [.imported("a"), .failed("bad", reason: "suite x"), .imported("c")])
-    guard out.count == 4, case .failed("gone", let reason) = out[3] else {
+    #expect(out.count == 5 && out.last == .failed("swap", reason: "configuration différente de celle validée"))
+    #expect(!FileManager.default.fileExists(atPath: dir.appendingPathComponent("swap").path))
+    guard out.count == 5, case .failed("gone", let reason) = out[3] else {
         Issue.record("gone: \(out)")
         return
     }

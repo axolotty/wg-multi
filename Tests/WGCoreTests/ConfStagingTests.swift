@@ -59,3 +59,9 @@ import Testing
     defer { staging.remove() }
     #expect(staging.directory.lastPathComponent.hasPrefix(ConfStaging.prefix))
 }
+
+@Test func confDigestIsLowercaseHexSHA256() {
+    #expect(ConfDigest.sha256Hex(Data()) == "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855")
+    #expect(ConfDigest.sha256Hex(Data("abc".utf8)) == "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad")
+    #expect(ConfDigest.sha256Hex(Data("x".utf8)) == "2d711642b726b04401627ca9fbac32f5c8530fb1903cc4db02258717921a4881")
+}

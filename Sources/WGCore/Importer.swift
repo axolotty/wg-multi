@@ -143,7 +143,8 @@ public enum Importer {
     /// "FAIL NAME REASON" (helper message on one line); read it with `parseBatchOutput`.
     /// Every item is validated first; then `stage` writes each content to a private
     /// file and returns its path, which root reads through `reader` (as the user).
-    /// No content is ever on a command line.
+    /// No content is ever on a command line; each item's SHA-256 is, so that the
+    /// helper refuses a staged file changed after validation.
     public static func batchCommand(
         items: [ImportItem], reader: ConfReader, helperPath: String = "/usr/local/libexec/wg-multi/helper",
         stage: (Data) throws -> String
@@ -154,8 +155,9 @@ public enum Importer {
         for it in items {
             let file = try stage(it.content)
             let name = Installer.shellQuoted(it.name)
+            let sha = Installer.shellQuoted(ConfDigest.sha256Hex(it.content))
             // pipefail (set below): a failed read must not import an empty config.
-            steps.append("if e=$({ \(reader.command(file)) | \(helper) import \(name) >/dev/null; } 2>&1);"
+            steps.append("if e=$({ \(reader.command(file)) | \(helper) import \(name) \(sha) >/dev/null; } 2>&1);"
                 + " then /usr/bin/printf 'OK %s\\n' \(name);"
                 + " else /usr/bin/printf 'FAIL %s %s\\n' \(name)"
                 + " \"$(/usr/bin/printf %s \"$e\" | /usr/bin/tr '\\r\\n' '  ')\"; fi")

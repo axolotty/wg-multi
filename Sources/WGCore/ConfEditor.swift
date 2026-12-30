@@ -24,6 +24,8 @@ public enum ConfEditor {
     /// replace under the new name, only if the rename succeeded. Nil when nothing changed.
     /// The content is validated first, then `stage` writes it to a private file whose
     /// path root reads through `reader` (as the user): it never is on a command line.
+    /// The SHA-256 of the validated content goes with it, so that the helper refuses
+    /// a staged file changed before root reads it.
     public static func saveCommand(
         oldName: String, newName: String, original: Data, content: Data, reader: ConfReader,
         helperPath: String = defaultHelper, stage: (Data) throws -> String
@@ -37,7 +39,8 @@ public enum ConfEditor {
         }
         guard content != original else { return steps.isEmpty ? nil : script(steps[0]) }
         let file = try stage(content)
-        steps.append("\(reader.command(file)) | \(helper) replace \(Installer.shellQuoted(newName))")
+        let sha = Installer.shellQuoted(ConfDigest.sha256Hex(content))
+        steps.append("\(reader.command(file)) | \(helper) replace \(Installer.shellQuoted(newName)) \(sha)")
         // pipefail: a failed read must not replace the config with an empty one.
         return script("set -o pipefail || exit 1; " + steps.joined(separator: " && "))
     }
