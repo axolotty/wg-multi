@@ -175,6 +175,8 @@ enum UpdateInstall {
     struct Downloaded: Sendable {
         let workDir: URL
         let zip: URL
+        /// SHA-256 of the bytes whose signature was verified.
+        let sha256: String
     }
 
     private static let maxZipBytes = 200 * 1024 * 1024
@@ -203,7 +205,7 @@ enum UpdateInstall {
         else { return fail(.signature) }
         let zipFile = work.appendingPathComponent("update.zip")
         do { try zip.write(to: zipFile, options: .withoutOverwriting) } catch { return fail(.download) }
-        return .success(Downloaded(workDir: work, zip: zipFile))
+        return .success(Downloaded(workDir: work, zip: zipFile, sha256: FileDigest.sha256(data: zip)))
     }
 
     private static func fetch(_ url: URL, session: URLSession, max: Int) async -> Data? {
@@ -224,6 +226,8 @@ enum UpdateInstall {
         let out = files.workDir.appendingPathComponent("extracted")
         do { try fm.createDirectory(at: out, withIntermediateDirectories: false) } catch { return .failure(.archive) }
         let runner = ProcessRunner()
+        // The verified bytes went through a file: it must still hold them.
+        guard FileDigest.matches(path: files.zip.path, sha256: files.sha256) else { return .failure(.signature) }
         guard runner.run("/usr/bin/ditto", ["-x", "-k", files.zip.path, out.path], stdin: nil).status == 0,
               let entries = try? fm.contentsOfDirectory(atPath: out.path),
               entries == ["WG-Multi.app"]

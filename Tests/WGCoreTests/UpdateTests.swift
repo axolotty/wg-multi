@@ -251,3 +251,21 @@ private func signed(_ data: Data, by key: Curve25519.Signing.PrivateKey) -> Stri
     let openAt = s.range(of: "/usr/bin/open")!.lowerBound
     #expect(waitAt < openAt)
 }
+
+// The update's zip is checked again on disk, just before ditto reads it: it
+// must still be the bytes whose signature was verified.
+@Test func zipOnDiskMustMatchTheVerifiedBytes() throws {
+    let dir = FileManager.default.temporaryDirectory.appendingPathComponent("wgm-zip-\(UUID().uuidString)")
+    try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+    defer { try? FileManager.default.removeItem(at: dir) }
+    let verified = Data("verified zip".utf8)
+    let file = dir.appendingPathComponent("update.zip")
+    try verified.write(to: file)
+    let digest = FileDigest.sha256(data: verified)
+    #expect(digest == "c0cea64c613543e3273f05ff00bb093c9a3fa1345e2bc21ed8cf81f1aa824f95")
+    #expect(FileDigest.matches(path: file.path, sha256: digest))
+    try Data("swapped zip!".utf8).write(to: file)
+    #expect(!FileDigest.matches(path: file.path, sha256: digest))
+    try FileManager.default.removeItem(at: file)
+    #expect(!FileDigest.matches(path: file.path, sha256: digest))
+}

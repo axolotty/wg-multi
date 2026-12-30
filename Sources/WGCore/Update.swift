@@ -152,7 +152,17 @@ public enum FileDigest {
         guard FileManager.default.fileExists(atPath: path, isDirectory: &isDir), !isDir.boolValue,
               let data = try? Data(contentsOf: URL(fileURLWithPath: path), options: .mappedIfSafe)
         else { return nil }
-        return SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
+        return sha256(data: data)
+    }
+
+    /// Hex sha256 of `data`.
+    public static func sha256(data: Data) -> String {
+        SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
+    }
+
+    /// The regular file at `path` holds exactly the bytes of digest `sha256`.
+    public static func matches(path: String, sha256 expected: String) -> Bool {
+        sha256(path: path) == expected
     }
 
     /// Sorted names whose files differ, or are missing or unreadable on either side.
