@@ -57,7 +57,7 @@ die() { # die CODE MESSAGE
 }
 
 usage() {
-  die 2 "usage : helper list | status | version | show NOM | up NOM | down NOM | import NOM | export NOM | replace NOM | rename ANCIEN NOUVEAU | delete NOM | enroll | unenroll | challenge | signed COMMANDE ARGS... (signature sur stdin)"
+  die 2 "usage : helper list | status | version | show NOM | up NOM | down NOM | import NOM | export NOM | replace NOM | rename ANCIEN NOUVEAU | delete NOM | enroll | unenroll | keyid | challenge | signed COMMANDE ARGS... (signature sur stdin)"
 }
 
 # wg-quick's own name rule, plus no leading dot (no ".", ".." or hidden file).
@@ -542,6 +542,23 @@ cmd_unenroll() {
   rm -rf "$STATE_DIR" || die 1 "suppression de $STATE_DIR impossible"
 }
 
+# keyid: SHA-256 hex of the enrolled public key in DER form
+# (SubjectPublicKeyInfo), or "none". Lets the app check, without a password,
+# that the enrolled key is its own before it asks for Touch ID.
+cmd_keyid() {
+  local sum
+  if [ ! -e "$KEY_FILE" ] && [ ! -L "$KEY_FILE" ]; then
+    printf 'none\n'
+    return 0
+  fi
+  require_key
+  sum="$(run_sys /usr/bin/openssl pkey -pubin -in "$KEY_FILE" -outform DER 2>/dev/null | run_sys /usr/bin/shasum -a 256)" \
+    || die 1 "clé publique illisible (PEM attendu)"
+  sum="${sum%% *}"
+  [[ $sum =~ ^[0-9a-f]{64}$ ]] || die 1 "clé publique illisible (PEM attendu)"
+  printf '%s\n' "$sum"
+}
+
 # The enrolled key must be a plain, trusted file.
 require_key() {
   if [ ! -e "$KEY_FILE" ] && [ ! -L "$KEY_FILE" ]; then
@@ -658,7 +675,7 @@ main() {
   local cmd="$1"
   shift
   case "$cmd" in
-    list | status | version | enroll | unenroll | challenge) [ $# -eq 0 ] || usage ;;
+    list | status | version | enroll | unenroll | keyid | challenge) [ $# -eq 0 ] || usage ;;
     show | up | down | import | export | replace | delete)
       [ $# -eq 1 ] || usage
       check_name "$1"
@@ -699,6 +716,7 @@ main() {
     import | export | replace | rename | delete) cmd_admin "$cmd" "$@" ;;
     enroll) cmd_enroll ;;
     unenroll) cmd_unenroll ;;
+    keyid) cmd_keyid ;;
     challenge) cmd_challenge ;;
     signed) cmd_signed "$@" ;;
     *) die 1 "sous-commande non disponible : $cmd" ;;

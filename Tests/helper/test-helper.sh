@@ -522,7 +522,14 @@ LIST_BEFORE="$(env -u SUDO_USER WGM_TEST=1 WGM_BASE="$BASE" WGM_CONF_DIR="$CONF"
 no_pem() { [ ! -e "$PEM" ] && [ ! -L "$PEM" ]; }
 no_pem_tmp() { ! ls "$CONF"/.touchid.?* 2>/dev/null | grep -qv '/\.touchid\.pem$'; }
 
-for kind in rsa p384 garbage empty big k1.key; do
+# keyid: SHA-256 hex of the enrolled key's DER (SubjectPublicKeyInfo), or
+# "none". NOPASSWD, so it works for a sudo caller and reads no stdin.
+der_sha() { $OSSL pkey -pubin -in "$1" -outform DER 2>/dev/null | shasum -a 256 | cut -d' ' -f1; }
+run_sudo keyid < /dev/null; expect_out none "keyid prints none before enroll"
+run_sudo keyid extra < /dev/null; expect_code 2 "keyid rejects extra args"
+# Armored like a PEM, but the body is not base64.
+printf -- '-----BEGIN PUBLIC KEY-----\nnot*base64!\n-----END PUBLIC KEY-----\n' > "$KEYS/badbody.pub"
+for kind in rsa p384 garbage empty big badbody k1.key; do
   case "$kind" in *.key) f="$KEYS/$kind" ;; *) f="$KEYS/$kind.pub" ;; esac
   run_stdin "$f" enroll; expect_code 1 "enroll refuses $kind key"
   if no_pem; then ok "  $kind enroll stores nothing"; else fail "  $kind enroll stores nothing"; fi
@@ -536,6 +543,10 @@ if [ "$CODE" = 0 ] && [ -f "$PEM" ] && [ "$(stat -f '%Lp' "$PEM")" = 600 ] \
   ok "enroll stores the P-256 public key with mode 600"
 else fail "enroll stores the P-256 public key with mode 600" "code=$CODE err=[$ERR]"; fi
 if no_pem_tmp; then ok "  no enroll temp files left"; else fail "  no enroll temp files left" "$(ls -a "$CONF")"; fi
+K1_ID="$(der_sha "$KEYS/k1.pub")"
+run_sudo keyid < /dev/null; expect_out "$K1_ID" "keyid prints the SHA-256 of the enrolled key's DER"
+[ "$K1_ID" != "$(der_sha "$KEYS/k2.pub")" ] && ok "  keyids differ between keys" || fail "  keyids differ between keys"
+run keyid; expect_out "$K1_ID" "  keyid without SUDO_USER"
 cp "$PEM" "$ROOT/k1.stored"
 run_stdin "$KEYS/rsa.pub" enroll; expect_code 1 "re-enroll with a bad key fails"
 if cmp -s "$PEM" "$ROOT/k1.stored"; then ok "  and keeps the enrolled key"; else fail "  and keeps the enrolled key"; fi
@@ -546,7 +557,28 @@ if [ -f "$PEM" ]; then ok "  sudo unenroll keeps the key"; else fail "  sudo une
 run unenroll extra; expect_code 2 "unenroll rejects extra args"
 run unenroll
 if [ "$CODE" = 0 ] && no_pem; then ok "unenroll removes the key"; else fail "unenroll removes the key" "code=$CODE err=[$ERR]"; fi
+run_sudo keyid < /dev/null; expect_out none "keyid prints none after unenroll"
 run unenroll; expect_code 0 "unenroll without a key is a no-op"
+# Enroll as the app's admin script does it: the PEM inline, single-quoted,
+# piped into the helper (no file anywhere).
+inline_enroll() { # inline_enroll PEMFILE
+  local q
+  q="'$(sed "s/'/'\\\\''/g" "$1")'"
+  OUT="$(env -u SUDO_USER WGM_TEST=1 WGM_BASE="$BASE" WGM_CONF_DIR="$CONF" WGM_RUN_DIR="$RUN" \
+    WGM_TRUSTED_UID="$(id -u)" /bin/sh -c "printf '%s\\n' $q | '$BASE/helper' enroll" 2>"$ROOT/err")"
+  CODE=$?
+  ERR="$(cat "$ROOT/err")"
+}
+inline_enroll "$KEYS/k2.pub"; expect_code 0 "enroll with an inline PEM"
+run_sudo keyid < /dev/null; expect_out "$(der_sha "$KEYS/k2.pub")" "  keyid names the inline key"
+inline_enroll "$KEYS/badbody.pub"; expect_code 1 "inline enroll refuses a malformed PEM"
+run_sudo keyid < /dev/null; expect_out "$(der_sha "$KEYS/k2.pub")" "  and keeps the enrolled key"
+cp "$PEM" "$ROOT/k2.stored"; mv "$PEM" "$ROOT/k2.real"; ln -s "$ROOT/k2.real" "$PEM"
+run_sudo keyid < /dev/null; expect_code 3 "keyid refuses a symlinked key file"
+rm -f "$PEM" "$ROOT/k2.real"; printf 'garbage\n' > "$PEM"; chmod 600 "$PEM"
+run_sudo keyid < /dev/null; expect_code 1 "keyid fails on an unreadable key"
+if [ -z "$OUT" ]; then ok "  and prints nothing"; else fail "  and prints nothing" "out=[$OUT]"; fi
+run unenroll
 
 # --- Touch ID: challenge ----------------------------------------------------
 NONCE_FILE="$STATE/nonce"
