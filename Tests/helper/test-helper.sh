@@ -236,6 +236,12 @@ write_raw nul1 '[Interface]\nPrivateKey = k\000PostUp = touch /tmp/x\n'
 expect_ctrl_refused nul1 "a NUL mid-line"
 write_raw nul2 '[Interface]\nPrivateKey = k\n# x\000\nPostUp = touch /tmp/x\n'
 expect_ctrl_refused nul2 "a NUL in a comment"
+write_raw nul3 '[Interface]\nPrivateKey = k\000'
+expect_ctrl_refused nul3 "a NUL as the last byte, without a newline"
+write_raw nul4 '\000\000\000\000'
+expect_ctrl_refused nul4 "a file of NULs only"
+write_raw nul5 '[Interface]\nPrivateKey = k\n# \377\376\000\nPostUp = touch /tmp/x\n'
+expect_ctrl_refused nul5 "a NUL after invalid UTF-8"
 i=0
 for b in '\001' '\010' '\013' '\014' '\016' '\033' '\037' '\177'; do
   i=$((i + 1))

@@ -141,6 +141,22 @@ func rejectsControlCharacters(text: String) {
     }
 }
 
+@Test func rejectsAFileOfNULsOnly() {
+    #expect(throws: ConfigError.controlCharacter(line: 1)) { try WGConfig.parse("\u{0}\u{0}\u{0}") }
+}
+
+@Test func rejectsANULAsTheLastCharacter() {
+    #expect(throws: ConfigError.controlCharacter(line: 2)) { try WGConfig.parse("[Interface]\nPrivateKey = k\u{0}") }
+}
+
+// Old Mac line endings: a lone CR is no line break for the helper, so the
+// whole file is one line with a CR inside it.
+@Test func rejectsLoneCRLineEndings() {
+    #expect(throws: ConfigError.controlCharacter(line: 1)) {
+        try WGConfig.parse("[Interface]\rPrivateKey = k\rAddress = 10.0.0.1/32\r")
+    }
+}
+
 @Test func acceptsTabsAndUTF8Comments() throws {
     let c = try WGConfig.parse("# café \u{2028} ✓\n[Interface]\n\tAddress\t=\t10.0.0.1/32\t# clé\n")
     #expect(c.addresses == ["10.0.0.1/32"])
