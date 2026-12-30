@@ -41,6 +41,17 @@ public struct MenuSnapshot: Equatable, Sendable {
     public var error: String?
     /// Configs of the tunnels active at load time, for conflict checks at up.
     public var activeConfigs: [String: WGConfig] = [:]
+    /// Configs read by this load, for the next one (nil when the load failed).
+    public var configCache: ConfigCache?
+}
+
+/// The configs `show` gave for a list of names. Polling reuses them while the
+/// list stays the same, so that a tick costs `list` and `status` only.
+public struct ConfigCache: Equatable, Sendable {
+    public let names: [String]
+    public let configs: [String: WGConfig]
+    /// Names whose `show` failed: read again by every load.
+    public let unreadable: [String]
 }
 
 public enum MenuModel {
@@ -89,25 +100,30 @@ public enum MenuModel {
     }
 
     /// Blocking: runs helper commands. Never call on the main thread.
-    public static func load(client: HelperClient) -> MenuSnapshot {
+    /// `list` and `status` every time; `show` for every name when `cache` is nil
+    /// or was made for another list of names, else only for the names whose
+    /// `show` failed last time.
+    public static func load(client: HelperClient, reusing cache: ConfigCache? = nil) -> MenuSnapshot {
         do {
             let names = try client.list()
             let status = try client.status()
-            var addresses: [String: String] = [:]
-            var activeConfigs: [String: WGConfig] = [:]
-            let activeNames = Set(status.map(\.name))
+            let reuse = cache?.names == names ? cache : nil
+            var configs = reuse?.configs ?? [:]
             var unreadable: [String] = []
-            for name in names {
-                do {
-                    let config = try client.config(name)
-                    if let first = config.addresses.first { addresses[name] = first }
-                    if activeNames.contains(name) { activeConfigs[name] = config }
-                } catch { unreadable.append(name) }
+            for name in names where reuse == nil || reuse?.unreadable.contains(name) == true {
+                do { configs[name] = try client.config(name) } catch { unreadable.append(name) }
             }
+            var addresses: [String: String] = [:]
+            for (name, config) in configs {
+                if let first = config.addresses.first { addresses[name] = first }
+            }
+            let activeNames = Set(status.map(\.name))
+            let activeConfigs = configs.filter { activeNames.contains($0.key) }
             let note = unreadable.isEmpty ? nil
                 : L10n.tr("client.unreadable_config", unreadable.joined(separator: ", "))
             return MenuSnapshot(rows: rows(names: names, addresses: addresses, status: status),
-                                setup: .ok, error: note, activeConfigs: activeConfigs)
+                                setup: .ok, error: note, activeConfigs: activeConfigs,
+                                configCache: ConfigCache(names: names, configs: configs, unreadable: unreadable))
         } catch {
             return MenuSnapshot(rows: [], setup: setup(for: error), error: errorText(for: error))
         }
