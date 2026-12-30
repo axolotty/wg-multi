@@ -21,13 +21,20 @@ struct ManageView: View {
     var body: some View {
         VStack(spacing: 0) {
             Table(store.tunnels, selection: $selection.names) {
-                TableColumn(L10n.tr("manage.column.name"), value: \.name)
-                TableColumn(L10n.tr("manage.column.state")) { Text($0.stateText) }
+                TableColumn(L10n.tr("manage.column.name")) { Text($0.name).help(ManageActions.toggleHint) }
+                TableColumn(L10n.tr("manage.column.state")) { Text($0.stateText).help(ManageActions.toggleHint) }
                     .width(min: 70, ideal: 80)
                 TableColumn(L10n.tr("manage.column.address")) { Text($0.address ?? "") }
                 TableColumn(L10n.tr("manage.column.traffic")) { Text($0.trafficText).monospacedDigit() }
                     .width(min: 120, ideal: 160)
             }
+            // Double-click (or Return) on one row: the menu's toggle, with its
+            // guards (busy, quitting), conflict checks and alerts. No menu items.
+            .contextMenu(forSelectionType: String.self, menu: { _ in }, primaryAction: { names in
+                if let name = ManageActions.toggleTarget(rows: store.tunnels, selection: names) {
+                    store.toggle(name)
+                }
+            })
             Divider()
             HStack(spacing: 8) {
                 Button(L10n.tr("manage.import")) { store.importConfigs() }
