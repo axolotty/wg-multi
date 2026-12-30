@@ -140,9 +140,7 @@ final class TunnelStore: ObservableObject {
         let active = activeConfigs
         Task {
             if !wasActive {
-                conflictLog.notice("toggle: confirmUp enter")
                 let proceed = await confirmUp(name, client: client, active: active)
-                conflictLog.notice("toggle: confirmUp returned \(proceed, privacy: .public)")
                 if !proceed {
                     busy = false
                     return
@@ -169,9 +167,9 @@ final class TunnelStore: ObservableObject {
                 let candidate = try client.config(name)
                 let scutil = ProcessRunner().run(OfficialVPN.scutilPath, ["--nc", "list"], stdin: nil)
                 let official: [String]? = scutil.status == 0 ? OfficialVPN.connectedNames(scutilOutput: scutil.out) : nil
-                conflictLog.notice("scutil status=\(scutil.status, privacy: .public) outLen=\(scutil.out.count, privacy: .public) official=\(official?.count ?? -1, privacy: .public) names=\((official ?? []).joined(separator: ","), privacy: .public)")
                 if scutil.status != 0 {
-                    conflictLog.error("scutil failed stderr=\(scutil.err, privacy: .public)")
+                    // Reported to the user as a warning (see ConflictChecker).
+                    conflictLog.error("scutil --nc list failed with status \(scutil.status, privacy: .public)")
                 }
                 return .success(ConflictChecker.check(candidate: candidate, candidateName: name,
                                                       active: active, officialConnected: official))
@@ -184,7 +182,6 @@ final class TunnelStore: ObservableObject {
             fail(MenuModel.errorText(for: error) ?? L10n.tr("common.action_failed"), title: L10n.tr("alert.up_failed", name))
             return false
         }
-        conflictLog.notice("report blocking=\(report.blocking.count, privacy: .public) warnings=\(report.warnings.count, privacy: .public)")
         if !report.blocking.isEmpty {
             present(title: L10n.tr("alert.up_failed", name), lines: report.blocking, buttons: [L10n.tr("common.ok")])
             return false
@@ -211,13 +208,8 @@ final class TunnelStore: ObservableObject {
         buttons.forEach { alert.addButton(withTitle: $0) }
         if escapeCancels, buttons.count > 1 { alert.buttons.last?.keyEquivalent = "\u{1b}" }
         NSApp.activate(ignoringOtherApps: true)
-        let mode = RunLoop.current.currentMode?.rawValue ?? "nil"
-        conflictLog.notice("present before runModal title=\(title, privacy: .public) isActive=\(NSApp.isActive, privacy: .public) windows=\(NSApp.windows.count, privacy: .public) mode=\(mode, privacy: .public)")
-        let start = Date()
         let response = alert.runModal()
         bringWindowsToFront()
-        let ms = Int(Date().timeIntervalSince(start) * 1000)
-        conflictLog.notice("present after runModal response=\(response.rawValue, privacy: .public) ms=\(ms, privacy: .public)")
         return response.rawValue - NSApplication.ModalResponse.alertFirstButtonReturn.rawValue
     }
 
