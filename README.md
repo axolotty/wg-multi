@@ -117,6 +117,8 @@ Each active tunnel runs on its own, as a root process, independent of the app. W
 
 Unless you choose to turn them off, the tunnels keep running after WG-Multi quits. Restarting the Mac turns them all off. When you open WG-Multi again, it shows the tunnels that are still active, and you can turn them off from the menu. Only the menu's “Quit” asks. Logging out, shutting down and the restart after an update never do: during an update, the tunnels stay connected.
 
+Quit, and the restart after an update, first wait for a tunnel being turned on or off to finish (at most a minute; past it, you choose whether to quit anyway), so the app never dies under a `wg-quick` it started. The update menu item is greyed out meanwhile.
+
 ## Touch ID
 
 Touch ID can replace the administrator password for the actions on configurations.

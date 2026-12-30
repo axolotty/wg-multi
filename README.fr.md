@@ -117,6 +117,8 @@ Chaque tunnel actif tourne seul, dans un processus root, indépendant de l'app. 
 
 Sauf si tu choisis de les désactiver, les tunnels restent actifs après la fermeture de WG-Multi. Un redémarrage du Mac les désactive tous. Quand tu rouvres WG-Multi, il affiche les tunnels toujours actifs, et tu peux les désactiver depuis le menu. Seul « Quitter » dans le menu pose la question. La fermeture de session, l'extinction et le redémarrage de l'app après une mise à jour ne demandent jamais rien : pendant une mise à jour, les tunnels restent connectés.
 
+« Quitter », et le redémarrage après une mise à jour, attendent d'abord la fin d'une activation ou d'une désactivation en cours (une minute au plus ; au-delà, tu choisis de quitter quand même ou non) : l'app ne s'arrête jamais sous un `wg-quick` qu'elle a lancé. L'élément de mise à jour du menu est grisé pendant ce temps.
+
 ## Touch ID
 
 Touch ID peut remplacer le mot de passe administrateur pour les actions sur les configurations.
