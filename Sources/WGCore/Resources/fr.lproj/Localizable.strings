@@ -91,6 +91,7 @@
 "manage.state.active" = "● actif";
 "manage.state.inactive" = "○ inactif";
 "manage.active_help" = "Désactive le tunnel pour le modifier";
+"manage.toggle_hint" = "Double-clic pour activer ou désactiver un tunnel";
 
 /* Update checks */
 "update.refused.bundle_id" = "Mise à jour refusée : l'identifiant de l'app téléchargée est incorrect.";

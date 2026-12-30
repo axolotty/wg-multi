@@ -91,6 +91,7 @@
 "manage.state.active" = "● aktiv";
 "manage.state.inactive" = "○ inaktiv";
 "manage.active_help" = "Deaktiviere den Tunnel, um ihn zu ändern";
+"manage.toggle_hint" = "Doppelklick, um einen Tunnel zu aktivieren oder zu deaktivieren";
 
 /* Update checks */
 "update.refused.bundle_id" = "Update abgelehnt: Die geladene App hat die falsche Kennung.";

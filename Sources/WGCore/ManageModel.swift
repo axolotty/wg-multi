@@ -19,6 +19,8 @@ public struct ManageActions: Equatable, Sendable {
     public let help: String?
 
     public static var activeHelp: String { L10n.tr("manage.active_help") }
+    /// Tooltip of the rows: what a double-click does.
+    public static var toggleHint: String { L10n.tr("manage.toggle_hint") }
 
     public init(canEdit: Bool, canExport: Bool, canDelete: Bool, help: String?) {
         self.canEdit = canEdit
@@ -40,6 +42,13 @@ public struct ManageActions: Equatable, Sendable {
     /// The selected names still in `rows`, in the rows' order.
     public static func selected(rows: [TunnelRow], selection: Set<String>) -> [String] {
         rows.map(\.name).filter { selection.contains($0) }
+    }
+
+    /// The tunnel a double-click (or Return) turns on or off: the only selected
+    /// name still in `rows`; nil when none or several are concerned.
+    public static func toggleTarget(rows: [TunnelRow], selection: Set<String>) -> String? {
+        let chosen = selected(rows: rows, selection: selection)
+        return chosen.count == 1 ? chosen[0] : nil
     }
 
     /// The selection without names gone from `rows`, or nil when nothing is gone

@@ -91,6 +91,7 @@
 "manage.state.active" = "● 有効";
 "manage.state.inactive" = "○ 無効";
 "manage.active_help" = "変更するにはトンネルを無効にしてください";
+"manage.toggle_hint" = "ダブルクリックでトンネルを有効／無効にします";
 
 /* Update checks */
 "update.refused.bundle_id" = "アップデートを拒否しました：ダウンロードしたアプリの識別子が正しくありません。";

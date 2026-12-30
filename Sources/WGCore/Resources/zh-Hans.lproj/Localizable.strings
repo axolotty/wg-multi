@@ -91,6 +91,7 @@
 "manage.state.active" = "● 已启用";
 "manage.state.inactive" = "○ 未启用";
 "manage.active_help" = "停用隧道后才能更改";
+"manage.toggle_hint" = "双击可启用或停用隧道";
 
 /* Update checks */
 "update.refused.bundle_id" = "更新被拒绝：下载的 App 标识符错误。";

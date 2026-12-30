@@ -91,6 +91,7 @@
 "manage.state.active" = "● activo";
 "manage.state.inactive" = "○ inactivo";
 "manage.active_help" = "Desactiva el túnel para modificarlo";
+"manage.toggle_hint" = "Haz doble clic para activar o desactivar un túnel";
 
 /* Update checks */
 "update.refused.bundle_id" = "Actualización rechazada: la app descargada tiene un identificador incorrecto.";

@@ -121,3 +121,30 @@ private func st(_ name: String, rx: UInt64 = 1, tx: UInt64 = 2) -> TunnelStatus 
     #expect(ManageActions.pruned(selection: [], rows: rows) == nil)
     #expect(ManageActions.pruned(selection: ["a", "gone"], rows: rows) == ["a"])
 }
+
+// MARK: Double-click
+
+@Test func toggleTargetIsTheOnlyRow() {
+    #expect(ManageActions.toggleTarget(rows: rows, selection: ["a"]) == "a")
+    #expect(ManageActions.toggleTarget(rows: rows, selection: ["on"]) == "on")
+}
+
+@Test func toggleTargetNoneForSeveralRows() {
+    #expect(ManageActions.toggleTarget(rows: rows, selection: ["a", "b"]) == nil)
+    #expect(ManageActions.toggleTarget(rows: rows, selection: ["a", "on"]) == nil)
+}
+
+@Test func toggleTargetNoneForEmptyOrVanished() {
+    #expect(ManageActions.toggleTarget(rows: rows, selection: []) == nil)
+    #expect(ManageActions.toggleTarget(rows: rows, selection: ["gone"]) == nil)
+    // A vanished name next to a real one: only the real one is concerned.
+    #expect(ManageActions.toggleTarget(rows: rows, selection: ["gone", "b"]) == "b")
+}
+
+@Test(.fr) func toggleHintFrench() {
+    #expect(ManageActions.toggleHint == "Double-clic pour activer ou désactiver un tunnel")
+}
+
+@Test(.en) func toggleHintEnglish() {
+    #expect(ManageActions.toggleHint == "Double-click to turn a tunnel on or off")
+}
